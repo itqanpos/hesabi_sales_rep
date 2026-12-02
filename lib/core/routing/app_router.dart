@@ -1,3 +1,5 @@
+// lib/core/routing/app_router.dart
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -5,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/admin/rep_management_screen.dart';
 import '../../features/collections/presentation/pages/collections_page.dart';
+import '../../features/custody/presentation/pages/my_custody_page.dart'; // ⬅️ جديد
 import '../../features/customers/presentation/pages/customers_page.dart';
 import '../../features/customers/presentation/pages/customer_statement_page.dart';
 import '../../features/home/home_screen.dart';
@@ -12,7 +15,7 @@ import '../../features/pos/presentation/pages/pos_page.dart';
 import '../../features/reports/presentation/pages/reports_page.dart';
 import '../../features/returns/presentation/pages/returns_page.dart';
 import '../../features/sales/presentation/pages/sales_history_page.dart';
-import '../../features/settings/presentation/pages/settings_page.dart'; // ⬅️ جديد
+import '../../features/settings/presentation/pages/settings_page.dart';
 import '../../features/targets/presentation/pages/targets_page.dart';
 import '../../features/visits/presentation/pages/visits_page.dart';
 
@@ -29,9 +32,24 @@ final appRouter = GoRouter(
     GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
     GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
     GoRoute(
-      path: '/settings', // ⬅️ جديد
+      path: '/settings',
       builder: (_, __) => const SettingsPage(),
     ),
+
+    // ⬇️ جديد — عهدة المندوب
+    GoRoute(
+      path: '/custody',
+      builder: (context, state) {
+        final data = state.extra as Map<String, dynamic>?;
+        if (data == null) {
+          return const Scaffold(
+            body: Center(child: Text('خطأ في البيانات')),
+          );
+        }
+        return MyCustodyPage(companyId: data['companyId'] as String);
+      },
+    ),
+
     GoRoute(
       path: '/admin/reps',
       builder: (context, state) => RepManagementScreen(

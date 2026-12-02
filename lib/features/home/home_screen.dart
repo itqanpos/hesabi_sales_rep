@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+// ⬇️ جديد: استيراد صفحة العهدة
+import '../../custody/presentation/pages/my_custody_page.dart';
+
 // ============================================================
 // ألوان Hesabi
 // ============================================================
@@ -219,7 +222,6 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() => _kpisLoading = false);
       }
     } catch (e) {
-      // ⬇️ إضافة طباعة الخطأ لمساعدة المطور في التشخيص
       print('DEBUG: Error loading dashboard: $e');
       if (mounted) setState(() => _kpisLoading = false);
     }
@@ -354,6 +356,17 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  // ⬇️ جديد: فتح شاشة عهدتي
+  void _openCustody() {
+    if (_selectedCompanyId == null) {
+      _showMessage('لم يتم تحديد شركة.');
+      return;
+    }
+    context.push('/custody', extra: {
+      'companyId': _selectedCompanyId,
+    });
+  }
+
   void _openSettings() {
     context.push('/settings');
   }
@@ -375,14 +388,14 @@ class _HomeScreenState extends State<HomeScreen> {
             case 'returns':
               _openReturns();
             case 'custody':
-              _showMessage('شاشة العهدة - قريباً');
+              _openCustody(); // ⬅️ معدّل: كان _showMessage('شاشة العهدة - قريباً')
             case 'visits':
               _openVisits();
             case 'reports':
               _openReports();
             case 'targets':
               _openTargets();
-            case 'settings': // ⬅️ جديد
+            case 'settings':
               _openSettings();
             case 'admin_reps':
               context.push('/admin/reps', extra: _selectedCompanyId);
@@ -1200,7 +1213,7 @@ class _MoreSheet extends StatelessWidget {
         _MoreItem('visits', 'الزيارات', Icons.location_on, _C.purple),
         _MoreItem('reports', 'التقارير', Icons.bar_chart, _C.blue),
         _MoreItem('targets', 'الأهداف والعمولات', Icons.flag, _C.success),
-        _MoreItem('settings', 'الإعدادات', Icons.settings, _C.textSecondary), // ⬅️ جديد
+        _MoreItem('settings', 'الإعدادات', Icons.settings, _C.textSecondary),
       ]);
     }
 

@@ -1,7 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../domain/entities/custody_dashboard.dart';
 import '../domain/entities/custody_ledger_entry.dart';
 import '../domain/entities/stock_item.dart';
+import '../domain/entities/stock_request.dart';
 
 class CustodyRepository {
   final SupabaseClient? _client;
@@ -38,6 +40,23 @@ class CustodyRepository {
   Future<List<WarehouseStockItem>> getOwnStock(String companyId) async {
     final res = await _supabase.rpc('get_rep_own_stock', params: {'p_company_id': companyId});
     return (res as List).map((e) => WarehouseStockItem.fromMap(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<List<WarehouseStockItem>> getMainWarehouseStockForRep(String companyId) async {
+    final res = await _supabase.rpc('get_main_warehouse_stock_for_rep', params: {'p_company_id': companyId});
+    return (res as List).map((e) => WarehouseStockItem.fromMap(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<Map<String, dynamic>> createStockRequest({
+    required String companyId, required List<Map<String, dynamic>> items,
+  }) async {
+    final res = await _supabase.rpc('create_stock_request', params: {'p_company_id': companyId, 'p_items': items});
+    return res as Map<String, dynamic>;
+  }
+
+  Future<List<StockRequest>> getMyStockRequests(String companyId) async {
+    final res = await _supabase.rpc('get_rep_stock_requests', params: {'p_company_id': companyId});
+    return (res as List).map((e) => StockRequest.fromMap(e as Map<String, dynamic>)).toList();
   }
 }
 

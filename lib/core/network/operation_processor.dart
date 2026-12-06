@@ -1,5 +1,9 @@
 // lib/core/network/operation_processor.dart
 
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../utils/logger.dart';
 import 'operation_queue.dart';
 import 'pending_operation.dart';
@@ -192,20 +196,32 @@ class OperationProcessor {
       final int newAttemptCount = transient
           ? processing.attemptCount
           : processing.attemptCount + 1;
+      final int newTransientCount = transient
+          ? processing.transientFailures + 1
+          : processing.transientFailures;
 
-      final bool hasRetries = newAttemptCount < PendingOperation.maxAttempts;
-      final PendingOperationStatus newStatus = transient
+      final bool hasRetries = !transient
+          ? newAttemptCount < PendingOperation.maxAttempts
+          : newTransientCount < PendingOperation.maxTransientAttempts;
+      final PendingOperationStatus newStatus = hasRetries
           ? PendingOperationStatus.pending
-          : (hasRetries
-              ? PendingOperationStatus.pending
-              : PendingOperationStatus.failed);
+          : PendingOperationStatus.failed;
 
       if (transient) {
         AppLogger.warning(
           'OperationProcessor: transient failure on '
-          '${processing.clientUuid} — will retry without consuming budget. '
-          '$message',
+          '${processing.clientUuid} '
+          '($newTransientCount/${PendingOperation.maxTransientAttempts}) '
+          '— will retry without consuming budget. $message',
         );
+        if (!hasRetries) {
+          AppLogger.error(
+            'OperationProcessor: operation ${processing.clientUuid} '
+            'parked after too many environment failures.',
+            error,
+            stackTrace,
+          );
+        }
       } else {
         AppLogger.warning(
           'OperationProcessor: operation ${processing.clientUuid} '
@@ -226,6 +242,7 @@ class OperationProcessor {
         processing.copyWith(
           status: newStatus,
           attemptCount: newAttemptCount,
+          transientFailures: newTransientCount,
           lastError: message,
         ),
       );
@@ -234,43 +251,50 @@ class OperationProcessor {
   }
 
   /// Returns `true` when the error is caused by the environment rather
-  /// than by the operation payload — i.e. it is worth retrying without
-  /// counting against the retry budget.
+  /// than by the operation payload — i.e. it is worth retrying.
   ///
-  /// Classification is done by inspecting the error type and the message
-  /// text. We deliberately avoid importing `dart:io` (which is not
-  /// available on Flutter Web) so the check is string-based.
+  /// Classification is by **exception type and server code**, never by
+  /// matching the message text. Text matching misclassifies in both
+  /// directions: a `PostgrestException` whose message happens to lack the
+  /// words "timeout" or "5xx" is treated as permanent and burns the retry
+  /// budget on a payload that was fine, and a dead operation whose message
+  /// looks transient loops until the run cap.
   static bool _isTransientError(Object error) {
-    final String description = error.toString().toLowerCase();
+    if (error is PostgrestException) {
+      final String? code = error.code;
+      // No SQLSTATE means the request did not get a database answer at all
+      // (transport, gateway, JWT refresh) — worth retrying.
+      if (code == null || code.isEmpty) return true;
+      // 5xxxx: the server failed, not the payload.
+      if (code.startsWith('5')) return true;
+      // 57014 query_cancelled / statement timeout.
+      if (code == '57014') return true;
+      // 08xxx: connection exception.
+      if (code.startsWith('08')) return true;
+      // Everything else (22xxx data, 23xxx constraint, 42xxx permissions,
+      // P0001 raise from a function) is the payload's own fault.
+      return false;
+    }
 
-    // Network / connection issues.
-    if (description.contains('socket') ||
-        description.contains('network') ||
-        description.contains('connection') ||
-        description.contains('timeout') ||
-        description.contains('timed out') ||
-        description.contains('unreachable') ||
-        description.contains('failed host lookup') ||
-        description.contains('clientexception') ||
-        description.contains('serverexception')) {
+    // Transport-level failures. The rep app also builds for web, so these
+    // types are matched by name instead of importing dart:io.
+    if (error is TimeoutException) return true;
+    final String type = error.runtimeType.toString();
+    if (type.contains('SocketException') ||
+        type.contains('ClientException') ||
+        type.contains('HandshakeException') ||
+        type.contains('HttpException') ||
+        type.contains('WebSocketException') ||
+        type.contains('TlsException') ||
+        type.contains('TimeoutException')) {
       return true;
     }
 
-    // PostgREST 5xx errors surface either with an HTTP-status hint in the
-    // message or with a PG code that starts with '5' (rare). We catch the
-    // common text patterns.
-    if (description.contains('http/5') ||
-        description.contains('status: 500') ||
-        description.contains('status: 502') ||
-        description.contains('status: 503') ||
-        description.contains('status: 504') ||
-        description.contains('internal server error') ||
-        description.contains('bad gateway') ||
-        description.contains('service unavailable') ||
-        description.contains('gateway timeout')) {
-      return true;
-    }
+    // Auth failures are not retryable by the queue: the user has to sign in.
+    if (error is AuthException) return false;
 
+    // Unknown error: treat as permanent so a broken operation is surfaced to
+    // the user instead of being retried forever.
     return false;
   }
 

@@ -56,6 +56,7 @@ class PendingOperation extends Equatable {
     required this.createdAt,
     this.status = PendingOperationStatus.pending,
     this.attemptCount = 0,
+    this.transientFailures = 0,
     this.lastError,
     this.lastAttemptAt,
   });
@@ -82,8 +83,15 @@ class PendingOperation extends Equatable {
 
   final PendingOperationStatus status;
 
-  /// Number of send attempts already made. Incremented before each try.
+  /// Number of send attempts that failed for a reason the operation itself
+  /// caused (bad payload, permissions, constraint). Consumes [maxAttempts].
   final int attemptCount;
+
+  /// Number of send attempts that failed for an environment reason (no
+  /// network, timeout, server 5xx). Does not consume [maxAttempts] — but it is
+  /// capped by [maxTransientAttempts], so an operation that can never succeed
+  /// stops being retried instead of looping forever.
+  final int transientFailures;
 
   /// Human-readable error from the last failed attempt (localized later).
   final String? lastError;
@@ -97,6 +105,11 @@ class PendingOperation extends Equatable {
 
   /// Maximum number of attempts before an operation is marked [failed].
   static const int maxAttempts = 3;
+
+  /// Maximum number of environment failures before the operation is parked as
+  /// [failed]. Without this, an operation the server can never accept but that
+  /// keeps timing out would be retried on every wake-up forever.
+  static const int maxTransientAttempts = 20;
 
   // ---------------------------------------------------------------------------
   // Convenience
@@ -112,7 +125,8 @@ class PendingOperation extends Equatable {
       (status == PendingOperationStatus.processing && attemptCount == 0);
 
   /// Whether the operation still has retries left after a failure.
-  bool get hasRetriesLeft => attemptCount < maxAttempts;
+  bool get hasRetriesLeft =>
+      attemptCount < maxAttempts && transientFailures < maxTransientAttempts;
 
   // ---------------------------------------------------------------------------
   // Copy
@@ -121,6 +135,7 @@ class PendingOperation extends Equatable {
   PendingOperation copyWith({
     PendingOperationStatus? status,
     int? attemptCount,
+    int? transientFailures,
     Object? lastError = _sentinel,
     Object? lastAttemptAt = _sentinel,
   }) {
@@ -132,6 +147,7 @@ class PendingOperation extends Equatable {
       createdAt: createdAt,
       status: status ?? this.status,
       attemptCount: attemptCount ?? this.attemptCount,
+      transientFailures: transientFailures ?? this.transientFailures,
       lastError: identical(lastError, _sentinel)
           ? this.lastError
           : lastError as String?,
@@ -154,6 +170,7 @@ class PendingOperation extends Equatable {
         createdAt,
         status,
         attemptCount,
+        transientFailures,
         lastError,
         lastAttemptAt,
       ];
@@ -179,6 +196,7 @@ class PendingOperation extends Equatable {
       'created_at': createdAt.toUtc().toIso8601String(),
       'status': status.name,
       'attempt_count': attemptCount,
+      'transient_failures': transientFailures,
       if (lastError != null) 'last_error': lastError,
       if (lastAttemptAt != null)
         'last_attempt_at': lastAttemptAt!.toUtc().toIso8601String(),
@@ -229,6 +247,8 @@ class PendingOperation extends Equatable {
       createdAt: DateTime.parse(createdAtRaw).toLocal(),
       status: _parseStatus(statusRaw),
       attemptCount: attemptsRaw is int ? attemptsRaw : 0,
+      transientFailures:
+          json['transient_failures'] is int ? json['transient_failures']! as int : 0,
       lastError: json['last_error'] as String?,
       lastAttemptAt: json['last_attempt_at'] is String
           ? DateTime.parse(json['last_attempt_at']! as String).toLocal()

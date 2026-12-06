@@ -94,8 +94,19 @@ typedef BalancePaymentSender = Future<void> Function(
 /// Why this exists: the sale RPC and the balance payment used to be two
 /// separate calls, and the second one's failure was swallowed with a `print`.
 /// The invoice said "paid", the customer's balance was never credited, and
-/// nobody knew. Now the payment is written to disk before the cashier is told
-/// anything, and it is retried until it lands.
+/// nobody knew.
+///
+/// Two rules keep the money safe, and both are load-bearing:
+///
+/// 1. **Write ahead.** The payment is written to disk *before* the first send.
+///    If the app dies while the RPC is in flight, the payment is still on
+///    disk on the next open. Sending first and saving only on failure loses
+///    the payment in the window between the server accepting it and the disk
+///    write.
+/// 2. **One lock around the store.** Every read-modify-write of the stored
+///    list runs inside [_guard], and a delivered payment is removed **by its
+///    own uuid** instead of writing a whole snapshot back. Writing a snapshot
+///    back after a send erases anything recorded while that send was running.
 class BalancePaymentQueue {
   BalancePaymentQueue({
     BalancePaymentSender? sender,
@@ -111,8 +122,23 @@ class BalancePaymentQueue {
   final BalancePaymentSender _sender;
   final Future<SharedPreferences> Function() _preferences;
 
+  /// Serializes every access to the stored list. Chained, never awaited by a
+  /// caller that is already inside it.
+  Future<void> _lock = Future<void>.value();
+
+  /// Runs [action] after every previously queued action finished, and keeps
+  /// the chain alive when [action] throws.
+  Future<T> _guard<T>(Future<T> Function() action) {
+    final Future<T> result = _lock.then((_) => action());
+    _lock = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   /// Records the payment, or keeps it for later. Returns true when the server
   /// accepted it right away.
+  ///
+  /// The payment is on disk before this returns either way, so a crash in the
+  /// middle of the send cannot lose it.
   Future<bool> record({
     required String companyId,
     required String clientUuid,
@@ -133,38 +159,51 @@ class BalancePaymentQueue {
       createdAt: DateTime.now(),
     );
 
+    // Write ahead: on disk first, then try the server.
+    await _guard(() => _upsert(payment));
+
     try {
       await _sender(payment);
-      return true;
     } on Object {
-      await _append(payment);
+      await _guard(() => _bumpAttempt(payment.clientUuid));
       return false;
     }
+
+    await _guard(() => _removeByUuid(payment.clientUuid));
+    return true;
   }
 
   /// Tries every waiting payment once. Returns how many were accepted.
+  ///
+  /// Each delivered payment is removed by its own uuid, so a payment recorded
+  /// while this is running stays in the queue.
   Future<int> flush() async {
     final List<PendingBalancePayment> pending = await load();
     if (pending.isEmpty) return 0;
 
-    final List<PendingBalancePayment> stillPending = <PendingBalancePayment>[];
     int delivered = 0;
-
     for (final PendingBalancePayment payment in pending) {
       try {
         await _sender(payment);
-        delivered++;
       } on Object {
-        stillPending.add(payment.withAttempt());
+        await _guard(() => _bumpAttempt(payment.clientUuid));
+        continue;
       }
+      await _guard(() => _removeByUuid(payment.clientUuid));
+      delivered++;
     }
-
-    await _write(stillPending);
     return delivered;
   }
 
   /// The payments still waiting, newest last.
-  Future<List<PendingBalancePayment>> load() async {
+  Future<List<PendingBalancePayment>> load() => _guard(_read);
+
+  // ---------------------------------------------------------------------------
+  // Internals. Everything below runs inside [_guard] — never call it directly
+  // from outside.
+  // ---------------------------------------------------------------------------
+
+  Future<List<PendingBalancePayment>> _read() async {
     final SharedPreferences prefs = await _preferences();
     final String? raw = prefs.getString(_storageKey);
     if (raw == null || raw.isEmpty) return <PendingBalancePayment>[];
@@ -184,12 +223,34 @@ class BalancePaymentQueue {
     }
   }
 
-  Future<void> _append(PendingBalancePayment payment) async {
-    final List<PendingBalancePayment> pending = await load();
-    final bool known = pending.any(
+  Future<void> _upsert(PendingBalancePayment payment) async {
+    final List<PendingBalancePayment> pending = await _read();
+    final int index = pending.indexWhere(
       (PendingBalancePayment p) => p.clientUuid == payment.clientUuid,
     );
-    if (!known) pending.add(payment);
+    if (index >= 0) {
+      pending[index] = payment;
+    } else {
+      pending.add(payment);
+    }
+    await _write(pending);
+  }
+
+  Future<void> _removeByUuid(String clientUuid) async {
+    final List<PendingBalancePayment> pending = await _read();
+    final int before = pending.length;
+    pending.removeWhere((PendingBalancePayment p) => p.clientUuid == clientUuid);
+    if (pending.length == before) return;
+    await _write(pending);
+  }
+
+  Future<void> _bumpAttempt(String clientUuid) async {
+    final List<PendingBalancePayment> pending = await _read();
+    final int index = pending.indexWhere(
+      (PendingBalancePayment p) => p.clientUuid == clientUuid,
+    );
+    if (index < 0) return;
+    pending[index] = pending[index].withAttempt();
     await _write(pending);
   }
 

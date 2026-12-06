@@ -80,7 +80,7 @@ void main() {
     expect(await queue.load(), isEmpty);
   });
 
-  test('محاولة فاشلة بتزود العداد وبتحافظ على الدفعة', () async {
+  test('كل محاولة فاشلة بتزود العداد وبتحافظ على الدفعة', () async {
     final BalancePaymentQueue queue = BalancePaymentQueue(
       sender: (PendingBalancePayment payment) async =>
           throw Exception('offline'),
@@ -98,7 +98,8 @@ void main() {
     expect(await queue.flush(), 0);
     final List<PendingBalancePayment> pending = await queue.load();
     expect(pending.length, 1);
-    expect(pending.single.attempts, 1);
+    // محاولة الـrecord + محاولة الـflush = 2
+    expect(pending.single.attempts, 2);
   });
 
   test('مبلغ صفر مش بيتحفظ ومش بيتبعت', () async {
@@ -121,4 +122,75 @@ void main() {
     expect(calls, 0);
     expect(await queue.load(), isEmpty);
   });
+  test('الدفعة بتتكتب على القرص قبل أول إرسال (write-ahead)', () async {
+    List<PendingBalancePayment> onDiskAtSend = <PendingBalancePayment>[];
+    late BalancePaymentQueue queue;
+    queue = BalancePaymentQueue(
+      sender: (PendingBalancePayment payment) async {
+        // أول ما السيرفر بيتنادى، الدفعة لازم تكون محفوظة بالفعل — مش
+        // بعد كده. لو التطبيق مات هنا، الدفعة تفضل موجودة.
+        onDiskAtSend = await queue.load();
+        throw Exception('app killed mid-send');
+      },
+    );
+
+    final bool recorded = await queue.record(
+      companyId: 'c1',
+      clientUuid: 'uuid-wa',
+      customerId: 'cust-1',
+      amount: 40,
+      method: 'cash',
+      notes: '',
+    );
+
+    expect(recorded, isFalse);
+    expect(onDiskAtSend.map((PendingBalancePayment p) => p.clientUuid),
+        <String>['uuid-wa']);
+    expect((await queue.load()).single.clientUuid, 'uuid-wa');
+  });
+
+  test('دفعة اتسجلت أثناء flush مش بتتمسح', () async {
+    late BalancePaymentQueue queue;
+    bool oldFailedOnce = false;
+    queue = BalancePaymentQueue(
+      sender: (PendingBalancePayment payment) async {
+        if (payment.clientUuid == 'uuid-old') {
+          if (!oldFailedOnce) {
+            oldFailedOnce = true;
+            throw Exception('offline');
+          }
+          // المحاولة التانية (جوه flush): الكاشير بيسجّل دفعة تانية في نفس
+          // اللحظة اللي فيها الإرسال شغال.
+          await queue.record(
+            companyId: 'c1',
+            clientUuid: 'uuid-new',
+            customerId: 'cust-2',
+            amount: 15,
+            method: 'cash',
+            notes: '',
+          );
+          return;
+        }
+        throw Exception('offline');
+      },
+    );
+
+    await queue.record(
+      companyId: 'c1',
+      clientUuid: 'uuid-old',
+      customerId: 'cust-1',
+      amount: 10,
+      method: 'cash',
+      notes: '',
+    );
+    final int delivered = await queue.flush();
+
+    final List<String> remaining = (await queue.load())
+        .map((PendingBalancePayment p) => p.clientUuid)
+        .toList();
+    expect(delivered, 1);
+    expect(remaining, contains('uuid-new'));
+    expect(remaining, isNot(contains('uuid-old')));
+  });
+
 }

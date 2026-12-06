@@ -1,10 +1,13 @@
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_pos_printer_platform_image_3/flutter_pos_printer_platform_image_3.dart';
+import 'package:image/image.dart' as img;
 
 import '../../data/invoice_settings_repository.dart';
 import '../../domain/sales_models.dart';
 import 'bluetooth_printer_service.dart';
+import 'print_failure.dart';
+import 'receipt_raster.dart';
 
 class DirectInvoicePrinter {
   static const _C_primary = Color(0xFF00897B);
@@ -28,7 +31,9 @@ class DirectInvoicePrinter {
       final printers = await BluetoothPrinterService.discoverPrinters();
 
       if (printers.isEmpty) {
-        throw 'لا توجد طابعات بلوتوث مقترنة. اذهب لإعدادات البلوتوث واقترن بالطابعة أولاً.';
+        throw const PrintFailure(
+          'لا توجد طابعات بلوتوث مقترنة. اذهب لإعدادات البلوتوث واقترن بالطابعة أولاً.',
+        );
       }
 
       if (!context.mounted) return;
@@ -47,20 +52,27 @@ class DirectInvoicePrinter {
 
       final connected = await BluetoothPrinterService.connect(selected);
       if (!connected) {
-        throw 'تعذر الاتصال بالطابعة. تأكد من تشغيلها.';
+        throw const PrintFailure('تعذّر الاتصال بالطابعة. اتأكد إنها مشغّلة وقريبة.');
       }
 
-      final bytes = await _buildEscPosBytes(
-        sale: sale,
-        companyName: companyName,
-        branchName: branchName,
-        companyPhone: companyPhone,
-        repName: repName,
-        settings: settings,
+      final List<int> bytes = await _buildRasterBytes(
+        image: await ReceiptRaster.invoice(
+          settings: settings,
+          sale: sale,
+          companyName: companyName,
+          branchName: branchName,
+          companyPhone: companyPhone,
+          repName: repName,
+        ),
+        is58mm: settings.is58mm,
       );
 
       final sent = await BluetoothPrinterService.writeBytes(bytes);
-      if (!sent) throw 'فشل إرسال البيانات للطابعة';
+      if (!sent) {
+        throw const PrintFailure(
+          'الطابعة لم تستقبل البيانات. اتأكد إنها متصلة ومشغّلة.',
+        );
+      }
 
       await BluetoothPrinterService.disconnect();
 
@@ -73,12 +85,13 @@ class DirectInvoicePrinter {
           duration: Duration(seconds: 2),
         ),
       );
-    } catch (e) {
+    } catch (error, stackTrace) {
+      debugPrint('Invoice print failed: $error\n$stackTrace');
       if (!context.mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('فشلت الطباعة: $e'),
+          content: Text('فشلت الطباعة: ${_message(error)}'),
           backgroundColor: _C_danger,
           duration: const Duration(seconds: 3),
         ),
@@ -92,83 +105,47 @@ class DirectInvoicePrinter {
     InvoiceSettings? settings,
   }) async {
     _showLoading(context);
-    final effective = settings ?? InvoiceSettings.defaults();
+    final InvoiceSettings effective = settings ?? InvoiceSettings.defaults();
 
     try {
-      final address = await BluetoothPrinterService.getSavedPrinterAddress();
-      if (address == null) throw 'لم يتم العثور على طابعة محفوظة';
+      final String? address =
+          await BluetoothPrinterService.getSavedPrinterAddress();
+      if (address == null) {
+        throw const PrintFailure(
+          'مفيش طابعة محفوظة. اقترن بالطابعة من الإعدادات أولاً.',
+        );
+      }
 
-      final printers = await BluetoothPrinterService.discoverPrinters();
-      final device = printers.firstWhere(
-        (d) => d.address == address,
-        orElse: () => throw 'الطابعة المحفوظة غير متاحة',
+      final List<PrinterDevice> printers =
+          await BluetoothPrinterService.discoverPrinters();
+      PrinterDevice? device;
+      for (final PrinterDevice candidate in printers) {
+        if (candidate.address == address) device = candidate;
+      }
+      if (device == null) {
+        throw const PrintFailure(
+          'الطابعة المحفوظة مش ظاهرة دلوقتي. اتأكد إنها مشغّلة ومقترنة.',
+        );
+      }
+
+      final bool connected = await BluetoothPrinterService.connect(device);
+      if (!connected) {
+        throw const PrintFailure(
+          'تعذّر الاتصال بالطابعة. اتأكد إنها مشغّلة وقريبة.',
+        );
+      }
+
+      final List<int> bytes = await _buildRasterBytes(
+        image: await ReceiptRaster.testPage(settings: effective),
+        is58mm: effective.is58mm,
       );
 
-      final connected = await BluetoothPrinterService.connect(device);
-      if (!connected) throw 'تعذر الاتصال بالطابعة';
-
-      final profile = await CapabilityProfile.load();
-      final paperSize = effective.is58mm ? PaperSize.mm58 : PaperSize.mm80;
-      final generator = Generator(paperSize, profile);
-      final List<int> bytes = <int>[];
-
-      bytes.addAll(<int>[0x1B, 0x74, 22]);
-
-      bytes.addAll(generator.text(
-        'اختبار الطباعة',
-        styles: const PosStyles(
-          align: PosAlign.center,
-          fontType: PosFontType.fontB,
-        ),
-      ));
-      bytes.addAll(generator.feed(1));
-      bytes.addAll(generator.text(
-        'شركة حسابي',
-        styles: const PosStyles(
-          align: PosAlign.center,
-          bold: true,
-          height: PosTextSize.size2,
-          fontType: PosFontType.fontB,
-        ),
-      ));
-      bytes.addAll(generator.hr());
-      bytes.addAll(generator.text(
-        'حجم الورق: ${effective.paperWidth}',
-        styles: const PosStyles(
-          align: PosAlign.center,
-          fontType: PosFontType.fontB,
-        ),
-      ));
-      bytes.addAll(generator.feed(1));
-      bytes.addAll(generator.text(
-        'هذا نص تجريبي لاختبار الطباعة العربية',
-        styles: const PosStyles(
-          align: PosAlign.center,
-          fontType: PosFontType.fontB,
-        ),
-      ));
-      bytes.addAll(generator.feed(1));
-      bytes.addAll(generator.text(
-        'إذا كانت القراءة واضحة، الطباعة تعمل بنجاح.',
-        styles: const PosStyles(
-          align: PosAlign.center,
-          fontType: PosFontType.fontB,
-        ),
-      ));
-      bytes.addAll(generator.feed(1));
-      bytes.addAll(generator.hr());
-      bytes.addAll(generator.text(
-        effective.receiptFooter,
-        styles: const PosStyles(
-          align: PosAlign.center,
-          fontType: PosFontType.fontB,
-        ),
-      ));
-      bytes.addAll(generator.feed(3));
-      bytes.addAll(generator.cut());
-
-      final sent = await BluetoothPrinterService.writeBytes(bytes);
-      if (!sent) throw 'فشل إرسال البيانات';
+      final bool sent = await BluetoothPrinterService.writeBytes(bytes);
+      if (!sent) {
+        throw const PrintFailure(
+          'الطابعة لم تستقبل البيانات. اتأكد إنها متصلة ومشغّلة.',
+        );
+      }
 
       await BluetoothPrinterService.disconnect();
 
@@ -180,12 +157,13 @@ class DirectInvoicePrinter {
           backgroundColor: _C_success,
         ),
       );
-    } catch (e) {
+    } catch (error, stackTrace) {
+      debugPrint('Print test failed: $error\n$stackTrace');
       if (!context.mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('فشل الاختبار: $e'),
+          content: Text('فشل الاختبار: ${_message(error)}'),
           backgroundColor: _C_danger,
         ),
       );
@@ -202,246 +180,33 @@ class DirectInvoicePrinter {
     );
   }
 
-  static Future<List<int>> _buildEscPosBytes({
-    required SaleDetail sale,
-    required String companyName,
-    required String branchName,
-    required String companyPhone,
-    required InvoiceSettings settings,
-    String? repName,
+  /// Wraps the drawn receipt in the printer commands around it.
+  ///
+  /// The receipt itself is an image: `esc_pos_utils_plus` encodes text with
+  /// Latin-1, so Arabic throws `Invalid argument (string): Contains invalid
+  /// characters.` before anything reaches the printer, and these printers have
+  /// no Arabic code page to switch to.
+  static Future<List<int>> _buildRasterBytes({
+    required img.Image image,
+    required bool is58mm,
   }) async {
-    final profile = await CapabilityProfile.load();
-    final paperSize = settings.is58mm ? PaperSize.mm58 : PaperSize.mm80;
-    final generator = Generator(paperSize, profile);
-    final List<int> bytes = <int>[];
-
-    bytes.addAll(<int>[0x1B, 0x74, 22]);
-
-    bytes.addAll(generator.text(
-      companyName,
-      styles: const PosStyles(
-        align: PosAlign.center,
-        bold: true,
-        height: PosTextSize.size2,
-        width: PosTextSize.size2,
-        fontType: PosFontType.fontB,
-      ),
-    ));
-    if (branchName.isNotEmpty) {
-      bytes.addAll(generator.text(
-        branchName,
-        styles: const PosStyles(
-          align: PosAlign.center,
-          height: PosTextSize.size1,
-          fontType: PosFontType.fontB,
-        ),
-      ));
-    }
-    if (companyPhone.isNotEmpty) {
-      bytes.addAll(generator.text(
-        companyPhone,
-        styles: const PosStyles(
-          align: PosAlign.center,
-          height: PosTextSize.size1,
-          fontType: PosFontType.fontB,
-        ),
-      ));
-    }
-    bytes.addAll(generator.feed(1));
-
-    bytes.addAll(generator.text(
-      'فاتورة مبيعات',
-      styles: const PosStyles(
-        align: PosAlign.center,
-        bold: true,
-        height: PosTextSize.size2,
-        width: PosTextSize.size2,
-        fontType: PosFontType.fontB,
-      ),
-    ));
-    bytes.addAll(generator.feed(1));
-    bytes.addAll(generator.hr());
-
-    bytes.addAll(generator.text(
-      'رقم الفاتورة: ${sale.invoiceNumber ?? '—'}',
-      styles: const PosStyles(
-        align: PosAlign.right,
-        fontType: PosFontType.fontB,
-      ),
-    ));
-    final dateStr =
-        '${sale.saleDate.year}/${sale.saleDate.month.toString().padLeft(2, '0')}/${sale.saleDate.day.toString().padLeft(2, '0')}';
-    bytes.addAll(generator.text(
-      'التاريخ: $dateStr',
-      styles: const PosStyles(
-        align: PosAlign.right,
-        fontType: PosFontType.fontB,
-      ),
-    ));
-    if (repName != null && repName.trim().isNotEmpty) {
-      bytes.addAll(generator.text(
-        'المندوب: $repName',
-        styles: const PosStyles(
-          align: PosAlign.right,
-          fontType: PosFontType.fontB,
-        ),
-      ));
-    }
-    if (sale.customerName.isNotEmpty) {
-      bytes.addAll(generator.text(
-        'العميل: ${sale.customerName}',
-        styles: const PosStyles(
-          align: PosAlign.right,
-          fontType: PosFontType.fontB,
-        ),
-      ));
-    }
-    bytes.addAll(generator.hr());
-
-    bytes.addAll(generator.row([
-      PosColumn(
-        text: 'الإجمالي',
-        width: 3,
-        styles: const PosStyles(
-          align: PosAlign.center,
-          bold: true,
-          fontType: PosFontType.fontB,
-        ),
-      ),
-      PosColumn(
-        text: 'السعر',
-        width: 2,
-        styles: const PosStyles(
-          align: PosAlign.center,
-          bold: true,
-          fontType: PosFontType.fontB,
-        ),
-      ),
-      PosColumn(
-        text: 'الكمية',
-        width: 2,
-        styles: const PosStyles(
-          align: PosAlign.center,
-          bold: true,
-          fontType: PosFontType.fontB,
-        ),
-      ),
-      PosColumn(
-        text: 'الصنف',
-        width: 5,
-        styles: const PosStyles(
-          align: PosAlign.right,
-          bold: true,
-          fontType: PosFontType.fontB,
-        ),
-      ),
-    ]));
-    bytes.addAll(generator.hr(ch: '-', len: 48));
-
-    for (final line in sale.items) {
-      bytes.addAll(generator.row([
-        PosColumn(
-          text: line.lineTotal.toStringAsFixed(2),
-          width: 3,
-          styles: const PosStyles(
-            align: PosAlign.center,
-            fontType: PosFontType.fontB,
-          ),
-        ),
-        PosColumn(
-          text: line.unitPrice.toStringAsFixed(2),
-          width: 2,
-          styles: const PosStyles(
-            align: PosAlign.center,
-            fontType: PosFontType.fontB,
-          ),
-        ),
-        PosColumn(
-          text: _fmtQty(line.quantity),
-          width: 2,
-          styles: const PosStyles(
-            align: PosAlign.center,
-            fontType: PosFontType.fontB,
-          ),
-        ),
-        PosColumn(
-          text: line.productName,
-          width: 5,
-          styles: const PosStyles(
-            align: PosAlign.right,
-            fontType: PosFontType.fontB,
-          ),
-        ),
-      ]));
-    }
-    bytes.addAll(generator.hr(ch: '-', len: 48));
-
-    bytes.addAll(_totalRow(
-      generator,
-      label: 'إجمالي الفاتورة',
-      value: sale.total.toStringAsFixed(2),
-    ));
-    bytes.addAll(_totalRow(
-      generator,
-      label: 'المدفوع',
-      value: sale.paidAmount.toStringAsFixed(2),
-    ));
-    final remaining = sale.total - sale.paidAmount;
-    if (remaining.abs() > 0.001) {
-      bytes.addAll(_totalRow(
-        generator,
-        label: 'المتبقي',
-        value: remaining.toStringAsFixed(2),
-        bold: true,
-      ));
-    }
-
-    bytes.addAll(generator.feed(1));
-    bytes.addAll(generator.hr());
-    bytes.addAll(generator.text(
-      settings.receiptFooter,
-      styles: const PosStyles(
-        align: PosAlign.center,
-        fontType: PosFontType.fontB,
-      ),
-    ));
-    bytes.addAll(generator.feed(3));
-    bytes.addAll(generator.cut());
-
-    return bytes;
+    final CapabilityProfile profile = await CapabilityProfile.load();
+    final Generator generator = Generator(
+      is58mm ? PaperSize.mm58 : PaperSize.mm80,
+      profile,
+    );
+    return <int>[
+      0x1B, 0x40, // initialise
+      ...generator.image(image, align: PosAlign.center),
+      ...generator.feed(2),
+      ...generator.cut(),
+    ];
   }
 
-  static List<int> _totalRow(
-    Generator generator, {
-    required String label,
-    required String value,
-    bool bold = false,
-  }) {
-    return generator.row([
-      PosColumn(
-        text: value,
-        width: 4,
-        styles: PosStyles(
-          align: PosAlign.left,
-          bold: bold,
-          fontType: PosFontType.fontB,
-        ),
-      ),
-      PosColumn(
-        text: label,
-        width: 8,
-        styles: PosStyles(
-          align: PosAlign.right,
-          bold: bold,
-          fontType: PosFontType.fontB,
-        ),
-      ),
-    ]);
-  }
-
-  static String _fmtQty(double v) {
-    if (v == v.roundToDouble()) return v.toStringAsFixed(0);
-    return v.toStringAsFixed(2);
+  /// The text a rep sees when something goes wrong.
+  static String _message(Object error) {
+    if (error is PrintFailure) return error.message;
+    return 'خطأ غير متوقع. جرّب تاني، ولو تكرر ابعتلنا التفاصيل.';
   }
 }
 

@@ -5,8 +5,6 @@ import 'package:intl/intl.dart';
 import '../../data/custody_repository.dart' show translateCustodyError;
 import '../../domain/entities/custody_dashboard.dart';
 import '../../domain/entities/custody_ledger_entry.dart';
-import '../../domain/entities/stock_item.dart';
-import '../../domain/entities/stock_request.dart';
 import '../providers/custody_providers.dart';
 import '../widgets/create_stock_request_dialog.dart';
 

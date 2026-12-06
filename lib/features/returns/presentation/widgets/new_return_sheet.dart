@@ -304,24 +304,6 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
     });
   }
 
-  void _setProductQty(FreeReturnProduct p, double qty) {
-    final existing = _cart.where((l) => l.product.id == p.id).firstOrNull;
-    if (existing == null) {
-      if (qty > 0) {
-        setState(() => _cart.add(
-            FreeReturnCartLine(product: p, price: p.price, quantity: qty)));
-      }
-      return;
-    }
-    setState(() {
-      if (qty <= 0) {
-        _cart.removeWhere((l) => l.product.id == p.id);
-      } else {
-        existing.quantity = qty;
-      }
-    });
-  }
-
   double _cartQtyOf(FreeReturnProduct p) {
     return _cart
         .where((l) => l.product.id == p.id)

@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-import '../../domain/pos_models.dart';
 import 'pos_cart_state.dart';
 
 @immutable

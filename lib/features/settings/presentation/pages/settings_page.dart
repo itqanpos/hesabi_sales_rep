@@ -15,7 +15,6 @@ class _C {
   static const warning = Color(0xFFE65100);
   static const warningLight = Color(0xFFFFF3E0);
   static const danger = Color(0xFFC62828);
-  static const dangerLight = Color(0xFFFFEBEE);
   static const surface = Colors.white;
   static const surfaceGray = Color(0xFFF5F5F5);
   static const border = Color(0xFFE0E0E0);
@@ -35,7 +34,6 @@ class _SettingsPageState extends State<SettingsPage> {
   late final InvoiceSettingsRepository _repo;
 
   // Company data (read-only)
-  String? _companyId;
   CompanyInfo? _company;
   InvoiceSettings? _hesabiSettings;
 
@@ -85,7 +83,6 @@ class _SettingsPageState extends State<SettingsPage> {
       if (member == null) throw 'لا توجد شركة مرتبطة بحسابك';
 
       final companyId = member['company_id'] as String;
-      _companyId = companyId;
 
       final comp = await client
           .from('companies')

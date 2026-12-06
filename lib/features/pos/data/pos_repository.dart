@@ -1,6 +1,23 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../domain/pos_models.dart';
+import 'balance_payment_queue.dart';
+
+/// What a completed sale left behind.
+class SaleCreationResult {
+  const SaleCreationResult({
+    required this.saleId,
+    required this.balancePendingAmount,
+  });
+
+  final String saleId;
+
+  /// The part of the payment that goes to the customer's balance and that the
+  /// server has NOT accepted yet. Zero when everything was recorded.
+  final double balancePendingAmount;
+
+  bool get hasPendingBalance => balancePendingAmount > 0;
+}
 
 class PosRepository {
   final SupabaseClient _client;
@@ -28,7 +45,7 @@ class PosRepository {
         .toList();
   }
 
-  Future<String> createSale({
+  Future<SaleCreationResult> createSale({
     required String companyId,
     required String? customerId,
     required List<PosCartLine> lines,
@@ -56,10 +73,14 @@ class PosRepository {
     final double appliedToBalance =
         (totalPaid > saleTotal) ? (totalPaid - saleTotal) : 0.0;
 
+    // One id for the whole operation: the sale RPC and the balance payment
+    // share it, so a retry of either one cannot duplicate anything.
+    final String clientUuid = const Uuid().v4();
+
     // ─── إنشاء الفاتورة ───
     final result = await _client.rpc('create_rep_sale', params: {
       'p_company_id': companyId,
-      'p_client_uuid': const Uuid().v4(),
+      'p_client_uuid': clientUuid,
       'p_payload': {
         'customer_id': customerId,
         'items': lines.map((l) => l.toSaleItem()).toList(),
@@ -73,23 +94,24 @@ class PosRepository {
     final saleId = result as String;
 
     // ─── تسجيل الزيادة على رصيد العميل ───
+    // لو الخادم رفضها، بتتحفظ على الجهاز وبتتحاول تاني — مش بتضيع ومش
+    // بنقول للكاشير إن كل حاجة اتسجلت.
+    double pendingBalance = 0;
     if (appliedToBalance > 0 && customerId != null) {
-      try {
-        await _client.rpc('create_offline_customer_payment', params: {
-          'p_company_id': companyId,
-          'p_client_uuid': const Uuid().v4(),
-          'p_payload': {
-            'customer_id': customerId,
-            'amount': appliedToBalance,
-            'method': primaryMethod ?? 'cash',
-            'notes': 'دفعة زيادة من فاتورة رقم: ${saleId.substring(0, 6)}',
-          },
-        });
-      } catch (e) {
-        print('Failed to record balance payment: $e');
-      }
+      final bool recorded = await BalancePaymentQueue.instance.record(
+        companyId: companyId,
+        clientUuid: clientUuid,
+        customerId: customerId,
+        amount: appliedToBalance,
+        method: primaryMethod ?? 'cash',
+        notes: 'دفعة زيادة من فاتورة رقم: ${saleId.substring(0, 6)}',
+      );
+      if (!recorded) pendingBalance = appliedToBalance;
     }
 
-    return saleId;
+    return SaleCreationResult(
+      saleId: saleId,
+      balancePendingAmount: pendingBalance,
+    );
   }
 }

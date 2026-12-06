@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -6,6 +8,7 @@ import '../../../returns/presentation/widgets/new_return_sheet.dart';
 import '../../../sales/data/invoice_settings_repository.dart';
 import '../../../sales/data/sales_history_repository.dart';
 import '../../../sales/presentation/widgets/invoice_printer.dart';
+import '../../data/balance_payment_queue.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/pos_models.dart';
 import '../state/pos_cart_state.dart';
@@ -221,20 +224,27 @@ class _PosPageState extends State<PosPage> {
   Future<void> _openPayment() async {
     final cartBeforeClear = _cart.state;
 
-    final saleId = await PosPaymentSheet.show(
+    final SaleCreationResult? result = await PosPaymentSheet.show(
       context,
       companyId: widget.companyId,
       cart: cartBeforeClear,
       repo: _repo,
     );
-    if (saleId != null) {
+    if (result != null) {
       _cart.clear();
-      await _showSuccessDialog(saleId, cartBeforeClear);
+      // أي دفعة زيادة قديمة لسه مش متسجلة على الخادم بتتحاول تاني دلوقتي.
+      unawaited(BalancePaymentQueue.instance.flush());
+      await _showSuccessDialog(
+        result.saleId,
+        cartBeforeClear,
+        pendingBalance: result.balancePendingAmount,
+      );
     }
   }
 
   Future<void> _showSuccessDialog(
-      String saleId, PosCartState cartBeforeClear) async {
+      String saleId, PosCartState cartBeforeClear,
+      {double pendingBalance = 0}) async {
     final action = await showDialog<_PostSaleAction>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -250,6 +260,27 @@ class _PosPageState extends State<PosPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text('هل تريد طباعة أو مشاركة الإيصال؟'),
+            if (pendingBalance > 0) ...<Widget>[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _C.danger.withAlpha(20),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _C.danger),
+                ),
+                child: Text(
+                  'الفاتورة تمت، لكن ${pendingBalance.toStringAsFixed(2)} ج.م '
+                  'زيادة لسه مش متسجلة على حساب العميل. هتتحاول تلقائيًا لحد '
+                  'ما تتسجل — متقفلش التطبيق قبل ما النت يرجع.',
+                  style: const TextStyle(
+                    color: _C.danger,
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () => Navigator.pop(ctx, _PostSaleAction.print),

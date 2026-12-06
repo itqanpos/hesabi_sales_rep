@@ -17,13 +17,13 @@ class PosPaymentSheet extends StatefulWidget {
     required this.repo,
   });
 
-  static Future<String?> show(
+  static Future<SaleCreationResult?> show(
     BuildContext context, {
     required String companyId,
     required PosCartState cart,
     required PosRepository repo,
   }) {
-    return showModalBottomSheet<String>(
+    return showModalBottomSheet<SaleCreationResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -144,7 +144,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                   PaymentEntry(method: p.method, amount: p.amount))
               .toList();
 
-      final saleId = await widget.repo.createSale(
+      final SaleCreationResult result = await widget.repo.createSale(
         companyId: widget.companyId,
         customerId: widget.cart.customer?.id,
         lines: widget.cart.lines,
@@ -153,7 +153,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       );
 
       if (!mounted) return;
-      Navigator.pop(context, saleId);
+      Navigator.pop(context, result);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);

@@ -36,16 +36,11 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Remove default test & add sanity test
-        run: |
-          rm -rf test
-          mkdir -p test
-          cat > test/sanity_test.dart <<'EOF'
-          import 'package:flutter_test/flutter_test.dart';
-          void main() {
-            test('sanity check', () => expect(2 + 2, 4));
-          }
-          EOF
+      # Run the tests that live in the repository. This step used to delete
+      # test/ and write a 2+2 check instead, so a broken commit could still
+      # ship an APK.
+      - name: Run tests
+        run: flutter test
 
       - name: Generate Launcher Icons (optional)
         continue-on-error: true

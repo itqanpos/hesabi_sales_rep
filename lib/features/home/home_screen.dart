@@ -11,15 +11,10 @@ class _C {
   static const primaryDark   = Color(0xFF00695C);
   static const primaryLight  = Color(0xFFE0F2F1);
   static const success       = Color(0xFF2E7D32);
-  static const successLight  = Color(0xFFE8F5E9);
   static const warning       = Color(0xFFE65100);
-  static const warningLight  = Color(0xFFFFF3E0);
   static const danger        = Color(0xFFC62828);
-  static const dangerLight   = Color(0xFFFFEBEE);
   static const purple        = Color(0xFF6A1B9A);
-  static const purpleLight   = Color(0xFFF3E5F5);
   static const blue          = Color(0xFF1565C0);
-  static const blueLight     = Color(0xFFE3F2FD);
   static const surface       = Colors.white;
   static const surfaceGray   = Color(0xFFF5F5F5);
   static const border        = Color(0xFFE0E0E0);

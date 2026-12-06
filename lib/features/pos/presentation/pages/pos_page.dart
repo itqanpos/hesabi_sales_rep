@@ -5,7 +5,6 @@ import '../../../returns/data/returns_repository.dart';
 import '../../../returns/presentation/widgets/new_return_sheet.dart';
 import '../../../sales/data/invoice_settings_repository.dart';
 import '../../../sales/data/sales_history_repository.dart';
-import '../../../sales/domain/sales_models.dart';
 import '../../../sales/presentation/widgets/invoice_printer.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/pos_models.dart';

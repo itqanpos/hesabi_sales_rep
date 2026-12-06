@@ -7,7 +7,6 @@ class _C {
   static const surface = Colors.white;
   static const surfaceGray = Color(0xFFF5F5F5);
   static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
   static const textSecondary = Color(0xFF757575);
 }
 

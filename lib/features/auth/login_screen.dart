@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class _C {
   static const primary = Color(0xFF00897B);
   static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
   static const danger = Color(0xFFC62828);
   static const dangerLight = Color(0xFFFFEBEE);
   static const surface = Colors.white;
@@ -13,7 +12,6 @@ class _C {
   static const border = Color(0xFFE0E0E0);
   static const text = Color(0xFF1A1A1A);
   static const textSecondary = Color(0xFF757575);
-  static const bg = Color(0xFFFAFAFA);
 }
 
 class LoginScreen extends StatefulWidget {

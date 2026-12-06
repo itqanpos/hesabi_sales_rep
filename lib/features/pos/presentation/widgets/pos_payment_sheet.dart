@@ -474,8 +474,15 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       label = 'المتبقي: ${_remaining.toStringAsFixed(2)} ج.م';
     } else if (_overpay > 0.001) {
       color = _C.success;
-      icon = Icons.trending_up;
-      label = 'زيادة: ${_overpay.toStringAsFixed(2)} ج.م (تُضاف للرصيد)';
+      // مع عميل مسجّل: الزيادة بتتحول لرصيد له. من غير عميل: مفيش رصيد
+      // تتحول له، فالمبلغ ده باقي بيت رجع للعميل كاش — لازم الكاشير يعرف
+      // كده صريح، وإلا هيفضل في الدرج من غير حساب.
+      icon = widget.cart.customer != null
+          ? Icons.trending_up
+          : Icons.assignment_return_outlined;
+      label = widget.cart.customer != null
+          ? 'زيادة: ${_overpay.toStringAsFixed(2)} ج.م (تُضاف لرصيد العميل)'
+          : 'الباقي للعميل: ${_overpay.toStringAsFixed(2)} ج.م — يُرجّع كاش';
     } else {
       color = _C.success;
       icon = Icons.check_circle;

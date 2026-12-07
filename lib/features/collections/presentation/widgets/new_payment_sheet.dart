@@ -121,7 +121,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
 
     setState(() => _saving = true);
     try {
-      await widget.repo.createPayment(
+      final bool pending = await widget.repo.createPayment(
         companyId: widget.companyId,
         customerId: cust.id,
         amount: amount,
@@ -130,6 +130,9 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
         notes: _notesCtrl.text,
       );
       if (!mounted) return;
+      if (pending) {
+        _snack('الدفعة اتحفظت على الجهاز وهتتبعت أول ما النت يرجع.');
+      }
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;

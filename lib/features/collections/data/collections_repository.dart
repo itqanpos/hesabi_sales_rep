@@ -1,5 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+
+import '../../../core/network/pending_operation.dart';
+import '../../../core/network/queued_write.dart';
 import '../domain/collection_models.dart';
 
 class CollectionsRepository {
@@ -71,7 +74,9 @@ class CollectionsRepository {
         .toList();
   }
 
-  Future<String> createPayment({
+  /// Records a customer payment. Returns true when the payment is only on the
+  /// device: the server has not accepted it yet.
+  Future<bool> createPayment({
     required String companyId,
     required String customerId,
     required double amount,
@@ -79,19 +84,26 @@ class CollectionsRepository {
     String? reference,
     String? notes,
   }) async {
-    final res = await _sb.rpc('create_rep_customer_payment', params: {
-      'p_company_id': companyId,
-      'p_client_uuid': const Uuid().v4(),
-      'p_payload': {
-        'customer_id': customerId,
-        'amount': amount,
-        'method': method,
-        if (reference != null && reference.trim().isNotEmpty)
-          'reference': reference.trim(),
-        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+    final String clientUuid = const Uuid().v4();
+    final QueuedWriteOutcome outcome = await QueuedWrite.send(
+      client: _sb,
+      companyId: companyId,
+      clientUuid: clientUuid,
+      type: PendingOperationType.customerPayment,
+      params: <String, Object?>{
+        'p_company_id': companyId,
+        'p_client_uuid': clientUuid,
+        'p_payload': <String, Object?>{
+          'customer_id': customerId,
+          'amount': amount,
+          'method': method,
+          if (reference != null && reference.trim().isNotEmpty)
+            'reference': reference.trim(),
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        },
       },
-    });
-    return res as String;
+    );
+    return outcome.isPending;
   }
 
   String _dateStr(DateTime d) =>

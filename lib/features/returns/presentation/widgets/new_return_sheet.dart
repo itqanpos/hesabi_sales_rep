@@ -343,7 +343,7 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
         }
       }
 
-      await widget.repo.createReturn(
+      final bool pending = await widget.repo.createReturn(
         companyId: widget.companyId,
         customerId: _customer?.id,
         saleId: _mode == _Mode.linked ? _selectedSale?.id : null,
@@ -352,6 +352,9 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
         notes: _notesCtrl.text,
       );
       if (!mounted) return;
+      if (pending) {
+        _snack('المرتجع اتحفظ على الجهاز وهيتنفذ أول ما النت يرجع.');
+      }
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;

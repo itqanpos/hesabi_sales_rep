@@ -74,13 +74,15 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
   }
 
   Future<void> _discard(PendingOperation operation) async {
+    final String what = _describe(operation);
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         title: const Text('حذف العملية؟'),
-        content: const Text(
+        content: Text(
+          'هتحذف: $what\n\n'
           'العملية هتتشال من الجهاز نهائيًا. لو كانت لسه موصلتش للسيرفر، '
-          'يعني مش هتتنفذ خالص.',
+          'يعني مش هتتنفذ خالص ومش هينفع ترجعها.',
         ),
         actions: <Widget>[
           TextButton(
@@ -206,6 +208,44 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
         ),
       ),
     );
+  }
+
+  /// A description specific enough that nobody deletes the wrong sale: the
+  /// type, the amount when the payload has one, and a short reference.
+  static String _describe(PendingOperation operation) {
+    final String type = _typeLabel(operation.type);
+    final double? amount = _amountOf(operation);
+    final String reference = operation.clientUuid.length >= 8
+        ? operation.clientUuid.substring(0, 8)
+        : operation.clientUuid;
+    final String money =
+        amount == null ? '' : ' — ${amount.toStringAsFixed(2)} ج.م';
+    return '$type$money — مرجع $reference';
+  }
+
+  /// The amount a queued operation is worth, read from its payload. Null when
+  /// the payload has no single amount (a visit, a stock request).
+  static double? _amountOf(PendingOperation operation) {
+    final Object? payload = operation.payload['p_payload'];
+    if (payload is! Map) return null;
+
+    final Object? direct = payload['amount'];
+    if (direct is num) return direct.toDouble();
+
+    final Object? items = payload['items'];
+    if (items is List && items.isNotEmpty) {
+      double sum = 0;
+      for (final Object? item in items) {
+        if (item is! Map) continue;
+        final Object? qty = item['quantity'];
+        final Object? price = item['unit_price'] ?? item['unitPrice'];
+        if (qty is num && price is num) sum += qty.toDouble() * price.toDouble();
+      }
+      final Object? discount = payload['discount'];
+      if (discount is num) sum -= discount.toDouble();
+      if (sum > 0) return sum;
+    }
+    return null;
   }
 
   static String _typeLabel(PendingOperationType type) {

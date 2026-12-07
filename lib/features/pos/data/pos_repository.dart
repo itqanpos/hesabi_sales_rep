@@ -1,5 +1,11 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+
+import '../../../core/network/offline_queue.dart';
+import '../../../core/network/operation_processor.dart';
+import '../../../core/network/operation_queue.dart';
+import '../../../core/network/pending_operation.dart';
+import '../../sales/domain/sales_models.dart';
 import '../domain/pos_models.dart';
 import 'balance_payment_queue.dart';
 
@@ -8,13 +14,26 @@ class SaleCreationResult {
   const SaleCreationResult({
     required this.saleId,
     required this.balancePendingAmount,
+    this.isPending = false,
+    this.localDetail,
   });
 
+  /// The server's sale id, or — when [isPending] — the client uuid the sale
+  /// was queued under. That uuid is the sale's reference until it syncs, and
+  /// it is what the receipt prints.
   final String saleId;
 
   /// The part of the payment that goes to the customer's balance and that the
   /// server has NOT accepted yet. Zero when everything was recorded.
   final double balancePendingAmount;
+
+  /// True when the sale is on the device only: the server has not accepted it
+  /// yet. It will be sent again on the next app open or resume.
+  final bool isPending;
+
+  /// The receipt built from the cart, for a sale that is still queued. The
+  /// server cannot return it, because the sale does not exist there yet.
+  final SaleDetail? localDetail;
 
   bool get hasPendingBalance => balancePendingAmount > 0;
 }
@@ -52,6 +71,7 @@ class PosRepository {
     required List<PaymentEntry> payments,
     required double discount,
     String? notes,
+    SaleDetail Function(String clientUuid)? buildLocalDetail,
   }) async {
     if (lines.isEmpty) throw Exception('السلة فارغة');
 
@@ -78,10 +98,10 @@ class PosRepository {
     final String clientUuid = const Uuid().v4();
 
     // ─── إنشاء الفاتورة ───
-    final result = await _client.rpc('create_rep_sale', params: {
+    final Map<String, Object?> saleParams = <String, Object?>{
       'p_company_id': companyId,
       'p_client_uuid': clientUuid,
-      'p_payload': {
+      'p_payload': <String, Object?>{
         'customer_id': customerId,
         'items': lines.map((l) => l.toSaleItem()).toList(),
         'payment_method': primaryMethod,
@@ -89,9 +109,37 @@ class PosRepository {
         'discount': discount,
         'notes': notes,
       },
-    });
+    };
 
-    final saleId = result as String;
+    // كتابة قبل الإرسال: الفاتورة بتتحفظ على الجهاز الأول. لو التطبيق مات
+    // والإرسال في الطريق، الفاتورة موجودة لما يفتح تاني.
+    final OperationQueue queue = await OfflineQueue.instance();
+    final PendingOperation operation = PendingOperation(
+      clientUuid: clientUuid,
+      type: PendingOperationType.sale,
+      companyId: companyId,
+      payload: saleParams,
+      createdAt: DateTime.now(),
+    );
+    await queue.enqueue(operation);
+
+    String saleId;
+    bool isPending = false;
+    try {
+      final dynamic result =
+          await _client.rpc('create_rep_sale', params: saleParams);
+      saleId = result as String;
+      await queue.remove(clientUuid);
+    } on Object catch (error) {
+      if (!OperationProcessor.isTransientError(error)) {
+        // الخادم رفض البيعة نفسها (مخزون مش كفاية، صلاحيات، قيد). البيعة
+        // محصلتش، فمش بنحطها في الطابور — بنشيلها وبنطلّع الغلط للكاشير.
+        await queue.remove(clientUuid);
+        rethrow;
+      }
+      saleId = clientUuid;
+      isPending = true;
+    }
 
     // ─── تسجيل الزيادة على رصيد العميل ───
     // لو الخادم رفضها، بتتحفظ على الجهاز وبتتحاول تاني — مش بتضيع ومش
@@ -112,6 +160,8 @@ class PosRepository {
     return SaleCreationResult(
       saleId: saleId,
       balancePendingAmount: pendingBalance,
+      isPending: isPending,
+      localDetail: isPending ? buildLocalDetail?.call(clientUuid) : null,
     );
   }
 }

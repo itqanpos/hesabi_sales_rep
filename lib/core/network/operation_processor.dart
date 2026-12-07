@@ -140,6 +140,21 @@ class OperationProcessor {
     return delivered;
   }
 
+  /// Processes every company that has something queued.
+  ///
+  /// Used at cold start and on app resume, where the app does not necessarily
+  /// know which company the waiting operations belong to.
+  Future<int> processAllCompanies() async {
+    final Set<String> companies = <String>{
+      for (final PendingOperation op in _queue.all()) op.companyId,
+    };
+    int delivered = 0;
+    for (final String companyId in companies) {
+      delivered += await processAll(companyId: companyId);
+    }
+    return delivered;
+  }
+
   Future<bool> retryOne(String clientUuid) async {
     final PendingOperation? op = _queue.byUuid(clientUuid);
     if (op == null) return false;
@@ -191,7 +206,7 @@ class OperationProcessor {
       return true;
     } on Object catch (error, stackTrace) {
       final String message = _shortError(error);
-      final bool transient = _isTransientError(error);
+      final bool transient = isTransientError(error);
 
       final int newAttemptCount = transient
           ? processing.attemptCount
@@ -259,7 +274,7 @@ class OperationProcessor {
   /// words "timeout" or "5xx" is treated as permanent and burns the retry
   /// budget on a payload that was fine, and a dead operation whose message
   /// looks transient loops until the run cap.
-  static bool _isTransientError(Object error) {
+  static bool isTransientError(Object error) {
     if (error is PostgrestException) {
       final String? code = error.code;
       // No SQLSTATE means the request did not get a database answer at all

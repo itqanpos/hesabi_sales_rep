@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../returns/data/returns_repository.dart';
 import '../../../returns/presentation/widgets/new_return_sheet.dart';
 import '../../../sales/data/invoice_settings_repository.dart';
+import '../../../sales/domain/sales_models.dart';
 import '../../../sales/data/sales_history_repository.dart';
 import '../../../sales/presentation/widgets/invoice_printer.dart';
 import '../../data/balance_payment_queue.dart';
@@ -238,28 +239,38 @@ class _PosPageState extends State<PosPage> {
         result.saleId,
         cartBeforeClear,
         pendingBalance: result.balancePendingAmount,
+        isPending: result.isPending,
+        localDetail: result.localDetail,
       );
     }
   }
 
   Future<void> _showSuccessDialog(
       String saleId, PosCartState cartBeforeClear,
-      {double pendingBalance = 0}) async {
+      {double pendingBalance = 0,
+      bool isPending = false,
+      SaleDetail? localDetail}) async {
     final action = await showDialog<_PostSaleAction>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.check_circle, color: _C.success, size: 28),
+            Icon(isPending ? Icons.cloud_off : Icons.check_circle,
+                color: isPending ? _C.warning : _C.success, size: 28),
             SizedBox(width: 8),
-            Text('تم البيع بنجاح'),
+            Flexible(
+                child: Text(isPending ? 'اتحفظت على الجهاز' : 'تم البيع بنجاح')),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('هل تريد طباعة أو مشاركة الإيصال؟'),
+            Text(isPending
+                ? 'الفاتورة محفوظة على الجهاز وهتتبعت أول ما النت يرجع. '
+                    'مرجعها: ${saleId.substring(0, 8)}. '
+                    'تقدر تطبع إيصال بالمرجع ده دلوقتي.'
+                : 'هل تريد طباعة أو مشاركة الإيصال؟'),
             if (pendingBalance > 0) ...<Widget>[
               const SizedBox(height: 12),
               Container(
@@ -314,18 +325,22 @@ class _PosPageState extends State<PosPage> {
 
     if (!mounted) return;
     if (action == _PostSaleAction.print) {
-      await _printSale(saleId, cartBeforeClear);
+      await _printSale(saleId, cartBeforeClear, localDetail: localDetail);
     } else if (action == _PostSaleAction.share) {
-      await _shareSale(saleId, cartBeforeClear);
+      await _shareSale(saleId, cartBeforeClear, localDetail: localDetail);
     }
   }
 
-  Future<void> _printSale(String saleId, PosCartState cartBeforeClear) async {
+  Future<void> _printSale(String saleId, PosCartState cartBeforeClear,
+      {SaleDetail? localDetail}) async {
     try {
-      final saleDetail = await _salesRepo.getSaleDetail(
-        saleId: saleId,
-        companyId: widget.companyId,
-      );
+      // بيعة لسه في الطابور: السيرفر ماعندهاش، فبنطبع الإيصال المبني من
+      // السلة بدل ما نحاول نجيبها ونفشل.
+      final saleDetail = localDetail ??
+          await _salesRepo.getSaleDetail(
+            saleId: saleId,
+            companyId: widget.companyId,
+          );
       if (!mounted) return;
       if (saleDetail == null) {
         _snack('تعذر تحميل الفاتورة للطباعة');
@@ -359,12 +374,14 @@ class _PosPageState extends State<PosPage> {
     }
   }
 
-  Future<void> _shareSale(String saleId, PosCartState cartBeforeClear) async {
+  Future<void> _shareSale(String saleId, PosCartState cartBeforeClear,
+      {SaleDetail? localDetail}) async {
     try {
-      final saleDetail = await _salesRepo.getSaleDetail(
-        saleId: saleId,
-        companyId: widget.companyId,
-      );
+      final saleDetail = localDetail ??
+          await _salesRepo.getSaleDetail(
+            saleId: saleId,
+            companyId: widget.companyId,
+          );
       if (!mounted) return;
       if (saleDetail == null) {
         _snack('تعذر تحميل الفاتورة للمشاركة');
@@ -787,6 +804,7 @@ class _C {
   static const primary = Color(0xFF00897B);
   static const success = Color(0xFF2E7D32);
   static const danger = Color(0xFFC62828);
+  static const warning = Color(0xFFE65100);
   static const border = Color(0xFFE0E0E0);
   static const text = Color(0xFF1A1A1A);
   static const textSecondary = Color(0xFF757575);

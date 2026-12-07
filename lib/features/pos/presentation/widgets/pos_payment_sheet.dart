@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../sales/domain/sales_models.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/pos_models.dart';
 import '../state/pos_cart_state.dart';
@@ -144,12 +145,23 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                   PaymentEntry(method: p.method, amount: p.amount))
               .toList();
 
+      // المبلغ اللي بيتحسب على الفاتورة نفسها (مش أكتر من الإجمالي) — نفس
+      // اللي الـrepository بيحسبه، ومحتاجينه هنا عشان نبني إيصال محلي لو
+      // البيعة اتحفظت على الجهاز بس.
+      final double appliedToSale = _totalPaid > widget.cart.total
+          ? widget.cart.total
+          : _totalPaid;
+
       final SaleCreationResult result = await widget.repo.createSale(
         companyId: widget.companyId,
         customerId: widget.cart.customer?.id,
         lines: widget.cart.lines,
         payments: payments,
         discount: widget.cart.discount,
+        buildLocalDetail: (String clientUuid) => _localDetail(
+          clientUuid: clientUuid,
+          appliedToSale: _isCredit ? 0 : appliedToSale,
+        ),
       );
 
       if (!mounted) return;
@@ -159,6 +171,44 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       setState(() => _saving = false);
       _snack('فشل: $e', isError: true);
     }
+  }
+
+  /// إيصال محلي لبيعة لسه في الطابور. مرجعها هو الـclient_uuid، ومفيش رقم
+  /// فاتورة لأن السيرفر لسه ماعندهوش الفاتورة دي.
+  SaleDetail _localDetail({
+    required String clientUuid,
+    required double appliedToSale,
+  }) {
+    final double total = widget.cart.total;
+    return SaleDetail(
+      id: clientUuid,
+      customerId: widget.cart.customer?.id,
+      customerName: widget.cart.customer?.name ?? 'عميل نقدي',
+      customerPhone: widget.cart.customer?.phone,
+      saleDate: DateTime.now(),
+      status: 'pending_sync',
+      paymentStatus: appliedToSale >= total && total > 0
+          ? 'paid'
+          : (appliedToSale > 0 ? 'partial' : 'unpaid'),
+      subtotal: widget.cart.subtotal,
+      discount: widget.cart.discount,
+      taxAmount: 0,
+      total: total,
+      paidAmount: appliedToSale,
+      items: <SaleItemLine>[
+        for (final PosCartLine line in widget.cart.lines)
+          SaleItemLine(
+            id: line.key,
+            productId: line.productId,
+            productName: line.productName,
+            unitId: line.unitId,
+            unitName: line.unitName,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            lineTotal: line.lineTotal,
+          ),
+      ],
+    );
   }
 
   void _snack(String msg, {bool isError = false}) {

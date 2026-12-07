@@ -1,0 +1,229 @@
+// lib/core/network/presentation/pending_operations_page.dart
+
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../offline_queue.dart';
+import '../operation_processor.dart';
+import '../operation_queue.dart';
+import '../pending_operation.dart';
+
+/// Everything the device is still holding for the server.
+///
+/// Without this screen a queued sale or payment is invisible: the cashier is
+/// told it was saved locally and then has no way to see whether it ever
+/// reached the server, or why it did not.
+class PendingOperationsPage extends StatefulWidget {
+  const PendingOperationsPage({super.key});
+
+  @override
+  State<PendingOperationsPage> createState() => _PendingOperationsPageState();
+}
+
+class _PendingOperationsPageState extends State<PendingOperationsPage> {
+  OperationQueue? _queue;
+  StreamSubscription<void>? _sub;
+  List<PendingOperation> _operations = <PendingOperation>[];
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final OperationQueue queue = await OfflineQueue.instance();
+    if (!mounted) return;
+    _queue = queue;
+    _sub ??= queue.onChanged.listen((_) => _refresh());
+    _refresh();
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    setState(() => _operations = _queue?.all() ?? <PendingOperation>[]);
+  }
+
+  Future<void> _flush() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await OfflineQueue.flush();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _retryOne(PendingOperation operation) async {
+    final OperationQueue? queue = _queue;
+    if (queue == null) return;
+    setState(() => _busy = true);
+    try {
+      final OperationProcessor processor = OperationProcessor(
+        queue: queue,
+        sender: OfflineQueue.sender(),
+      );
+      await processor.retryOne(operation.clientUuid);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _discard(PendingOperation operation) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('حذف العملية؟'),
+        content: const Text(
+          'العملية هتتشال من الجهاز نهائيًا. لو كانت لسه موصلتش للسيرفر، '
+          'يعني مش هتتنفذ خالص.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('رجوع'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _queue?.remove(operation.clientUuid);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: ui.TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('عمليات معلّقة'),
+          actions: <Widget>[
+            IconButton(
+              tooltip: 'إعادة المحاولة',
+              onPressed: _busy ? null : _flush,
+              icon: _busy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.sync),
+            ),
+          ],
+        ),
+        body: _operations.isEmpty
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(Icons.cloud_done_outlined, size: 48),
+                      SizedBox(height: 12),
+                      Text('مفيش حاجة مستنية — كل حاجة وصلت للسيرفر.'),
+                    ],
+                  ),
+                ),
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.all(12),
+                itemCount: _operations.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (BuildContext context, int i) =>
+                    _tile(_operations[i]),
+              ),
+      ),
+    );
+  }
+
+  Widget _tile(PendingOperation operation) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final bool failed = operation.isFailed;
+    final Color color = failed ? scheme.error : scheme.onSurfaceVariant;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(
+          failed ? Icons.error_outline : Icons.schedule,
+          color: color,
+        ),
+        title: Text(_typeLabel(operation.type)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const SizedBox(height: 4),
+            Text(
+              DateFormat('yyyy-MM-dd HH:mm').format(operation.createdAt),
+              style: theme.textTheme.bodySmall,
+            ),
+            if (failed && operation.lastError != null) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                'آخر خطأ: ${operation.lastError}',
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ] else if (operation.attemptCount > 0) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                'محاولات: ${operation.attemptCount}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            IconButton(
+              tooltip: 'إعادة المحاولة',
+              onPressed: _busy ? null : () => _retryOne(operation),
+              icon: const Icon(Icons.refresh),
+            ),
+            IconButton(
+              tooltip: 'حذف',
+              onPressed: _busy ? null : () => _discard(operation),
+              icon: const Icon(Icons.delete_outline),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _typeLabel(PendingOperationType type) {
+    switch (type) {
+      case PendingOperationType.sale:
+        return 'فاتورة بيع';
+      case PendingOperationType.customerPayment:
+        return 'دفعة عميل';
+      case PendingOperationType.saleReturn:
+        return 'مرتجع بيع';
+      case PendingOperationType.customer:
+        return 'عميل جديد';
+      case PendingOperationType.visit:
+        return 'زيارة';
+      case PendingOperationType.stockRequest:
+        return 'طلب بضاعة';
+      case PendingOperationType.offlineCustomerPayment:
+        return 'دفعة رصيد عميل';
+    }
+  }
+}

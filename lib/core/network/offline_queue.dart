@@ -37,10 +37,15 @@ abstract final class OfflineQueue {
     final OperationQueue queue = await instance();
     final OperationProcessor processor = OperationProcessor(
       queue: queue,
-      sender: SupabaseOperationSender(client: Supabase.instance.client),
+      sender: sender(),
     );
     return processor.processAllCompanies();
   }
+
+  /// The sender the app uses. Exposed so screens can retry one operation
+  /// without rebuilding the wiring.
+  static PendingOperationSender sender() =>
+      SupabaseOperationSender(client: Supabase.instance.client);
 
   /// For tests and for signing out.
   static void reset(OperationQueue queue) {

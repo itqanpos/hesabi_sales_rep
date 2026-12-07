@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/auth/login_screen.dart';
+import '../network/presentation/pending_operations_page.dart';
 import '../../features/admin/rep_management_screen.dart';
 import '../../features/collections/presentation/pages/collections_page.dart';
 import '../../features/custody/presentation/pages/my_custody_page.dart'; // ⬅️ جديد
@@ -30,6 +31,10 @@ final appRouter = GoRouter(
   },
   routes: [
     GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+    GoRoute(
+      path: '/pending-operations',
+      builder: (_, __) => const PendingOperationsPage(),
+    ),
     GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
     GoRoute(
       path: '/settings',

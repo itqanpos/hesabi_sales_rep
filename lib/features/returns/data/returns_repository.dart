@@ -1,5 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+
+import '../../../core/network/pending_operation.dart';
+import '../../../core/network/queued_write.dart';
 import '../domain/return_models.dart';
 
 class ReturnsRepository {
@@ -116,7 +119,9 @@ class ReturnsRepository {
     }).toList();
   }
 
-  Future<String> createReturn({
+  /// Records a sale return. Returns true when the return is only on the
+  /// device: the server has not accepted it yet.
+  Future<bool> createReturn({
     required String companyId,
     required String? customerId,
     required String? saleId,
@@ -124,18 +129,25 @@ class ReturnsRepository {
     required List<ReturnLineInput> items,
     String? notes,
   }) async {
-    final res = await _sb.rpc('create_rep_sale_return_v2', params: {
-      'p_company_id': companyId,
-      'p_client_uuid': const Uuid().v4(),
-      'p_payload': {
-        if (saleId != null) 'sale_id': saleId,
-        if (customerId != null) 'customer_id': customerId,
-        'refund_method': refundMethod,
-        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
-        'items': items.map((i) => i.toJson()).toList(),
+    final String clientUuid = const Uuid().v4();
+    final QueuedWriteOutcome outcome = await QueuedWrite.send(
+      client: _sb,
+      companyId: companyId,
+      clientUuid: clientUuid,
+      type: PendingOperationType.saleReturn,
+      params: <String, Object?>{
+        'p_company_id': companyId,
+        'p_client_uuid': clientUuid,
+        'p_payload': <String, Object?>{
+          if (saleId != null) 'sale_id': saleId,
+          if (customerId != null) 'customer_id': customerId,
+          'refund_method': refundMethod,
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+          'items': items.map((i) => i.toJson()).toList(),
+        },
       },
-    });
-    return res as String;
+    );
+    return outcome.isPending;
   }
 
   String _dateStr(DateTime d) =>

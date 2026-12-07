@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../sales/data/invoice_settings_repository.dart';
@@ -249,6 +250,21 @@ class _SettingsPageState extends State<SettingsPage> {
         _buildSectionTitle('🖨️ طابعة البلوتوث'),
         const SizedBox(height: 8),
         _buildPrinterSection(),
+        const SizedBox(height: 20),
+        _buildSectionTitle('📤 عمليات مستنية السيرفر'),
+        const SizedBox(height: 8),
+        Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            leading: const Icon(Icons.cloud_upload_outlined),
+            title: const Text('عمليات معلّقة'),
+            subtitle: const Text(
+              'فواتير ودفعات اتحفظت على الجهاز ومستنية النت',
+            ),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => context.push('/pending-operations'),
+          ),
+        ),
         const SizedBox(height: 20),
         _buildSectionTitle('⚙️ تخصيص لجهازي فقط'),
         const SizedBox(height: 8),

@@ -39,19 +39,17 @@ class SupabaseOperationSender implements PendingOperationSender {
   /// True when the live RPC accepts `p_client_uuid`, i.e. the server itself
   /// rejects a duplicate send. The other three paths are not idempotent on
   /// the server and must not be retried blindly after a timeout.
-  static bool isServerIdempotent(PendingOperationType type) {
-    switch (type) {
-      case PendingOperationType.sale:
-      case PendingOperationType.customerPayment:
-      case PendingOperationType.saleReturn:
-      case PendingOperationType.offlineCustomerPayment:
-        return true;
-      case PendingOperationType.customer:
-      case PendingOperationType.visit:
-      case PendingOperationType.stockRequest:
-        return false;
-    }
-  }
+  static bool isServerIdempotent(PendingOperationType type) =>
+      type.isServerIdempotent;
+
+  /// True when resending [type] after [error] could create a second row.
+  ///
+  /// Two things have to hold: the server cannot deduplicate the write, and the
+  /// failure does not prove the request never left the device.
+  static bool retryCouldDuplicate(PendingOperationType type, Object error) =>
+      !isServerIdempotent(type) &&
+      OperationProcessor.isTransientError(error) &&
+      !OperationProcessor.isPreDispatchFailure(error);
 
   @override
   Future<void> send(PendingOperation operation) async {
@@ -71,7 +69,22 @@ class SupabaseOperationSender implements PendingOperationSender {
         );
         return;
       }
+      _throwIfRetryCouldDuplicate(operation.type, error);
       rethrow;
+    } on Object catch (error) {
+      _throwIfRetryCouldDuplicate(operation.type, error);
+      rethrow;
+    }
+  }
+
+  /// Turns a resend that could duplicate a row into a [DeliveryUncertain], so
+  /// the processor parks the operation instead of retrying it.
+  static void _throwIfRetryCouldDuplicate(
+    PendingOperationType type,
+    Object error,
+  ) {
+    if (retryCouldDuplicate(type, error)) {
+      throw DeliveryUncertain(type: type, cause: error);
     }
   }
 }

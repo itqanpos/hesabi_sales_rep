@@ -35,6 +35,27 @@ abstract interface class PendingOperationSender {
   Future<void> send(PendingOperation operation);
 }
 
+/// What the rep sees when the queue cannot tell whether a write landed.
+const String uncertainDeliveryMessage =
+    'مش متأكد إن العملية وصلت للسيرفر — راجعها قبل ما تبعتها تاني';
+
+/// Thrown by a sender when the request left the device but the answer did not
+/// come back, on a path the server cannot deduplicate.
+///
+/// A blind retry is how one visit becomes two: the customer, visit and stock
+/// request RPCs take no `client_uuid`, so the server has nothing to reject the
+/// repeat with. The processor parks the operation as failed instead, and the
+/// rep decides from the pending screen whether to send it again.
+class DeliveryUncertain implements Exception {
+  const DeliveryUncertain({required this.type, required this.cause});
+
+  final PendingOperationType type;
+  final Object cause;
+
+  @override
+  String toString() => 'DeliveryUncertain(${type.name}): $cause';
+}
+
 // ============================================================================
 // Processor
 // ============================================================================
@@ -204,6 +225,20 @@ class OperationProcessor {
       await _sender.send(processing);
       await _queue.remove(processing.clientUuid);
       return true;
+    } on DeliveryUncertain catch (error, stackTrace) {
+      AppLogger.error(
+        'OperationProcessor: delivery of ${processing.clientUuid} is uncertain '
+        '— parked for review instead of retried.',
+        error,
+        stackTrace,
+      );
+      await _queue.update(
+        processing.copyWith(
+          status: PendingOperationStatus.failed,
+          lastError: uncertainDeliveryMessage,
+        ),
+      );
+      return false;
     } on Object catch (error, stackTrace) {
       final String message = _shortError(error);
       final bool transient = isTransientError(error);
@@ -274,6 +309,23 @@ class OperationProcessor {
   /// words "timeout" or "5xx" is treated as permanent and burns the retry
   /// budget on a payload that was fine, and a dead operation whose message
   /// looks transient loops until the run cap.
+  /// True when the failure proves the request never reached the server, so a
+  /// retry cannot duplicate anything.
+  ///
+  /// A socket that cannot be opened, a DNS answer that never comes and a TLS
+  /// handshake that never completes all fail before any HTTP request is
+  /// written. Everything else — a timeout, a connection closed mid-response, a
+  /// gateway 5xx — may have been applied before the answer was lost.
+  ///
+  /// Matched by type name so the same code runs on web, where `dart:io`
+  /// exceptions do not exist.
+  static bool isPreDispatchFailure(Object error) {
+    final String type = error.runtimeType.toString();
+    return type.contains('SocketException') ||
+        type.contains('HandshakeException') ||
+        type.contains('TlsException');
+  }
+
   static bool isTransientError(Object error) {
     if (error is PostgrestException) {
       final String? code = error.code;
@@ -322,6 +374,18 @@ class OperationProcessor {
         .toList(growable: false);
 
     for (final PendingOperation op in stuck) {
+      // The app died mid-send: the server may already have the row. Only the
+      // paths that carry a `client_uuid` can be resent safely; the rest are
+      // parked so a restart cannot create a second customer or visit.
+      if (!op.type.isServerIdempotent) {
+        await _queue.update(
+          op.copyWith(
+            status: PendingOperationStatus.failed,
+            lastError: uncertainDeliveryMessage,
+          ),
+        );
+        continue;
+      }
       await _queue.update(
         op.copyWith(
           status: PendingOperationStatus.pending,

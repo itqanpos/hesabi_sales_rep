@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/network/queued_write.dart';
 import '../../data/customers_repository.dart';
 
 class _C {
@@ -50,13 +51,22 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
 
     setState(() => _saving = true);
     try {
-      await widget.repo.createCustomer(
+      final QueuedWriteOutcome outcome = await widget.repo.createCustomer(
         companyId: widget.companyId,
         name: name,
         phone: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
         address: _addressCtrl.text.trim().isEmpty ? null : _addressCtrl.text.trim(),
       );
       if (!mounted) return;
+      if (outcome.isPending) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(outcome.needsReview
+                ? 'العميل اتحفظ على الجهاز، بس مش متأكد إنه وصل للسيرفر — راجعه في «العمليات المعلقة»'
+                : 'العميل اتحفظ على الجهاز وهيتضاف أول ما النت يرجع'),
+          ),
+        );
+      }
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;

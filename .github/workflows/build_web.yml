@@ -3,6 +3,8 @@ name: Build & Deploy Web
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -69,6 +71,8 @@ jobs:
 
   deploy:
     needs: build
+    # A pull request builds and tests the app; only main deploys it.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

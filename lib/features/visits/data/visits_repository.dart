@@ -1,5 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
+import '../../../core/network/pending_operation.dart';
+import '../../../core/network/queued_write.dart';
 import '../domain/visit_models.dart';
 
 class VisitsRepository {
@@ -42,7 +45,14 @@ class VisitsRepository {
         .toList();
   }
 
-  Future<String> createVisit({
+  /// Records a visit, or keeps it on the device when the server cannot be
+  /// reached.
+  ///
+  /// A rep standing in front of a shop with no signal is the normal case for
+  /// this screen, so the visit is written to disk first and sent later. The
+  /// visit RPC takes no `client_uuid`, so a write whose answer was lost is
+  /// parked for review instead of resent.
+  Future<QueuedWriteOutcome> createVisit({
     required String companyId,
     required String salesRepId,
     String? customerId,
@@ -51,16 +61,22 @@ class VisitsRepository {
     double? latitude,
     double? longitude,
   }) async {
-    final res = await _sb.rpc('create_rep_visit', params: {
-      'p_company_id': companyId,
-      'p_sales_rep_id': salesRepId,
-      'p_customer_id': customerId,
-      'p_purpose': purpose,
-      'p_notes': notes,
-      'p_latitude': latitude,
-      'p_longitude': longitude,
-    });
-    return res as String;
+    final String clientUuid = const Uuid().v4();
+    return QueuedWrite.send(
+      client: _sb,
+      companyId: companyId,
+      clientUuid: clientUuid,
+      type: PendingOperationType.visit,
+      params: <String, Object?>{
+        'p_company_id': companyId,
+        'p_sales_rep_id': salesRepId,
+        'p_customer_id': customerId,
+        'p_purpose': purpose,
+        'p_notes': notes,
+        'p_latitude': latitude,
+        'p_longitude': longitude,
+      },
+    );
   }
 
   String _dateStr(DateTime d) =>

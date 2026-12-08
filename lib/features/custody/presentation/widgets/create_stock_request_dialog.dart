@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/queued_write.dart';
 import '../../data/custody_repository.dart' show translateCustodyError;
 import '../../domain/entities/stock_item.dart';
 import '../providers/custody_providers.dart';
@@ -33,10 +34,16 @@ class _CreateStockRequestDialogState extends ConsumerState<CreateStockRequestDia
     setState(() => _loading = true);
     try {
       final itemsPayload = _cart.map((e) => {'product_id': e['product_id'], 'quantity': e['quantity']}).toList();
-      await ref.read(custodyRepositoryProvider).createStockRequest(companyId: widget.companyId, items: itemsPayload);
+      final QueuedWriteOutcome outcome = await ref.read(custodyRepositoryProvider).createStockRequest(companyId: widget.companyId, items: itemsPayload);
       if (!mounted) return;
       Navigator.pop(context, true);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال الطلب بنجاح، بانتظار الموافقة')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(!outcome.isPending
+            ? 'تم إرسال الطلب بنجاح، بانتظار الموافقة'
+            : outcome.needsReview
+                ? 'الطلب اتحفظ على الجهاز، بس مش متأكد إنه وصل للمخزن — راجعه في «العمليات المعلقة»'
+                : 'الطلب اتحفظ على الجهاز وهيتصدّر أول ما النت يرجع'),
+      ));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(translateCustodyError(e))));

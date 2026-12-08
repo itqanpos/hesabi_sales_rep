@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../../../core/network/queued_write.dart';
 import '../../data/visits_repository.dart';
 import '../../domain/visit_models.dart';
 
@@ -91,7 +92,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await widget.repo.createVisit(
+      final QueuedWriteOutcome outcome = await widget.repo.createVisit(
         companyId: widget.companyId,
         salesRepId: widget.salesRepId,
         customerId: _customer?.id,
@@ -101,6 +102,15 @@ class _CheckInSheetState extends State<CheckInSheet> {
         longitude: _lng,
       );
       if (!mounted) return;
+      if (outcome.isPending) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(outcome.needsReview
+                ? 'الزيارة اتحفظت على الجهاز، بس مش متأكد إنها وصلت للسيرفر — راجعها في «العمليات المعلقة»'
+                : 'الزيارة اتحفظت على الجهاز وهتتسجل أول ما النت يرجع'),
+          ),
+        );
+      }
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;

@@ -297,3 +297,31 @@ class PendingOperation extends Equatable {
 /// Distinguishes "argument omitted" from "argument explicitly set to null"
 /// in [PendingOperation.copyWith].
 const Object _sentinel = Object();
+
+// ============================================================================
+// Per-type delivery policy
+// ============================================================================
+
+extension PendingOperationTypePolicy on PendingOperationType {
+  /// True when the live RPC takes a `p_client_uuid` and the server rejects a
+  /// repeat with a unique violation, so sending the same operation twice
+  /// cannot create a second row.
+  ///
+  /// The customer, visit and stock-request RPCs take no idempotency key: their
+  /// parameters are exactly the fields of the row. For those, a resend after a
+  /// lost answer creates a duplicate, which is why the queue parks them for
+  /// review instead of retrying (see `DeliveryUncertain`).
+  bool get isServerIdempotent {
+    switch (this) {
+      case PendingOperationType.sale:
+      case PendingOperationType.customerPayment:
+      case PendingOperationType.saleReturn:
+      case PendingOperationType.offlineCustomerPayment:
+        return true;
+      case PendingOperationType.customer:
+      case PendingOperationType.visit:
+      case PendingOperationType.stockRequest:
+        return false;
+    }
+  }
+}

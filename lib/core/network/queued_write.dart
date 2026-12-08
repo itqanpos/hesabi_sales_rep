@@ -5,11 +5,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'offline_queue.dart';
 import 'operation_processor.dart';
 import 'operation_queue.dart';
+import 'operation_senders.dart';
 import 'pending_operation.dart';
 
 /// The outcome of a write that may have been kept on the device.
 class QueuedWriteOutcome {
-  const QueuedWriteOutcome({required this.result, required this.isPending});
+  const QueuedWriteOutcome({
+    required this.result,
+    required this.isPending,
+    this.needsReview = false,
+  });
 
   /// What the RPC returned, or null when the write is still queued.
   final dynamic result;
@@ -17,6 +22,12 @@ class QueuedWriteOutcome {
   /// True when the server has not accepted the write yet. It is on the device
   /// and will be sent again on the next app open or resume.
   final bool isPending;
+
+  /// True when nobody can tell whether the server applied the write: the
+  /// request left the device and the answer did not come back, on a path the
+  /// server cannot deduplicate. The write stays on the device but is not
+  /// retried by itself, so the rep confirms it from the pending screen.
+  final bool needsReview;
 }
 
 /// Sends a write, or keeps it on the device when the server could not be
@@ -30,6 +41,10 @@ class QueuedWriteOutcome {
 ///    itself (bad payload, insufficient stock, permissions) is not something
 ///    a retry can fix: the operation is removed and the error is rethrown, so
 ///    the screen can tell the cashier what actually went wrong.
+/// 3. **A lost answer is not a retry.** On the paths the server cannot
+///    deduplicate (customer, visit, stock request) an operation whose answer
+///    never came back is parked for review instead of resent, because a resend
+///    would create a second row.
 abstract final class QueuedWrite {
   static Future<QueuedWriteOutcome> send({
     required SupabaseClient client,
@@ -62,27 +77,26 @@ abstract final class QueuedWrite {
         await queue.remove(clientUuid);
         rethrow;
       }
+
+      if (SupabaseOperationSender.retryCouldDuplicate(type, error)) {
+        await queue.update(
+          operation.copyWith(
+            status: PendingOperationStatus.failed,
+            lastError: uncertainDeliveryMessage,
+          ),
+        );
+        return const QueuedWriteOutcome(
+          result: null,
+          isPending: true,
+          needsReview: true,
+        );
+      }
+
       return const QueuedWriteOutcome(result: null, isPending: true);
     }
   }
 
   /// The live RPC behind each queued type.
-  static String rpcFor(PendingOperationType type) {
-    switch (type) {
-      case PendingOperationType.sale:
-        return 'create_rep_sale';
-      case PendingOperationType.customerPayment:
-        return 'create_rep_customer_payment';
-      case PendingOperationType.saleReturn:
-        return 'create_rep_sale_return_v2';
-      case PendingOperationType.customer:
-        return 'create_rep_customer';
-      case PendingOperationType.visit:
-        return 'create_rep_visit';
-      case PendingOperationType.stockRequest:
-        return 'create_stock_request';
-      case PendingOperationType.offlineCustomerPayment:
-        return 'create_offline_customer_payment';
-    }
-  }
+  static String rpcFor(PendingOperationType type) =>
+      SupabaseOperationSender.rpcFor(type);
 }

@@ -1,5 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
+import '../../../core/network/pending_operation.dart';
+import '../../../core/network/queued_write.dart';
 import '../domain/entities/custody_dashboard.dart';
 import '../domain/entities/custody_ledger_entry.dart';
 import '../domain/entities/stock_item.dart';
@@ -47,11 +50,26 @@ class CustodyRepository {
     return (res as List).map((e) => WarehouseStockItem.fromMap(e as Map<String, dynamic>)).toList();
   }
 
-  Future<Map<String, dynamic>> createStockRequest({
+  /// Asks the warehouse for stock, or keeps the request on the device when the
+  /// server cannot be reached.
+  ///
+  /// The stock-request RPC takes no `client_uuid`, so a request whose answer
+  /// was lost is parked for review instead of resent: a duplicate here means
+  /// the warehouse loads the same order twice.
+  Future<QueuedWriteOutcome> createStockRequest({
     required String companyId, required List<Map<String, dynamic>> items,
   }) async {
-    final res = await _supabase.rpc('create_stock_request', params: {'p_company_id': companyId, 'p_items': items});
-    return res as Map<String, dynamic>;
+    final String clientUuid = const Uuid().v4();
+    return QueuedWrite.send(
+      client: _supabase,
+      companyId: companyId,
+      clientUuid: clientUuid,
+      type: PendingOperationType.stockRequest,
+      params: <String, Object?>{
+        'p_company_id': companyId,
+        'p_items': items,
+      },
+    );
   }
 
   Future<List<StockRequest>> getMyStockRequests(String companyId) async {

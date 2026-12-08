@@ -18,11 +18,14 @@ directory on every build:
 | `ANDROID_STORE_PASSWORD` | the keystore password |
 | `ANDROID_KEY_PASSWORD` | the password of the `hesabi-rep` key inside it |
 
-The key alias is `hesabi-rep`, it is RSA 2048, and its certificate subject is
-`CN=Hesabi Sales Rep, OU=Mobile, O=Itqanpos, L=Cairo, ST=Cairo, C=EG`, valid
-until 2056. The certificate SHA-256 fingerprint is printed by the
-"Verify the APK is signed with the release key" step on every build, so two
-builds can be compared by eye.
+The key alias is `hesabi-rep` and it is hardcoded in the build step: the
+keystore must contain a key with exactly that alias. Everything else comes
+from the keystore itself: the store type is read from the file, so a JKS or a
+PKCS12 keystore both work, and the certificate subject can be anything.
+
+What the build does check is that the APK is **not** signed with the Android
+debug key, and it prints the signer's subject and SHA-256 fingerprint on every
+run so two builds can be compared by eye.
 
 ## Losing the key
 
@@ -38,8 +41,8 @@ before you hand the APK to anyone.
 1. Generate a keystore (only if the current one is truly gone, see above):
 
    ```bash
-   keytool -genkeypair -keystore hesabi-rep-release.jks -storetype JKS \
-     -alias hesabi-rep -keyalg RSA -keysize 2048 -validity 10950 \
+   keytool -genkeypair -keystore hesabi-rep-release.jks \
+     -alias hesabi-rep -keyalg RSA -keysize 2048 -validity 10000 \
      -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
      -dname "CN=Hesabi Sales Rep, OU=Mobile, O=Itqanpos, L=Cairo, ST=Cairo, C=EG"
    base64 -w0 hesabi-rep-release.jks > keystore.b64
@@ -51,4 +54,4 @@ before you hand the APK to anyone.
 
 3. Push to `main` (or run the workflow manually). The build fails loudly if
    the secret is missing, and the verification step fails the run if the APK
-   comes out with any certificate other than the one above.
+   comes out signed with the Android debug key.

@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: write
@@ -40,6 +42,106 @@ jobs:
           rm -rf android
           flutter create --platforms=android --org com.itqanpos --project-name hesabi_sales_rep .
           echo "✅ Android platform created"
+
+      # ─── Release signing ───────────────────────────────────────────────
+      # The keystore is never in the repository: it is decoded from the
+      # ANDROID_KEYSTORE_BASE64 secret on every run, so the signing identity
+      # survives a fresh runner and does not depend on the generated
+      # android/ project. Losing this keystore means an installed app can
+      # never be updated again.
+      - name: Write the release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            # A pull request still has to compile and pass its tests before the
+            # secrets exist or on a fork. A build of main never gets that pass:
+            # an APK that cannot be updated in place is worse than no build.
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "::warning::ANDROID_KEYSTORE_BASE64 is not set, so this pull-request build is debug-signed and cannot be released."
+              echo "SIGNING_AVAILABLE=false" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "::error::ANDROID_KEYSTORE_BASE64 is missing; refusing to build an APK that cannot be released."
+            exit 1
+          fi
+          echo "SIGNING_AVAILABLE=true" >> "$GITHUB_ENV"
+          KEYSTORE_PATH="$RUNNER_TEMP/hesabi-rep-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "Keystore written: $(wc -c < "$KEYSTORE_PATH") bytes."
+
+      - name: Wire the release signing config
+        if: env.SIGNING_AVAILABLE == 'true'
+        env:
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          p = next((q for q in (pathlib.Path('android/app/build.gradle.kts'),
+                                pathlib.Path('android/app/build.gradle')) if q.exists()), None)
+          if p is None:
+              sys.exit('no android/app/build.gradle(.kts) found')
+          text = p.read_text()
+          kotlin = p.suffix == '.kts'
+          if 'hesabiRelease' in text:
+              print('signing config already present')
+              sys.exit(0)
+
+          if kotlin:
+              block = '''    signingConfigs {
+                      create("hesabiRelease") {
+                          storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH")!!)
+                          storePassword = System.getenv("ANDROID_STORE_PASSWORD")
+                          keyAlias = "hesabi-rep"
+                          keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                      }
+                  }
+              '''
+              repl = 'signingConfig = signingConfigs.getByName("hesabiRelease")'
+          else:
+              block = '''    signingConfigs {
+                      hesabiRelease {
+                          storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                          storePassword System.getenv("ANDROID_STORE_PASSWORD")
+                          keyAlias "hesabi-rep"
+                          keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                      }
+                  }
+              '''
+              repl = 'signingConfig signingConfigs.hesabiRelease'
+
+          m = re.search(r'^android\s*\{', text, re.M)
+          if not m:
+              sys.exit(f'no android block in {p}')
+          text = text[:m.end()] + '\n' + block + text[m.end():]
+
+          changed = False
+          for pat in (r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+                      r'signingConfig\s*=\s*signingConfigs\.debug',
+                      r'signingConfig\s+signingConfigs\.debug'):
+              text, n = re.subn(pat, repl, text)
+              changed = changed or n > 0
+          if not changed:
+              rm = re.search(r'buildTypes\s*\{[\s\S]*?release\s*\{', text)
+              if not rm:
+                  sys.exit('no release build type to point at the release key')
+              text = text[:rm.end()] + '\n        ' + repl + text[rm.end():]
+
+          p.write_text(text)
+          print(f'patched {p}')
+          PY
+
+      - name: Verify the release signing config
+        if: env.SIGNING_AVAILABLE == 'true'
+        run: |
+          grep -n "hesabiRelease" android/app/build.gradle* || {
+            echo "::error::the release signing config was not applied"
+            exit 1
+          }
 
       - name: Install dependencies
         run: flutter pub get
@@ -187,6 +289,25 @@ jobs:
           SIZE=$(du -h build/apk/hesabi-sales-rep.apk | cut -f1)
           echo "APK_SIZE=$SIZE" >> $GITHUB_ENV
 
+      - name: Verify the APK is signed with the release key
+        if: env.SIGNING_AVAILABLE == 'true'
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found in the Android SDK"
+            exit 1
+          fi
+          CERTS=$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)
+          echo "$CERTS"
+          if echo "$CERTS" | grep -q "CN=Android Debug"; then
+            echo "::error::the APK is signed with the Android debug key"
+            exit 1
+          fi
+          echo "$CERTS" | grep -q "CN=Hesabi Sales Rep" || {
+            echo "::error::unexpected signing certificate"
+            exit 1
+          }
+
       - name: Upload APK as Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -194,7 +315,10 @@ jobs:
           path: build/apk/*.apk
           retention-days: 30
 
+      # Only main publishes the download the reps install. A pull request
+      # build is proof, not a release.
       - name: Publish to Releases
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest

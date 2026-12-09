@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, SupabaseClient;
 
 import '../../data/notifications_repository.dart';
+import '../../../../core/push/platform/app_badge.dart';
 import '../../domain/app_notification.dart';
 
 final notificationsRepositoryProvider = Provider<NotificationsRepository>((ref) {
@@ -24,6 +25,11 @@ final notificationsListProvider = FutureProvider.autoDispose
 
 /// عدد غير المقروء، لجرس الهوم.
 final unreadNotificationsProvider = FutureProvider.autoDispose
-    .family<int, String>((ref, String companyId) {
-  return ref.read(notificationsRepositoryProvider).unreadCount(companyId);
+    .family<int, String>((ref, String companyId) async {
+  final int unread =
+      await ref.read(notificationsRepositoryProvider).unreadCount(companyId);
+  // أيقونة التطبيق بتحمل نفس الرقم اللي على الجرس. كل مرة الرقم ده يتحدّث
+  // (إشعار جديد، رجوع للتطبيق، فتح الصندوق) الأيقونة بتتحدّث معاه.
+  await setAppBadge(unread);
+  return unread;
 });

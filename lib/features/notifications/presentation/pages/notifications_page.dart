@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../data/notifications_repository.dart';
 import '../../domain/app_notification.dart';
 import '../providers/notifications_providers.dart';
+import '../widgets/push_enable_card.dart';
 
 /// صندوق إشعارات المندوب: إشعارات الشركة + الإشعارات الموجّهة له شخصياً.
 class NotificationsPage extends ConsumerWidget {
@@ -31,32 +32,39 @@ class NotificationsPage extends ConsumerWidget {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => _refresh(ref),
-        child: async.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (Object error, StackTrace _) => _ErrorView(
-            message: translateNotificationsError(error),
-            onRetry: () => _refresh(ref),
-          ),
-          data: (List<AppNotification> notifications) {
-            if (notifications.isEmpty) {
-              return const _EmptyView();
-            }
-            return ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: notifications.length,
-              separatorBuilder: (BuildContext _, int __) =>
-                  const Divider(height: 1),
-              itemBuilder: (BuildContext context, int index) =>
-                  _NotificationTile(
-                notification: notifications[index],
-                onTap: () => _open(context, ref, notifications[index]),
+      body: Column(
+        children: <Widget>[
+          const PushEnableCard(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () async => _refresh(ref),
+              child: async.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (Object error, StackTrace _) => _ErrorView(
+                  message: translateNotificationsError(error),
+                  onRetry: () => _refresh(ref),
+                ),
+                data: (List<AppNotification> notifications) {
+                  if (notifications.isEmpty) {
+                    return const _EmptyView();
+                  }
+                  return ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: notifications.length,
+                    separatorBuilder: (BuildContext _, int __) =>
+                        const Divider(height: 1),
+                    itemBuilder: (BuildContext context, int index) =>
+                        _NotificationTile(
+                      notification: notifications[index],
+                      onTap: () => _open(context, ref, notifications[index]),
+                    ),
+                  );
+                },
               ),
-            );
-          },
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -77,7 +85,9 @@ class NotificationsPage extends ConsumerWidget {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              marked > 0 ? 'تم تعليم $marked إشعار كمقروء.' : 'كل الإشعارات مقروءة.',
+              marked > 0
+                  ? 'تم تعليم $marked إشعار كمقروء.'
+                  : 'كل الإشعارات مقروءة.',
             ),
           ),
         );
@@ -113,7 +123,8 @@ class NotificationsPage extends ConsumerWidget {
 
     switch (notification.route) {
       case 'custody':
-        context.push('/custody', extra: <String, dynamic>{'companyId': companyId});
+        context
+            .push('/custody', extra: <String, dynamic>{'companyId': companyId});
         break;
       default:
         break;
@@ -163,9 +174,7 @@ class _NotificationTile extends StatelessWidget {
           ),
         ],
       ),
-      trailing: unread
-          ? Icon(Icons.circle, size: 10, color: color)
-          : null,
+      trailing: unread ? Icon(Icons.circle, size: 10, color: color) : null,
       isThreeLine: (notification.body ?? '').isNotEmpty,
     );
   }

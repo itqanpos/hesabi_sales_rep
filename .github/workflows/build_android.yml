@@ -43,6 +43,17 @@ jobs:
           flutter create --platforms=android --org com.itqanpos --project-name hesabi_sales_rep .
           echo "✅ Android platform created"
 
+      - name: Wire Firebase push into the Android project
+        # android/ is recreated on every run, so the client configuration is
+        # copied in here instead of living in the repository's Android tree.
+        run: |
+          CONFIG="ci/google-services/rep.json"
+          if [ ! -f "$CONFIG" ]; then
+            echo "::notice::No $CONFIG yet, so this APK is built without push notifications."
+            exit 0
+          fi
+          python3 scripts/patch_android_push.py "$CONFIG"
+
       # ─── Release signing ───────────────────────────────────────────────
       # The keystore is never in the repository: it is decoded from the
       # ANDROID_KEYSTORE_BASE64 secret on every run, so the signing identity

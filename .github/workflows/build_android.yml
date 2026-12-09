@@ -183,7 +183,7 @@ jobs:
             echo "⚠️ logo.png not found — using default icon"
           fi
 
-      - name: Set minSdk 23 / compileSdk 36 / targetSdk 36
+      - name: Set minSdk 23 / compileSdk 37 / targetSdk 36
         run: |
           for f in android/app/build.gradle android/app/build.gradle.kts; do
             if [ -f "$f" ]; then
@@ -191,10 +191,10 @@ jobs:
               sed -i 's/minSdk = flutter\.minSdkVersion/minSdk = 23/' "$f" || true
               sed -i 's/minSdkVersion 21/minSdkVersion 23/' "$f" || true
               sed -i 's/minSdk = 21/minSdk = 23/' "$f" || true
-              sed -i 's/compileSdkVersion flutter\.compileSdkVersion/compileSdkVersion 36/' "$f" || true
-              sed -i 's/compileSdk = flutter\.compileSdkVersion/compileSdk = 36/' "$f" || true
-              sed -i 's/compileSdkVersion [0-9]*/compileSdkVersion 36/' "$f" || true
-              sed -i 's/compileSdk = [0-9]*/compileSdk = 36/' "$f" || true
+              sed -i 's/compileSdkVersion flutter\.compileSdkVersion/compileSdkVersion 37/' "$f" || true
+              sed -i 's/compileSdk = flutter\.compileSdkVersion/compileSdk = 37/' "$f" || true
+              sed -i 's/compileSdkVersion [0-9]*/compileSdkVersion 37/' "$f" || true
+              sed -i 's/compileSdk = [0-9]*/compileSdk = 37/' "$f" || true
               sed -i 's/targetSdkVersion flutter\.targetSdkVersion/targetSdkVersion 36/' "$f" || true
               sed -i 's/targetSdk = flutter\.targetSdkVersion/targetSdk = 36/' "$f" || true
               sed -i 's/targetSdkVersion [0-9]*/targetSdkVersion 36/' "$f" || true
@@ -223,13 +223,13 @@ jobs:
                   if not f.exists(): continue
                   text = f.read_text()
                   original = text
-                  text = re.sub(r'compileSdkVersion\s*=?\s*[0-9]+', 'compileSdkVersion 36', text)
-                  text = re.sub(r'compileSdk\s*=\s*[0-9]+', 'compileSdk = 36', text)
-                  text = re.sub(r'\bcompileSdk\s+[0-9]+\b', 'compileSdk 36', text)
-                  text = re.sub(r'compileSdkVersion\s*=?\s*project\.flutter\.compileSdkVersion', 'compileSdkVersion 36', text)
-                  text = re.sub(r'compileSdk\s*=?\s*project\.flutter\.compileSdkVersion', 'compileSdk = 36', text)
-                  text = re.sub(r'compileSdkVersion\s*=?\s*flutter\.compileSdkVersion', 'compileSdkVersion 36', text)
-                  text = re.sub(r'compileSdk\s*=?\s*flutter\.compileSdkVersion', 'compileSdk = 36', text)
+                  text = re.sub(r'compileSdkVersion\s*=?\s*[0-9]+', 'compileSdkVersion 37', text)
+                  text = re.sub(r'compileSdk\s*=\s*[0-9]+', 'compileSdk = 37', text)
+                  text = re.sub(r'\bcompileSdk\s+[0-9]+\b', 'compileSdk 37', text)
+                  text = re.sub(r'compileSdkVersion\s*=?\s*project\.flutter\.compileSdkVersion', 'compileSdkVersion 37', text)
+                  text = re.sub(r'compileSdk\s*=?\s*project\.flutter\.compileSdkVersion', 'compileSdk = 37', text)
+                  text = re.sub(r'compileSdkVersion\s*=?\s*flutter\.compileSdkVersion', 'compileSdkVersion 37', text)
+                  text = re.sub(r'compileSdk\s*=?\s*flutter\.compileSdkVersion', 'compileSdk = 37', text)
                   if text != original:
                       f.write_text(text)
                       patched += 1

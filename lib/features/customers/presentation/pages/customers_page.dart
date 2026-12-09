@@ -365,7 +365,7 @@ class _SearchBox extends StatelessWidget {
 class CustomerTile extends StatelessWidget {
   final CustomerSummary customer;
   final VoidCallback onTap;
-  const CustomerTile({required this.customer, required this.onTap});
+  const CustomerTile({required this.customer, required this.onTap, super.key});
 
   @override
   Widget build(BuildContext context) {

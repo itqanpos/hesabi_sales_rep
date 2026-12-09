@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 /// A customer balance as a person reads it: which way it points, then the
 /// signed number.
@@ -34,9 +35,13 @@ class CustomerBalanceLabel extends StatelessWidget {
     return 'مسدَّد';
   }
 
+  /// Thousands grouped the same way Hesaby groups them (`1,250.75`), so the
+  /// two apps read alike.
+  static final NumberFormat _amount = NumberFormat('#,##0.00', 'en_US');
+
   /// `+ 250.00` / `− 40.00` / `0.00` — the sign is part of the number.
   static String amountOf(double balance) {
-    final String magnitude = balance.abs().toStringAsFixed(2);
+    final String magnitude = _amount.format(balance.abs());
     if (isDebit(balance)) return '+ $magnitude';
     if (isCredit(balance)) return '− $magnitude';
     return '0.00';

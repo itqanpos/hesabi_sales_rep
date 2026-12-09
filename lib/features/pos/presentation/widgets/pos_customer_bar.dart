@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../../domain/pos_models.dart';
 
 class PosCustomerBar extends StatelessWidget {
@@ -34,15 +35,26 @@ class PosCustomerBar extends StatelessWidget {
                     color: _C.primaryDark, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    hasCustomer ? customer!.name : 'عميل نقدي',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: _C.primaryDark,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        hasCustomer ? customer!.name : 'عميل نقدي',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: _C.primaryDark,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (hasCustomer)
+                        CustomerBalanceLabel(
+                          balance: customer!.balance,
+                          fontSize: 12,
+                        ),
+                    ],
                   ),
                 ),
                 Text(

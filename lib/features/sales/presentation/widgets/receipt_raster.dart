@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
 import '../../data/invoice_settings_repository.dart';
+import '../../domain/receipt_settlement.dart';
 import '../../domain/sales_models.dart';
 import 'print_failure.dart';
 
@@ -34,8 +35,15 @@ class ReceiptRaster {
     required String companyPhone,
     String? repName,
     String? fontFamily,
+    ReceiptSettlement? settlement,
   }) {
-    final double remaining = sale.total - sale.paidAmount;
+    // الورق يعرض كل اللي اتقبض: الفاتورة + أي سداد لرصيد قديم. من غير تسوية
+    // بنرجع لمبلغ الفاتورة زي الأول.
+    final ReceiptSettlement receipt =
+        settlement ?? ReceiptSettlement.simple(collected: sale.paidAmount);
+    final double newBalance = receipt.balanceAfter(sale.total);
+    // طرح الأرقام العشرية بيسيب ذرات سالبة زي -1e-14، وبتتطبع «-0.00».
+    final double remaining = newBalance.abs() < 0.005 ? 0 : newBalance;
     final List<_Block> blocks = <_Block>[
       _Block.text(companyName, bold: true, scale: 1.5, align: TextAlign.center),
       if (branchName.trim().isNotEmpty)
@@ -81,15 +89,40 @@ class ReceiptRaster {
           bold: true,
         ),
       ]),
+      if (receipt.hasPreviousBalance)
+        _Block.row(<_Cell>[
+          _Cell('الرصيد السابق', flex: 8),
+          _Cell(receipt.previousBalance.toStringAsFixed(2),
+              flex: 4, align: TextAlign.left),
+        ]),
+      if (receipt.hasPreviousBalance)
+        _Block.row(<_Cell>[
+          _Cell('المطلوب', flex: 8, bold: true),
+          _Cell(receipt.requiredFor(sale.total).toStringAsFixed(2),
+              flex: 4, align: TextAlign.left, bold: true),
+        ]),
       _Block.row(<_Cell>[
         _Cell('المدفوع', flex: 8),
-        _Cell(sale.paidAmount.toStringAsFixed(2), flex: 4, align: TextAlign.left),
+        _Cell(receipt.collected.toStringAsFixed(2), flex: 4, align: TextAlign.left),
       ]),
-      if (remaining.abs() > 0.001)
+      if (receipt.hasBalancePayment)
         _Block.row(<_Cell>[
-          _Cell('المتبقي', flex: 8, bold: true),
+          _Cell('منه سداد رصيد سابق', flex: 8),
+          _Cell(receipt.balancePaid.toStringAsFixed(2),
+              flex: 4, align: TextAlign.left),
+        ]),
+      if (receipt.hasPreviousBalance || remaining.abs() > 0.001)
+        _Block.row(<_Cell>[
+          _Cell(receipt.hasPreviousBalance ? 'الرصيد الجديد' : 'المتبقي',
+              flex: 8, bold: true),
           _Cell(remaining.toStringAsFixed(2), flex: 4, align: TextAlign.left, bold: true),
         ]),
+      if (receipt.hasPendingBalance)
+        _Block.text(
+          'دفعة الرصيد ${receipt.pendingBalance.toStringAsFixed(2)} لسه مش متسجلة على حساب العميل',
+          bold: true,
+          align: TextAlign.center,
+        ),
       const _Block.rule(),
       if (settings.receiptFooter.trim().isNotEmpty)
         _Block.text(settings.receiptFooter, align: TextAlign.center),

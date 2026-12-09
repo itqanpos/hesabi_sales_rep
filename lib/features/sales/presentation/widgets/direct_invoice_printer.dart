@@ -4,6 +4,7 @@ import 'package:flutter_pos_printer_platform_image_3/flutter_pos_printer_platfor
 import 'package:image/image.dart' as img;
 
 import '../../data/invoice_settings_repository.dart';
+import '../../domain/receipt_settlement.dart';
 import '../../domain/sales_models.dart';
 import 'bluetooth_printer_service.dart';
 import 'print_failure.dart';
@@ -24,6 +25,7 @@ class DirectInvoicePrinter {
     required String companyPhone,
     required InvoiceSettings settings,
     String? repName,
+    ReceiptSettlement? settlement,
   }) async {
     _showLoading(context);
 
@@ -63,6 +65,7 @@ class DirectInvoicePrinter {
           branchName: branchName,
           companyPhone: companyPhone,
           repName: repName,
+          settlement: settlement,
         ),
         is58mm: settings.is58mm,
       );

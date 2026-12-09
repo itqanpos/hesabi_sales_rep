@@ -5,6 +5,7 @@ import 'package:printing/printing.dart';
 
 import '../../../pos/domain/pos_models.dart'; // For PaymentEntry
 import '../../data/invoice_settings_repository.dart';
+import '../../domain/receipt_settlement.dart';
 import '../../domain/sales_models.dart';
 import 'direct_invoice_printer.dart';
 import 'invoice_pdf_builder.dart';
@@ -23,6 +24,7 @@ class InvoicePrinter {
     String? repName,
     double? previousBalance,
     double? newBalance,
+    ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     String? customerAddress,
   }) async {
@@ -35,6 +37,7 @@ class InvoicePrinter {
         companyPhone: companyPhone,
         settings: settings,
         repName: repName,
+        settlement: settlement,
       );
     }
     return _printViaPdf(
@@ -47,6 +50,7 @@ class InvoicePrinter {
       repName: repName,
       previousBalance: previousBalance,
       newBalance: newBalance,
+      settlement: settlement,
       payments: payments,
       customerAddress: customerAddress,
     );
@@ -62,6 +66,7 @@ class InvoicePrinter {
     String? repName,
     double? previousBalance,
     double? newBalance,
+    ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     String? customerAddress,
   }) async {
@@ -75,6 +80,7 @@ class InvoicePrinter {
       repName: repName,
       previousBalance: previousBalance,
       newBalance: newBalance,
+      settlement: settlement,
       payments: payments,
       customerAddress: customerAddress,
     );
@@ -90,6 +96,7 @@ class InvoicePrinter {
     String? repName,
     double? previousBalance,
     double? newBalance,
+    ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     String? customerAddress,
   }) async {
@@ -104,6 +111,7 @@ class InvoicePrinter {
         repName: repName,
         previousBalance: previousBalance,
         newBalance: newBalance,
+        settlement: settlement,
         payments: payments,
         customerAddress: customerAddress,
       );
@@ -130,6 +138,7 @@ class InvoicePrinter {
     String? repName,
     double? previousBalance,
     double? newBalance,
+    ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     String? customerAddress,
   }) async {
@@ -144,6 +153,7 @@ class InvoicePrinter {
         repName: repName,
         previousBalance: previousBalance,
         newBalance: newBalance,
+        settlement: settlement,
         payments: payments,
         customerAddress: customerAddress,
       );

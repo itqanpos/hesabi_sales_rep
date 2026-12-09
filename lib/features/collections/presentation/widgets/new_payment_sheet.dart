@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/collections_repository.dart';
 import '../../domain/collection_models.dart';
+import '../../../shifts/presentation/shift_sheets.dart';
 
 class NewPaymentSheet extends StatefulWidget {
   final String companyId;
@@ -117,6 +118,14 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
       _snack('المبلغ أكبر من رصيد العميل (${_fmt(cust.balance)})',
           isError: true);
       return;
+    }
+
+    // بوابة الوردية: التحصيل النقدي كاش في الإيد، فلازم وردية مفتوحة.
+    if (_method == 'cash') {
+      final bool allowed =
+          await ensureShiftOpen(context, companyId: widget.companyId);
+      if (!allowed) return;
+      if (!mounted) return;
     }
 
     setState(() => _saving = true);

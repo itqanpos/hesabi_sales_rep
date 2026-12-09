@@ -359,6 +359,17 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  // ⬇️ جديد: وردية المندوب وخزنته
+  void _openShifts() {
+    if (_selectedCompanyId == null) {
+      _showMessage('لم يتم تحديد شركة.');
+      return;
+    }
+    context.push('/shifts', extra: {
+      'companyId': _selectedCompanyId,
+    });
+  }
+
   void _openSettings() {
     context.push('/settings');
   }
@@ -381,6 +392,8 @@ class _HomeScreenState extends State<HomeScreen> {
               _openReturns();
             case 'custody':
               _openCustody(); // ⬅️ معدّل: كان _showMessage('شاشة العهدة - قريباً')
+            case 'shift':
+              _openShifts();
             case 'visits':
               _openVisits();
             case 'reports':
@@ -1202,6 +1215,7 @@ class _MoreSheet extends StatelessWidget {
             _C.danger),
         if (repType == 'custody')
           _MoreItem('custody', 'العهدة', Icons.inventory_2, _C.primary),
+        _MoreItem('shift', 'الوردية والخزنة', Icons.lock_clock, _C.warning),
         _MoreItem('visits', 'الزيارات', Icons.location_on, _C.purple),
         _MoreItem('reports', 'التقارير', Icons.bar_chart, _C.blue),
         _MoreItem('targets', 'الأهداف والعمولات', Icons.flag, _C.success),

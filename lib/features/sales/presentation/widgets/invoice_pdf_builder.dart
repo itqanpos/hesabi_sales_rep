@@ -325,7 +325,6 @@ class PdfInvoiceBuilder {
     final double prevBal = settlement?.previousBalance ?? previousBalance ?? 0;
     final double totalRequired = sale.total + prevBal;
     final double collected = settlement?.collected ?? sale.paidAmount;
-    final double balancePaid = settlement?.balancePaid ?? 0;
     final double newBal = settlement?.balanceAfter(sale.total) ??
         newBalance ??
         (totalRequired - sale.paidAmount);
@@ -364,12 +363,6 @@ class PdfInvoiceBuilder {
 
           _miniDivider(),
           _row('المدفوع', _money(collected, settings), settings: settings, bold: true),
-
-          if (balancePaid != 0) ...[
-            _miniDivider(),
-            _row('منه سداد رصيد سابق', _money(balancePaid, settings),
-                settings: settings, bold: false),
-          ],
 
           if (prevBal != 0 || newBal != 0) ...[
             _miniDivider(),

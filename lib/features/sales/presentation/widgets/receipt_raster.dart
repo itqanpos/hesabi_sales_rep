@@ -105,12 +105,6 @@ class ReceiptRaster {
         _Cell('المدفوع', flex: 8),
         _Cell(receipt.collected.toStringAsFixed(2), flex: 4, align: TextAlign.left),
       ]),
-      if (receipt.hasBalancePayment)
-        _Block.row(<_Cell>[
-          _Cell('منه سداد رصيد سابق', flex: 8),
-          _Cell(receipt.balancePaid.toStringAsFixed(2),
-              flex: 4, align: TextAlign.left),
-        ]),
       if (receipt.hasPreviousBalance || remaining.abs() > 0.001)
         _Block.row(<_Cell>[
           _Cell(receipt.hasPreviousBalance ? 'الرصيد الجديد' : 'المتبقي',

@@ -56,6 +56,29 @@ class PushService {
     }
   }
 
+  /// The permission as it already stands, without asking the user.
+  Future<PushPermission> currentPermission() async {
+    if (!await ensureInitialised()) return PushPermission.notAsked;
+
+    try {
+      final NotificationSettings settings =
+          await FirebaseMessaging.instance.getNotificationSettings();
+      switch (settings.authorizationStatus) {
+        case AuthorizationStatus.authorized:
+        case AuthorizationStatus.provisional:
+          return PushPermission.granted;
+        case AuthorizationStatus.denied:
+        case AuthorizationStatus.deniedPermanently:
+          return PushPermission.denied;
+        case AuthorizationStatus.notDetermined:
+          return PushPermission.notAsked;
+      }
+    } on Object catch (error) {
+      AppLogger.warning('Could not read the push permission: $error');
+      return PushPermission.notAsked;
+    }
+  }
+
   /// Asks the phone for permission. On Android 13 and later this is a real
   /// prompt; older versions answer granted without showing anything.
   Future<PushPermission> requestPermission() async {

@@ -32,7 +32,25 @@ class PushStatus {
 /// Drives the "turn on notifications" card.
 class PushController extends Notifier<PushStatus> {
   @override
-  PushStatus build() => const PushStatus(PushState.idle);
+  PushStatus build() {
+    // The permission may already be granted from a previous run; check
+    // without prompting so the card does not come back every time.
+    Future<void>.microtask(_restoreRegistration);
+    return const PushStatus(PushState.idle);
+  }
+
+  /// Re-registers the phone when it already allows notifications.
+  Future<void> _restoreRegistration() async {
+    final PushService service = ref.read(pushServiceProvider);
+    if (await service.currentPermission() != PushPermission.granted) return;
+
+    final String? token = await service.token();
+    if (token == null || token.isEmpty) return;
+
+    if (await service.registerToken(token)) {
+      state = const PushStatus(PushState.enabled);
+    }
+  }
 
   Future<void> enable() async {
     if (state.isBusy || state.isEnabled) return;

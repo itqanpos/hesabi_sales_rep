@@ -12,6 +12,7 @@ import '../../../sales/presentation/widgets/invoice_printer.dart';
 import '../../data/balance_payment_queue.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/pos_models.dart';
+import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../state/pos_cart_state.dart';
 import '../widgets/pos_actions_sheet.dart';
 import '../widgets/pos_bottom_panel.dart';
@@ -61,6 +62,10 @@ class _PosPageState extends State<PosPage> {
   String _searchQuery = '';
   String? _focusLineKey;
 
+  RealtimeChannel? _customersChannel;
+  Timer? _balanceRefreshTimer;
+  bool _refreshingCustomers = false;
+
   // Cache
   static DateTime? _lastLoad;
   static List<PosProduct>? _cachedProducts;
@@ -72,10 +77,64 @@ class _PosPageState extends State<PosPage> {
     _repo = PosRepository(Supabase.instance.client);
     _salesRepo = SalesHistoryRepository(Supabase.instance.client);
     _loadData();
+    _subscribeToBalances();
+  }
+
+  /// Follows `public.customers` for this company, so a balance that moves
+  /// anywhere — a payment taken at the shop, a return, another rep's invoice —
+  /// reaches this screen and the attached customer without a reload.
+  void _subscribeToBalances() {
+    _customersChannel = Supabase.instance.client
+        .channel('rep-pos-customers:${widget.companyId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'customers',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'company_id',
+            value: widget.companyId,
+          ),
+          callback: (_) {
+            _balanceRefreshTimer?.cancel();
+            _balanceRefreshTimer =
+                Timer(const Duration(milliseconds: 600), _refreshCustomers);
+          },
+        )
+        .subscribe();
+  }
+
+  Future<void> _refreshCustomers() async {
+    if (_refreshingCustomers || !mounted) return;
+    _refreshingCustomers = true;
+    try {
+      final customers = await _repo.loadCustomers(widget.companyId);
+      if (!mounted) return;
+      _cachedCustomers = customers;
+      setState(() {
+        _customers = customers;
+        final attached = _cart.state.customer;
+        if (attached != null) {
+          for (final c in customers) {
+            if (c.id == attached.id) {
+              _cart.setCustomer(c);
+              break;
+            }
+          }
+        }
+      });
+    } catch (_) {
+      // Keep the last list on screen; the next change or a manual reload
+      // retries.
+    } finally {
+      _refreshingCustomers = false;
+    }
   }
 
   @override
   void dispose() {
+    _balanceRefreshTimer?.cancel();
+    _customersChannel?.unsubscribe();
     _cart.dispose();
     _searchCtrl.dispose();
     super.dispose();
@@ -417,7 +476,7 @@ class _PosPageState extends State<PosPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _CustomerPickerSheet(customers: _customers),
+      builder: (_) => CustomerPickerSheet(customers: _customers),
     );
     if (picked != null) _cart.setCustomer(picked);
   }
@@ -688,15 +747,15 @@ class _PosPageState extends State<PosPage> {
       );
 }
 
-class _CustomerPickerSheet extends StatefulWidget {
+class CustomerPickerSheet extends StatefulWidget {
   final List<PosCustomer> customers;
-  const _CustomerPickerSheet({required this.customers});
+  const CustomerPickerSheet({required this.customers, super.key});
 
   @override
-  State<_CustomerPickerSheet> createState() => _CustomerPickerSheetState();
+  State<CustomerPickerSheet> createState() => CustomerPickerSheetState();
 }
 
-class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
+class CustomerPickerSheetState extends State<CustomerPickerSheet> {
   final _ctrl = TextEditingController();
   late List<PosCustomer> _filtered;
 
@@ -780,13 +839,9 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
                                   fontWeight: FontWeight.w700)),
                           subtitle:
                               c.phone != null ? Text(c.phone!) : null,
-                          trailing: Text(
-                            '${c.balance.toStringAsFixed(2)} ج.م',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: c.balance > 0
-                                    ? _C.danger
-                                    : _C.success),
+                          trailing: CustomerBalanceLabel(
+                            balance: c.balance,
+                            fontSize: 14,
                           ),
                           onTap: () => Navigator.pop(context, c),
                         );

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -7,12 +8,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/customers_repository.dart';
 import '../../domain/customer_models.dart';
 import '../widgets/add_customer_sheet.dart';
+import '../widgets/customer_balance_label.dart';
 
 class _C {
   static const primary = Color(0xFF00897B);
   static const primaryDark = Color(0xFF00695C);
   static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
   static const danger = Color(0xFFC62828);
   static const surfaceGray = Color(0xFFF5F5F5);
   static const border = Color(0xFFE0E0E0);
@@ -36,15 +37,70 @@ class _CustomersPageState extends State<CustomersPage> {
   List<CustomerSummary> _all = const [];
   List<CustomerSummary> _filtered = const [];
 
+  RealtimeChannel? _customersChannel;
+  Timer? _refreshTimer;
+  bool _refreshing = false;
+
   @override
   void initState() {
     super.initState();
     _repo = CustomersRepository(Supabase.instance.client);
     _load();
+    _subscribeToBalances();
+  }
+
+  /// Follows `public.customers` for this company: a balance that moves
+  /// anywhere (a sale, a return, a payment taken at the shop) lands here
+  /// without the rep pulling to refresh.
+  void _subscribeToBalances() {
+    _customersChannel = Supabase.instance.client
+        .channel('rep-customers:${widget.companyId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'customers',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'company_id',
+            value: widget.companyId,
+          ),
+          callback: (_) {
+            _refreshTimer?.cancel();
+            _refreshTimer =
+                Timer(const Duration(milliseconds: 600), _reloadQuietly);
+          },
+        )
+        .subscribe();
+  }
+
+  Future<void> _reloadQuietly() async {
+    if (_refreshing || !mounted) return;
+    _refreshing = true;
+    try {
+      final list = await _repo.listCustomers(companyId: widget.companyId);
+      if (!mounted) return;
+      final q = _searchCtrl.text.trim().toLowerCase();
+      setState(() {
+        _all = list;
+        _filtered = q.isEmpty
+            ? list
+            : list.where((c) {
+                return c.name.toLowerCase().contains(q) ||
+                    (c.phone ?? '').toLowerCase().contains(q);
+              }).toList();
+      });
+    } catch (_) {
+      // A failed background refresh leaves the last list on screen; the next
+      // change or a manual pull retries.
+    } finally {
+      _refreshing = false;
+    }
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
+    _customersChannel?.unsubscribe();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -186,7 +242,7 @@ class _CustomersPageState extends State<CustomersPage> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), // Space for FAB
         itemCount: _filtered.length,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (_, i) => _CustomerTile(
+        itemBuilder: (_, i) => CustomerTile(
           customer: _filtered[i],
           onTap: () => _openStatement(_filtered[i]),
         ),
@@ -306,18 +362,13 @@ class _SearchBox extends StatelessWidget {
 }
 
 // ─── Tile ───────────────────────────────────────────────────────────────────
-class _CustomerTile extends StatelessWidget {
+class CustomerTile extends StatelessWidget {
   final CustomerSummary customer;
   final VoidCallback onTap;
-  const _CustomerTile({required this.customer, required this.onTap});
+  const CustomerTile({required this.customer, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final color = customer.hasDebt
-        ? _C.danger
-        : customer.hasCredit
-            ? _C.success
-            : _C.textSecondary;
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(14),
@@ -376,20 +427,10 @@ class _CustomerTile extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    fmtMoney(customer.balance.abs()),
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: color),
-                  ),
+                  CustomerBalanceLabel(balance: customer.balance),
                   const SizedBox(height: 2),
                   Text(
-                    customer.hasDebt
-                        ? 'مديونية'
-                        : customer.hasCredit
-                            ? 'رصيد دائن'
-                            : 'مسدَّد',
+                    'الرصيد',
                     style:
                         const TextStyle(fontSize: 11, color: _C.textSecondary),
                   ),

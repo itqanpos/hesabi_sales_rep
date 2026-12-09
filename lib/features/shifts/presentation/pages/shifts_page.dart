@@ -13,19 +13,38 @@ import '../shift_sheets.dart';
 /// شاشة الوردية: ورديتك دلوقتي، افتحها أو اقفلها بمعدود وفرق، وآخر الورديات
 /// بالمتوقع والمعدود والفرق.
 class ShiftsPage extends StatefulWidget {
-  const ShiftsPage({super.key, required this.companyId});
+  const ShiftsPage({
+    super.key,
+    required this.companyId,
+    this.repository,
+    this.userId,
+  });
 
   final String companyId;
+
+  /// اختبارات بس: مستودع بيرد بدل العميل الحي.
+  final ShiftsRepository? repository;
+
+  /// اختبارات بس: المستخدم الحالي. في التشغيل بيتقري من الجلسة.
+  final String? userId;
 
   @override
   State<ShiftsPage> createState() => _ShiftsPageState();
 }
 
 class _ShiftsPageState extends State<ShiftsPage> {
-  final ShiftsRepository _repo = ShiftsRepository(Supabase.instance.client);
+  late final ShiftsRepository _repo =
+      widget.repository ?? ShiftsRepository(Supabase.instance.client);
 
   bool _loading = true;
-  String? _error;
+
+  /// فشل قراءة الوردية المفتوحة، متخزّن لوحده بعيد عن `_current == null`:
+  /// «مش عارفين» مش معناها «مفيش وردية».
+  String? _currentError;
+
+  /// فشل قراءة آخر الورديات، لنفس السبب.
+  String? _historyError;
+
   Shift? _current;
   List<Shift> _history = const <Shift>[];
 
@@ -36,38 +55,57 @@ class _ShiftsPageState extends State<ShiftsPage> {
   }
 
   Future<void> _load() async {
-    final String? userId = Supabase.instance.client.auth.currentUser?.id;
+    final String? userId =
+        widget.userId ?? Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) {
+      if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'لازم تسجل دخول من جديد.';
+        _currentError = 'لازم تسجل دخول من جديد.';
+        _historyError = 'لازم تسجل دخول من جديد.';
       });
       return;
     }
 
-    if (mounted) setState(() => _error = null);
-    try {
-      final Shift? current = await _repo.currentOpenShift(
-        companyId: widget.companyId,
-        userId: userId,
-      );
-      final List<Shift> history = await _repo.recentShifts(
-        companyId: widget.companyId,
-        userId: userId,
-      );
-      if (!mounted) return;
+    if (mounted) {
       setState(() {
-        _current = current;
-        _history = history;
-        _loading = false;
-      });
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = '$error';
+        _currentError = null;
+        _historyError = null;
       });
     }
+
+    // كل قراءة بتشيل فشلها لوحدها: الوردية المفتوحة وآخر الورديات سؤالين،
+    // وفشل واحد فيهم ما ينفعش يجاوب مكان التاني.
+    String? currentError;
+    Shift? current;
+    try {
+      current = await _repo.currentOpenShift(
+        companyId: widget.companyId,
+        userId: userId,
+      );
+    } on Object catch (error) {
+      currentError = '$error';
+    }
+
+    String? historyError;
+    List<Shift> history = const <Shift>[];
+    try {
+      history = await _repo.recentShifts(
+        companyId: widget.companyId,
+        userId: userId,
+      );
+    } on Object catch (error) {
+      historyError = '$error';
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _currentError = currentError;
+      _historyError = historyError;
+      if (currentError == null) _current = current;
+      if (historyError == null) _history = history;
+    });
   }
 
   Future<void> _openShift() async {
@@ -108,11 +146,21 @@ class _ShiftsPageState extends State<ShiftsPage> {
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: <Widget>[
-                  if (_error != null) ...<Widget>[
-                    _ErrorBox(message: _error!, onRetry: _load),
-                    const SizedBox(height: 16),
+                  if (_currentError != null)
+                    _StatusErrorCard(
+                      title: 'تعذّر تحميل حالة الوردية',
+                      message: 'مش عارفين إذا كانت فيه وردية مفتوحة ولا لأ. '
+                          'اتأكد من الشبكة وجرّب تاني، وما تفتحش وردية جديدة '
+                          'قبل ما تتأكد.',
+                      detail: _currentError!,
+                      onRetry: _load,
+                    )
+                  else
+                    _currentShiftCard(),
+                  if (_currentError != null && _current != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    _currentShiftCard(stale: true),
                   ],
-                  _currentShiftCard(),
                   const SizedBox(height: 24),
                   const Text(
                     'آخر الورديات',
@@ -120,23 +168,31 @@ class _ShiftsPageState extends State<ShiftsPage> {
                         TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-                  if (_history.isEmpty)
+                  if (_historyError != null) ...<Widget>[
+                    _StatusErrorCard(
+                      title: 'تعذّر تحميل آخر الورديات',
+                      message: 'اللي تحت آخر حاجة معروفة قبل الخطأ، وممكن '
+                          'تكون قديمة.',
+                      detail: _historyError!,
+                      onRetry: _load,
+                    ),
+                    if (_history.isNotEmpty) const SizedBox(height: 8),
+                  ] else if (_history.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: Text(
                         'مفيش ورديات مسجلة لسه.',
                         style: TextStyle(color: Color(0xFF6B7280)),
                       ),
-                    )
-                  else
-                    for (final Shift shift in _history) _historyTile(shift),
+                    ),
+                  for (final Shift shift in _history) _historyTile(shift),
                 ],
               ),
       ),
     );
   }
 
-  Widget _currentShiftCard() {
+  Widget _currentShiftCard({bool stale = false}) {
     final Shift? current = _current;
     final bool open = current != null;
 
@@ -171,6 +227,17 @@ class _ShiftsPageState extends State<ShiftsPage> {
             ],
           ),
           const SizedBox(height: 10),
+          if (stale) ...<Widget>[
+            const Text(
+              'دي آخر حالة معروفة قبل الخطأ، ومش مؤكدة.',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFB45309),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           if (current != null) ...<Widget>[
             Text(
               'اتفتحت ${_dateLabel(current.businessDate ?? current.openedAt)} '
@@ -256,10 +323,17 @@ class _ShiftsPageState extends State<ShiftsPage> {
   }
 }
 
-class _ErrorBox extends StatelessWidget {
-  const _ErrorBox({required this.message, required this.onRetry});
+class _StatusErrorCard extends StatelessWidget {
+  const _StatusErrorCard({
+    required this.title,
+    required this.message,
+    required this.detail,
+    required this.onRetry,
+  });
 
+  final String title;
   final String message;
+  final String detail;
   final Future<void> Function() onRetry;
 
   @override
@@ -269,11 +343,36 @@ class _ErrorBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFFDECEC),
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFB91C1C)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.cloud_off, color: Color(0xFFB91C1C), size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFB91C1C),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Text(message, style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 6),
+          Text(
+            detail,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+          ),
           const SizedBox(height: 8),
           TextButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
         ],

@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../utils/logger.dart';
+import 'platform/notification_channel.dart';
 
 /// Whether this build can do push at all.
 enum PushAvailability {
@@ -47,6 +48,9 @@ class PushService {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
       }
+      // Android drops a push that names a channel the app never created,
+      // so the channel exists before the first token is even registered.
+      await ensureNotificationChannel();
       _initialised = true;
       AppLogger.info('Firebase initialised for push notifications.');
       return true;

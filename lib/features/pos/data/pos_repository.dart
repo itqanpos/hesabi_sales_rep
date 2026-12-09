@@ -14,6 +14,8 @@ class SaleCreationResult {
   const SaleCreationResult({
     required this.saleId,
     required this.balancePendingAmount,
+    this.collectedAmount = 0,
+    this.balancePaidAmount = 0,
     this.isPending = false,
     this.localDetail,
   });
@@ -26,6 +28,15 @@ class SaleCreationResult {
   /// The part of the payment that goes to the customer's balance and that the
   /// server has NOT accepted yet. Zero when everything was recorded.
   final double balancePendingAmount;
+
+  /// Every pound collected in this operation. The sale row only keeps the
+  /// invoice part of it (a CHECK forbids paid_amount above the invoice
+  /// total); this is the number the receipt must print as "المدفوع".
+  final double collectedAmount;
+
+  /// The part of [collectedAmount] that settled an old balance instead of the
+  /// invoice.
+  final double balancePaidAmount;
 
   /// True when the sale is on the device only: the server has not accepted it
   /// yet. It will be sent again on the next app open or resume.
@@ -160,6 +171,8 @@ class PosRepository {
     return SaleCreationResult(
       saleId: saleId,
       balancePendingAmount: pendingBalance,
+      collectedAmount: totalPaid,
+      balancePaidAmount: appliedToBalance,
       isPending: isPending,
       localDetail: isPending ? buildLocalDetail?.call(clientUuid) : null,
     );

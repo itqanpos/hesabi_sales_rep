@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../returns/data/returns_repository.dart';
 import '../../../returns/presentation/widgets/new_return_sheet.dart';
 import '../../../sales/data/invoice_settings_repository.dart';
+import '../../../sales/domain/receipt_settlement.dart';
 import '../../../sales/domain/sales_models.dart';
 import '../../../sales/data/sales_history_repository.dart';
 import '../../../sales/presentation/widgets/invoice_printer.dart';
@@ -294,21 +295,32 @@ class _PosPageState extends State<PosPage> {
       _cart.clear();
       // أي دفعة زيادة قديمة لسه مش متسجلة على الخادم بتتحاول تاني دلوقتي.
       unawaited(BalancePaymentQueue.instance.flush());
+      // الإيصال لازم يعرض كل اللي اتقبض، مش الجزء اللي على الفاتورة بس:
+      // الزيادة بتتحفظ كدفعة رصيد لوحدها، لأن paid_amount مسقوف عند إجمالي
+      // الفاتورة بشرط في قاعدة البيانات.
+      final ReceiptSettlement settlement = ReceiptSettlement(
+        previousBalance:
+            cartBeforeClear.hasCustomer ? cartBeforeClear.customerBalance : 0,
+        collected: result.collectedAmount,
+        balancePaid: result.balancePaidAmount,
+        pendingBalance: result.balancePendingAmount,
+      );
       await _showSuccessDialog(
         result.saleId,
-        cartBeforeClear,
         pendingBalance: result.balancePendingAmount,
         isPending: result.isPending,
         localDetail: result.localDetail,
+        settlement: settlement,
       );
     }
   }
 
   Future<void> _showSuccessDialog(
-      String saleId, PosCartState cartBeforeClear,
+      String saleId,
       {double pendingBalance = 0,
       bool isPending = false,
-      SaleDetail? localDetail}) async {
+      SaleDetail? localDetail,
+      ReceiptSettlement? settlement}) async {
     final action = await showDialog<_PostSaleAction>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -384,14 +396,16 @@ class _PosPageState extends State<PosPage> {
 
     if (!mounted) return;
     if (action == _PostSaleAction.print) {
-      await _printSale(saleId, cartBeforeClear, localDetail: localDetail);
+      await _printSale(saleId,
+          localDetail: localDetail, settlement: settlement);
     } else if (action == _PostSaleAction.share) {
-      await _shareSale(saleId, cartBeforeClear, localDetail: localDetail);
+      await _shareSale(saleId,
+          localDetail: localDetail, settlement: settlement);
     }
   }
 
-  Future<void> _printSale(String saleId, PosCartState cartBeforeClear,
-      {SaleDetail? localDetail}) async {
+  Future<void> _printSale(String saleId,
+      {SaleDetail? localDetail, ReceiptSettlement? settlement}) async {
     try {
       // بيعة لسه في الطابور: السيرفر ماعندهاش، فبنطبع الإيصال المبني من
       // السلة بدل ما نحاول نجيبها ونفشل.
@@ -406,13 +420,9 @@ class _PosPageState extends State<PosPage> {
         return;
       }
 
-      // حساب الأرصدة بناءً على السلة قبل التفريغ
-      final prevBal = cartBeforeClear.hasCustomer
-          ? cartBeforeClear.customerBalance
-          : null;
-      final newBal = prevBal != null
-          ? (prevBal + saleDetail.total) - saleDetail.paidAmount
-          : null;
+      // الورق يعرض اللي اتقبض فعلًا: الفاتورة + أي سداد لرصيد قديم.
+      final ReceiptSettlement receipt = settlement ??
+          ReceiptSettlement.simple(collected: saleDetail.paidAmount);
 
       await InvoicePrinter.print(
         context: context,
@@ -422,8 +432,7 @@ class _PosPageState extends State<PosPage> {
         companyPhone: _companyPhone,
         settings: _invoiceSettings,
         repName: _repName,
-        previousBalance: prevBal,
-        newBalance: newBal,
+        settlement: receipt,
         customerAddress: null, // يمكن إضافته لاحقاً
         payments: null, // يمكن إضافته لاحقاً إذا احتجنا تفصيل الدفع
       );
@@ -433,8 +442,8 @@ class _PosPageState extends State<PosPage> {
     }
   }
 
-  Future<void> _shareSale(String saleId, PosCartState cartBeforeClear,
-      {SaleDetail? localDetail}) async {
+  Future<void> _shareSale(String saleId,
+      {SaleDetail? localDetail, ReceiptSettlement? settlement}) async {
     try {
       final saleDetail = localDetail ??
           await _salesRepo.getSaleDetail(
@@ -447,12 +456,8 @@ class _PosPageState extends State<PosPage> {
         return;
       }
 
-      final prevBal = cartBeforeClear.hasCustomer
-          ? cartBeforeClear.customerBalance
-          : null;
-      final newBal = prevBal != null
-          ? (prevBal + saleDetail.total) - saleDetail.paidAmount
-          : null;
+      final ReceiptSettlement receipt = settlement ??
+          ReceiptSettlement.simple(collected: saleDetail.paidAmount);
 
       await InvoicePrinter.share(
         context: context,
@@ -462,8 +467,7 @@ class _PosPageState extends State<PosPage> {
         companyPhone: _companyPhone,
         settings: _invoiceSettings,
         repName: _repName,
-        previousBalance: prevBal,
-        newBalance: newBal,
+        settlement: receipt,
       );
     } catch (e) {
       if (!mounted) return;

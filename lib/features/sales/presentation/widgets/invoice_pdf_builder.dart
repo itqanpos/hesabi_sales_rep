@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../../pos/domain/pos_models.dart'; // لاستخدام PaymentEntry
 import '../../data/invoice_settings_repository.dart';
+import '../../domain/receipt_settlement.dart';
 import '../../domain/sales_models.dart';
 
 class PdfInvoiceBuilder {
@@ -55,6 +56,7 @@ class PdfInvoiceBuilder {
     // ⬇️ بيانات إضافية لمطابقة Hesabi
     double? previousBalance,
     double? newBalance,
+    ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     String? customerAddress,
   }) async {
@@ -114,6 +116,7 @@ class PdfInvoiceBuilder {
                 sale,
                 previousBalance: previousBalance,
                 newBalance: newBalance,
+                settlement: settlement,
                 payments: payments,
                 settings: settings,
               ),
@@ -312,12 +315,20 @@ class PdfInvoiceBuilder {
     SaleDetail sale, {
     double? previousBalance,
     double? newBalance,
+    ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     required InvoiceSettings settings,
   }) {
-    final double prevBal = previousBalance ?? 0;
+    // مع تسوية: الورق بيتحسب من كل اللي اتقبض فعلًا، مش من paid_amount
+    // المسقوف عند إجمالي الفاتورة. من غير تسوية (إعادة طباعة قديمة) بنرجع
+    // لنفس السلوك القديم.
+    final double prevBal = settlement?.previousBalance ?? previousBalance ?? 0;
     final double totalRequired = sale.total + prevBal;
-    final double newBal = newBalance ?? (totalRequired - sale.paidAmount);
+    final double collected = settlement?.collected ?? sale.paidAmount;
+    final double newBal = settlement?.balanceAfter(sale.total) ??
+        newBalance ??
+        (totalRequired - sale.paidAmount);
+    final double pending = settlement?.pendingBalance ?? 0;
 
     return pw.Container(
       padding: const pw.EdgeInsets.all(8),
@@ -329,7 +340,7 @@ class PdfInvoiceBuilder {
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           _row('إجمالي الفاتورة', _money(sale.total, settings), settings: settings, bold: false),
-          
+
           if (prevBal != 0) ...[
             _miniDivider(),
             _row('الرصيد السابق', _money(prevBal, settings), settings: settings, bold: false),
@@ -345,19 +356,29 @@ class PdfInvoiceBuilder {
                   settings: settings,
                   bold: false,
                 )),
-          ] else if (sale.paidAmount > 0) ...[
+          ] else if (collected > 0) ...[
             _miniDivider(),
             _row('طريقة الدفع', 'نقدي', settings: settings, bold: false),
           ],
 
           _miniDivider(),
-          _row('المدفوع', _money(sale.paidAmount, settings), settings: settings, bold: true),
-          
+          _row('المدفوع', _money(collected, settings), settings: settings, bold: true),
+
           if (prevBal != 0 || newBal != 0) ...[
             _miniDivider(),
             _row('الرصيد الجديد', _money(newBal.abs(), settings), settings: settings, bold: true),
-            if (newBal < 0)
+            if (newBal < -0.005)
               pw.Text('(رصيد دائن للعميل)', style: _style(baseSize: 6, settings: settings), textAlign: pw.TextAlign.right),
+          ],
+
+          if (pending > 0) ...[
+            _miniDivider(),
+            pw.Text(
+              'دفعة الرصيد ${_money(pending, settings)} لسه مش متسجلة على حساب العميل — هتتبعت أول ما النت يرجع.',
+              style: _style(baseSize: 7, settings: settings, forceBold: true)
+                  .copyWith(color: PdfColors.red700),
+              textAlign: pw.TextAlign.right,
+            ),
           ],
         ],
       ),

@@ -690,24 +690,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   active: false,
                   onTap: _openPos,
                 ),
+              ],
+              // «القائمة» واخدة مكان «تحصيل» في الشريط، والتحصيل فضل في
+              // الشريط جنبها (قرار محمد: التحصيل مايتنقلش جوّه القائمة).
+              _NavItem(
+                icon: Icons.menu,
+                label: 'القائمة',
+                active: false,
+                onTap: _openMoreSheet,
+              ),
+              if (_isRep)
                 _NavItem(
                   icon: Icons.payments,
                   label: 'تحصيل',
                   active: false,
                   onTap: _openCollections,
                 ),
-              ],
               _NavItem(
                 icon: Icons.people_alt,
                 label: 'العملاء',
                 active: false,
                 onTap: _openCustomers,
-              ),
-              _NavItem(
-                icon: Icons.more_horiz,
-                label: 'المزيد',
-                active: false,
-                onTap: _openMoreSheet,
               ),
             ],
           ),
@@ -1255,7 +1258,7 @@ class _MoreSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: Row(children: [
-              const Text('المزيد',
+              const Text('القائمة',
                   style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,

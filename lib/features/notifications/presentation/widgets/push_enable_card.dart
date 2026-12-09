@@ -18,39 +18,69 @@ class PushEnableCard extends ConsumerWidget {
     final PushStatus status = ref.watch(pushStatusProvider);
 
     switch (status.state) {
+      case PushState.unsupported:
+      case PushState.notConfigured:
       case PushState.enabled:
         return const SizedBox.shrink();
       case PushState.idle:
       case PushState.working:
       case PushState.denied:
+      case PushState.unsupportedBrowser:
+      case PushState.needsHomeScreen:
+      case PushState.iosTooOld:
       case PushState.failed:
         break;
     }
 
     final ThemeData theme = Theme.of(context);
     final ColorScheme colors = theme.colorScheme;
-    final bool denied = status.state == PushState.denied;
+    final bool needsHomeScreen = status.state == PushState.needsHomeScreen;
+    final bool iosTooOld = status.state == PushState.iosTooOld;
+    final bool unsupported = status.state == PushState.unsupportedBrowser ||
+        needsHomeScreen ||
+        iosTooOld;
+    final bool denied = status.state == PushState.denied || unsupported;
     final bool failed = status.state == PushState.failed;
     final bool busy = status.isBusy;
 
-    final IconData icon = denied
-        ? Icons.notifications_off_outlined
-        : failed
-            ? Icons.error_outline
-            : Icons.notifications_active_outlined;
+    final IconData icon = needsHomeScreen
+        ? Icons.add_to_home_screen
+        : unsupported
+            ? Icons.public_off
+            : denied
+                ? Icons.notifications_off_outlined
+                : failed
+                    ? Icons.error_outline
+                    : Icons.notifications_active_outlined;
 
-    final String title = denied
-        ? 'الإشعارات متقفلة'
-        : failed
-            ? 'مقدرناش نفعّل الإشعارات'
-            : 'فعّل الإشعارات على الجهاز';
+    final String title = needsHomeScreen
+        ? 'افتح التطبيق من الأيقونة'
+        : iosTooOld
+            ? 'الآيفون محتاج iOS 16.4 أو أحدث'
+            : unsupported
+                ? 'المتصفح ده مش بيدعم الإشعارات'
+                : denied
+                    ? 'الإشعارات متقفلة من المتصفح'
+                    : failed
+                        ? 'مقدرناش نفعّل الإشعارات'
+                        : 'فعّل الإشعارات على الجهاز';
 
-    final String body = denied
-        ? 'فعّلها من إعدادات التطبيق في الموبايل، وبعدين ارجع هنا تاني.'
-        : failed
-            ? (status.message ?? 'حصل خطأ غير متوقع.')
-            : 'هيوصلك تنبيه أول ما يحصل جديد: مخزون قرب يخلص، '
-                'فاتورة متأخرة، أو طلب بضاعة.';
+    final String body = needsHomeScreen
+        ? 'على الآيفون: افتح الموقع في Safari، دوس "مشاركة" ثم "إضافة إلى '
+            'الشاشة الرئيسية"، وبعدها افتح التطبيق من الأيقونة اللي اتضافت. '
+            'الإشعارات مش شغالة في تاب Safari العادي.'
+        : iosTooOld
+            ? 'الإشعارات على الآيفون محتاجة iOS 16.4 أو أحدث. حدّث النظام، '
+                'أو استخدم تطبيق أندرويد.'
+            : unsupported
+                ? 'افتح التطبيق من Chrome أو Safari. المتصفح اللي جوّه واتساب '
+                    'أو فيسبوك مش بيدعم الإشعارات.'
+                : denied
+                    ? 'فعّلها من إعدادات الموقع في المتصفح، وبعدين ارجع هنا تاني.'
+                    : failed
+                        ? (status.message ?? 'حصل خطأ غير متوقع.')
+                        : 'هيوصلك تنبيه أول ما يحصل جديد: مخزون قرب يخلص، '
+                            'فاتورة متأخرة، أو طلب بضاعة.';
 
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),

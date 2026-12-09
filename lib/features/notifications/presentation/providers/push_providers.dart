@@ -16,8 +16,38 @@ final Provider<PushService> pushServiceProvider = Provider<PushService>((ref) {
   return PushService(client);
 });
 
-/// Where the notification permission stands on this phone.
-enum PushState { idle, working, enabled, denied, failed }
+/// Where the notification permission stands on this device.
+enum PushState {
+  /// This build cannot do push at all.
+  unsupported,
+
+  /// The browser cannot show notifications at all (an in-app browser).
+  unsupportedBrowser,
+
+  /// iOS opened in a Safari tab; Apple needs the site on the home screen.
+  needsHomeScreen,
+
+  /// iOS older than 16.4, which has no web push.
+  iosTooOld,
+
+  /// Push is possible but the Firebase configuration is incomplete.
+  notConfigured,
+
+  /// Ready to ask the user.
+  idle,
+
+  /// Asking the user, or waiting on Firebase.
+  working,
+
+  /// Permission granted and the token is stored.
+  enabled,
+
+  /// The browser or the phone refused.
+  denied,
+
+  /// Something failed; [PushStatus.message] says what.
+  failed,
+}
 
 class PushStatus {
   const PushStatus(this.state, {this.message});
@@ -33,15 +63,30 @@ class PushStatus {
 class PushController extends Notifier<PushStatus> {
   @override
   PushStatus build() {
-    // The permission may already be granted from a previous run; check
-    // without prompting so the card does not come back every time.
-    Future<void>.microtask(_restoreRegistration);
-    return const PushStatus(PushState.idle);
+    switch (ref.watch(pushServiceProvider).availability) {
+      case PushAvailability.unsupported:
+        return const PushStatus(PushState.unsupported);
+      case PushAvailability.notConfigured:
+        return const PushStatus(PushState.notConfigured);
+      case PushAvailability.ready:
+        // The permission may already be granted from a previous run; check
+        // without prompting so the card does not come back every time.
+        Future<void>.microtask(_restoreRegistration);
+        return const PushStatus(PushState.idle);
+    }
   }
 
-  /// Re-registers the phone when it already allows notifications.
+  /// Re-registers the device when it already allows notifications.
+  ///
+  /// Silent by design: no prompt, and a failure leaves the card in place for
+  /// the user to press.
   Future<void> _restoreRegistration() async {
     final PushService service = ref.read(pushServiceProvider);
+    final PushSupport support = await service.support();
+    if (support != PushSupport.supported) {
+      state = PushStatus(_stateFor(support));
+      return;
+    }
     if (await service.currentPermission() != PushPermission.granted) return;
 
     final String? token = await service.token();
@@ -58,6 +103,12 @@ class PushController extends Notifier<PushStatus> {
     final PushService service = ref.read(pushServiceProvider);
     state = const PushStatus(PushState.working);
 
+    final PushSupport support = await service.support();
+    if (support != PushSupport.supported) {
+      state = PushStatus(_stateFor(support));
+      return;
+    }
+
     final PushPermission permission = await service.requestPermission();
     if (permission == PushPermission.denied) {
       state = const PushStatus(PushState.denied);
@@ -66,7 +117,7 @@ class PushController extends Notifier<PushStatus> {
     if (permission == PushPermission.notAsked) {
       state = const PushStatus(
         PushState.failed,
-        message: 'مقدرناش نطلب إذن الإشعارات.',
+        message: 'مقدرناش نطلب إذن الإشعارات من المتصفح.',
       );
       return;
     }
@@ -90,6 +141,22 @@ class PushController extends Notifier<PushStatus> {
     }
 
     state = const PushStatus(PushState.enabled);
+  }
+}
+
+/// Maps what the browser can do onto what the card shows.
+PushState _stateFor(PushSupport support) {
+  switch (support) {
+    case PushSupport.supported:
+      return PushState.idle;
+    case PushSupport.notConfigured:
+      return PushState.notConfigured;
+    case PushSupport.needsHomeScreen:
+      return PushState.needsHomeScreen;
+    case PushSupport.iosTooOld:
+      return PushState.iosTooOld;
+    case PushSupport.unsupported:
+      return PushState.unsupportedBrowser;
   }
 }
 

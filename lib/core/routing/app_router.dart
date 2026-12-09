@@ -12,6 +12,7 @@ import '../../features/custody/presentation/pages/my_custody_page.dart'; // ⬅�
 import '../../features/customers/presentation/pages/customers_page.dart';
 import '../../features/customers/presentation/pages/customer_statement_page.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/notifications/presentation/pages/notifications_page.dart';
 import '../../features/pos/presentation/pages/pos_page.dart';
 import '../../features/reports/presentation/pages/reports_page.dart';
 import '../../features/returns/presentation/pages/returns_page.dart';
@@ -37,6 +38,22 @@ final appRouter = GoRouter(
       builder: (_, __) => const PendingOperationsPage(),
     ),
     GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
+
+    // الإشعارات: محتاجة companyId، فبنتجيبها من extra زي /custody.
+    GoRoute(
+      path: '/notifications',
+      builder: (context, state) {
+        final data = state.extra as Map<String, dynamic>?;
+        final companyId = data?['companyId'] as String?;
+        if (companyId == null) {
+          return const Scaffold(
+            body: Center(child: Text('خطأ في البيانات')),
+          );
+        }
+        return NotificationsPage(companyId: companyId);
+      },
+    ),
+
     GoRoute(
       path: '/settings',
       builder: (_, __) => const SettingsPage(),

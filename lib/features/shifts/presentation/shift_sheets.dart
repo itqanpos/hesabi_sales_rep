@@ -179,12 +179,16 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
 
   bool _saving = false;
   bool _loadingDefault = true;
+
+  /// رصيد عهدة الكاش وقت الفتح. قرار محمد: ده هو الرصيد الافتتاحي، والفرق
+  /// بيتقاس على العهدة — مش رقم حر بيكتبه المندوب كل يوم.
+  double? _custodyCash;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _loadDefaultFloat();
+    _loadCustodyCash();
   }
 
   @override
@@ -193,9 +197,9 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
     super.dispose();
   }
 
-  /// الافتتاحي الافتراضي = الكاش اللي في عهدة المندوب دلوقتي، لأن ده اللي
-  /// في إيده فعلاً. بيتكتب بالعربي/الإنجليزي ويقدر يعدّله.
-  Future<void> _loadDefaultFloat() async {
+  /// بنقرا رصيد العهدة النقدي من نفس اللي شاشة العهدة بتقراه. لو الحساب مش
+  /// مندوب عهدة (أو القراءة فشلت) بنسيب الحقل بإيده برصيد صفر.
+  Future<void> _loadCustodyCash() async {
     double? cash;
     try {
       cash = await _repo.custodyCashBalance(companyId: widget.companyId);
@@ -205,14 +209,15 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
     if (!mounted) return;
     setState(() {
       _loadingDefault = false;
-      if (cash != null && cash > 0 && _floatCtrl.text == '0') {
-        _floatCtrl.text = cash.toStringAsFixed(2);
+      _custodyCash = (cash != null && cash > 0) ? cash : null;
+      if (_custodyCash != null) {
+        _floatCtrl.text = _custodyCash!.toStringAsFixed(2);
       }
     });
   }
 
   Future<void> _submit() async {
-    final double? value =
+    final double? value = _custodyCash ??
         double.tryParse(_floatCtrl.text.trim().replaceAll(',', '.'));
     if (value == null || value < 0) {
       setState(() => _error = 'اكتب رصيد افتتاحي صحيح (صفر أو أكتر).');
@@ -257,21 +262,61 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
           style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
         ),
         const SizedBox(height: 16),
-        TextField(
-          controller: _floatCtrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: <TextInputFormatter>[
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-          ],
-          decoration: InputDecoration(
-            labelText: 'الرصيد الافتتاحي (كاش في إيدك)',
-            border: const OutlineInputBorder(),
-            suffixText: 'ج.م',
-            helperText: _loadingDefault
-                ? 'بنجيب رصيد عهدتك...'
-                : 'تقدر تعدّله لو المعدود مختلف',
+        if (_loadingDefault)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 10),
+                Text('بنجيب رصيد عهدتك...', style: TextStyle(fontSize: 13)),
+              ],
+            ),
+          )
+        else if (_custodyCash != null)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE8F5F1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF0F7B6C)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'الرصيد الافتتاحي = رصيد عهدتك النقدي دلوقتي',
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFF0F7B6C)),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${_custodyCash!.toStringAsFixed(2)} ج.م',
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w900),
+                ),
+              ],
+            ),
+          )
+        else
+          TextField(
+            controller: _floatCtrl,
+            keyboardType:
+                const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: <TextInputFormatter>[
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+            ],
+            decoration: const InputDecoration(
+              labelText: 'الرصيد الافتتاحي (كاش في إيدك)',
+              border: OutlineInputBorder(),
+              suffixText: 'ج.م',
+              helperText: 'مقدرناش نقرا رصيد عهدتك — اكتب الكاش اللي في إيدك',
+            ),
           ),
-        ),
         if (_error != null) ...<Widget>[
           const SizedBox(height: 12),
           Text(

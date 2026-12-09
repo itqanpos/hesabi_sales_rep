@@ -86,6 +86,7 @@ Future<bool> _promptOpenShift(
           child: const Text('إلغاء'),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
           onPressed: () => Navigator.pop(ctx, true),
           child: const Text('افتح وردية'),
         ),

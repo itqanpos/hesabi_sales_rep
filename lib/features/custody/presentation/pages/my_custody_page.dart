@@ -304,17 +304,22 @@ class _DrawerSection extends ConsumerWidget {
   }
 
   Widget _closedState(BuildContext context, WidgetRef ref) {
-    return Row(children: [
-      const Expanded(
-        child: Text(
-          'مفيش وردية مفتوحة — افتحها قبل أي بيع أو تحصيل نقدي.',
-          style: TextStyle(fontSize: 12.5),
-        ),
+    // عمودي بزر بعرض كامل (زي حالة الوردية المفتوحة): الزر الممتد جوّه Row
+    // بيدّي عرض لا نهائي لو الثيم بيحط له minimumSize بعرض infinity.
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text(
+        'مفيش وردية مفتوحة — افتحها قبل أي بيع أو تحصيل نقدي.',
+        style: TextStyle(fontSize: 12.5),
       ),
-      const SizedBox(width: 8),
-      FilledButton(
-        onPressed: () => _openShift(context, ref),
-        child: const Text('افتح وردية'),
+      const SizedBox(height: 10),
+      SizedBox(
+        width: double.infinity,
+        height: 42,
+        child: FilledButton.icon(
+          onPressed: () => _openShift(context, ref),
+          icon: const Icon(Icons.lock_open, size: 18),
+          label: const Text('افتح وردية'),
+        ),
       ),
     ]);
   }

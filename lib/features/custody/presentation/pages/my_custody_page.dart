@@ -1,7 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/network/offline_queue.dart';
+import '../../../shifts/domain/shift_models.dart';
+import '../../../shifts/presentation/shift_providers.dart';
+import '../../../shifts/presentation/shift_sheets.dart';
 import '../../data/custody_repository.dart' show translateCustodyError;
 import '../../domain/entities/custody_dashboard.dart';
 import '../../domain/entities/custody_ledger_entry.dart';
@@ -60,6 +67,8 @@ class _View extends ConsumerWidget {
         padding: const EdgeInsets.all(12),
         children: [
           _CashCard(balance: dashboard.cashBalance),
+          const SizedBox(height: 12),
+          _DrawerSection(companyId: companyId),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () => showDialog(context: context, builder: (_) => CreateStockRequestDialog(companyId: companyId)),
@@ -236,3 +245,133 @@ class _ErrorView extends StatelessWidget {
 }
 
 String _formatMoney(double amount) => NumberFormat.currency(locale: 'en_US', symbol: 'ج.م ', decimalDigits: 2).format(amount);
+
+/// «الخزنة» جوّه العهدة: وردية المندوب — فتح وقفل بمعدود وفرق.
+/// الكاش اللي في إيده هو نفسه اللي في العهدة، فمكانها الطبيعي هنا.
+class _DrawerSection extends ConsumerWidget {
+  const _DrawerSection({required this.companyId});
+
+  final String companyId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AsyncValue<Shift?> async = ref.watch(currentShiftProvider(companyId));
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(Icons.account_balance_wallet_outlined,
+                size: 20, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 8),
+            const Text('الخزنة',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const Spacer(),
+            TextButton(
+              onPressed: () =>
+                  context.push('/shifts', extra: {'companyId': companyId}),
+              child: const Text('كل الورديات'),
+            ),
+          ]),
+          const SizedBox(height: 4),
+          async.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: SizedBox(
+                  height: 16,
+                  width: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
+            error: (Object e, StackTrace _) => Text(
+              'تعذّر قراءة الوردية: $e',
+              style: TextStyle(
+                  fontSize: 12, color: Theme.of(context).colorScheme.error),
+            ),
+            data: (Shift? shift) => shift == null
+                ? _closedState(context, ref)
+                : _openState(context, ref, shift),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _closedState(BuildContext context, WidgetRef ref) {
+    // عمودي بزر بعرض كامل (زي حالة الوردية المفتوحة): الزر الممتد جوّه Row
+    // بيدّي عرض لا نهائي لو الثيم بيحط له minimumSize بعرض infinity.
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text(
+        'مفيش وردية مفتوحة — افتحها قبل أي بيع أو تحصيل نقدي.',
+        style: TextStyle(fontSize: 12.5),
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        width: double.infinity,
+        height: 42,
+        child: FilledButton.icon(
+          onPressed: () => _openShift(context, ref),
+          icon: const Icon(Icons.lock_open, size: 18),
+          label: const Text('افتح وردية'),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _openState(BuildContext context, WidgetRef ref, Shift shift) {
+    final String openedAt = '${shift.openedAt.hour.toString().padLeft(2, '0')}:'
+        '${shift.openedAt.minute.toString().padLeft(2, '0')}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(
+        'مفتوحة من $openedAt • افتتاحي ${_formatMoney(shift.openingFloat)}',
+        style: const TextStyle(fontSize: 12.5),
+      ),
+      if (shift.isFromPreviousDay) ...[
+        const SizedBox(height: 6),
+        Text(
+          'الوردية دي من يوم سابق — لازم تتقفل بمعدود وفرق الأول.',
+          style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Colors.orange.shade800),
+        ),
+      ],
+      const SizedBox(height: 10),
+      SizedBox(
+        width: double.infinity,
+        height: 42,
+        child: FilledButton.icon(
+          onPressed: () => _closeShift(context, ref, shift),
+          icon: const Icon(Icons.lock, size: 18),
+          label: const Text('اقفل الوردية'),
+        ),
+      ),
+    ]);
+  }
+
+  Future<void> _openShift(BuildContext context, WidgetRef ref) async {
+    final Shift? opened =
+        await showOpenShiftSheet(context, companyId: companyId);
+    if (opened == null || !context.mounted) return;
+    unawaited(OfflineQueue.flush());
+    ref.invalidate(currentShiftProvider(companyId));
+    ref.invalidate(ownCustodyDashboardProvider(companyId));
+  }
+
+  Future<void> _closeShift(
+      BuildContext context, WidgetRef ref, Shift shift) async {
+    final Shift? closed = await showCloseShiftSheet(context, shift: shift);
+    if (closed == null || !context.mounted) return;
+    await showShiftResultDialog(context, closed);
+    unawaited(OfflineQueue.flush());
+    ref.invalidate(currentShiftProvider(companyId));
+    ref.invalidate(ownCustodyDashboardProvider(companyId));
+    ref.invalidate(ownCustodyLedgerProvider(companyId));
+  }
+}

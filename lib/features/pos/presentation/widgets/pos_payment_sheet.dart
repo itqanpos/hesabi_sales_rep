@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../sales/domain/sales_models.dart';
+import '../../../shifts/presentation/shift_sheets.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/pos_models.dart';
 import '../state/pos_cart_state.dart';
@@ -135,16 +136,26 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       return;
     }
 
+    final List<PaymentEntry> payments = _isCredit
+        ? <PaymentEntry>[]
+        : _payments
+            .where((p) => p.amount > 0)
+            .map((p) => PaymentEntry(method: p.method, amount: p.amount))
+            .toList();
+
+    // بوابة الوردية: أي جزء نقدي في الفاتورة لازم يكون جوّه وردية مفتوحة.
+    // الآجل مش بيمسّ كاش، فمش محتاج وردية.
+    final bool hasCash =
+        payments.any((PaymentEntry p) => p.method == 'cash');
+    if (hasCash) {
+      final bool allowed =
+          await ensureShiftOpen(context, companyId: widget.companyId);
+      if (!allowed) return;
+      if (!mounted) return;
+    }
+
     setState(() => _saving = true);
     try {
-      final payments = _isCredit
-          ? <PaymentEntry>[]
-          : _payments
-              .where((p) => p.amount > 0)
-              .map((p) =>
-                  PaymentEntry(method: p.method, amount: p.amount))
-              .toList();
-
       // المبلغ اللي بيتحسب على الفاتورة نفسها (مش أكتر من الإجمالي) — نفس
       // اللي الـrepository بيحسبه، ومحتاجينه هنا عشان نبني إيصال محلي لو
       // البيعة اتحفظت على الجهاز بس.

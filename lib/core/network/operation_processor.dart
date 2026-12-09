@@ -274,8 +274,21 @@ class OperationProcessor {
   /// words "timeout" or "5xx" is treated as permanent and burns the retry
   /// budget on a payload that was fine, and a dead operation whose message
   /// looks transient loops until the run cap.
+  ///
+  /// The one deliberate exception is the shift refusal (`shift_required`,
+  /// `shift_previous_day_open`): the server refuses the movement because the
+  /// person has no drawer open, not because the payload is wrong. The same
+  /// operation goes through unchanged once the shift is opened, so it stays
+  /// queued instead of being thrown away — the same rule the web app follows.
   static bool isTransientError(Object error) {
     if (error is PostgrestException) {
+      final String shiftHaystack =
+          '${error.message} ${error.details ?? ''} ${error.hint ?? ''}';
+      if (shiftHaystack.contains('shift_required') ||
+          shiftHaystack.contains('shift_previous_day_open')) {
+        return true;
+      }
+
       final String? code = error.code;
       // No SQLSTATE means the request did not get a database answer at all
       // (transport, gateway, JWT refresh) — worth retrying.

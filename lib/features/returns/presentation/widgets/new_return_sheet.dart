@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/returns_repository.dart';
 import '../../domain/return_models.dart';
+import '../../../shifts/presentation/shift_sheets.dart';
 
 class NewReturnSheet extends StatefulWidget {
   final String companyId;
@@ -314,6 +315,15 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
 
   Future<void> _save() async {
     if (!_canSave) return;
+
+    // بوابة الوردية: المرتجع النقدي بيطلع كاش من الإيد.
+    if (_refund == 'cash') {
+      final bool allowed =
+          await ensureShiftOpen(context, companyId: widget.companyId);
+      if (!allowed) return;
+      if (!mounted) return;
+    }
+
     setState(() => _saving = true);
 
     try {

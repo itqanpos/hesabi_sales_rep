@@ -17,6 +17,7 @@ import '../../features/reports/presentation/pages/reports_page.dart';
 import '../../features/returns/presentation/pages/returns_page.dart';
 import '../../features/sales/presentation/pages/sales_history_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
+import '../../features/shifts/presentation/pages/shifts_page.dart';
 import '../../features/targets/presentation/pages/targets_page.dart';
 import '../../features/visits/presentation/pages/visits_page.dart';
 
@@ -52,6 +53,20 @@ final appRouter = GoRouter(
           );
         }
         return MyCustodyPage(companyId: data['companyId'] as String);
+      },
+    ),
+
+    // ⬇️ جديد — وردية المندوب وخزنته
+    GoRoute(
+      path: '/shifts',
+      builder: (context, state) {
+        final data = state.extra as Map<String, dynamic>?;
+        if (data == null) {
+          return const Scaffold(
+            body: Center(child: Text('خطأ في البيانات')),
+          );
+        }
+        return ShiftsPage(companyId: data['companyId'] as String);
       },
     ),
 

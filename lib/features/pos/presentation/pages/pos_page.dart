@@ -308,6 +308,7 @@ class _PosPageState extends State<PosPage> {
       await _showSuccessDialog(
         result.saleId,
         pendingBalance: result.balancePendingAmount,
+        pendingError: await _pendingBalanceError(result.balancePendingAmount),
         isPending: result.isPending,
         localDetail: result.localDetail,
         settlement: settlement,
@@ -315,9 +316,22 @@ class _PosPageState extends State<PosPage> {
     }
   }
 
+  /// آخر سبب رفض من السيرفر لدفعة الرصيد المستنية، لو فيه دفعة.
+  Future<String?> _pendingBalanceError(double pendingBalance) async {
+    if (pendingBalance <= 0) return null;
+    try {
+      final List<PendingBalancePayment> pending =
+          await BalancePaymentQueue.instance.load();
+      return pending.isEmpty ? null : pending.last.lastError;
+    } on Object {
+      return null;
+    }
+  }
+
   Future<void> _showSuccessDialog(
       String saleId,
       {double pendingBalance = 0,
+      String? pendingError,
       bool isPending = false,
       SaleDetail? localDetail,
       ReceiptSettlement? settlement}) async {
@@ -352,9 +366,13 @@ class _PosPageState extends State<PosPage> {
                   border: Border.all(color: _C.danger),
                 ),
                 child: Text(
-                  'الفاتورة تمت، لكن ${pendingBalance.toStringAsFixed(2)} ج.م '
-                  'زيادة لسه مش متسجلة على حساب العميل. هتتحاول تلقائيًا لحد '
-                  'ما تتسجل — متقفلش التطبيق قبل ما النت يرجع.',
+                  pendingError == null
+                      ? 'الفاتورة تمت، لكن ${pendingBalance.toStringAsFixed(2)} ج.م '
+                          'زيادة لسه مش متسجلة على حساب العميل. هتتحاول تلقائيًا لحد '
+                          'ما تتسجل — متقفلش التطبيق قبل ما النت يرجع.'
+                      : 'الفاتورة تمت، لكن ${pendingBalance.toStringAsFixed(2)} ج.م '
+                          'زيادة لسه مش متسجلة على حساب العميل. آخر رفض من السيرفر: '
+                          '$pendingError',
                   style: const TextStyle(
                     color: _C.danger,
                     fontSize: 12,

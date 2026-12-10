@@ -61,6 +61,16 @@ class PushService {
 
   bool _initialised = false;
 
+  /// The initialisation in flight, so two callers cannot both call
+  /// `Firebase.initializeApp()`: the second one throws `duplicate-app`, and its
+  /// caller then reports "no token" for a reason that has nothing to do with
+  /// the token.
+  Future<bool>? _initialising;
+
+  /// Why the last attempt failed, kept so the screen can show it instead of a
+  /// guess. Null when nothing failed.
+  String? lastError;
+
   /// Where the app stores tokens. Created by
   /// `supabase/migrations/202612090003_device_tokens.sql`.
   static const String tableName = 'device_tokens';
@@ -79,6 +89,10 @@ class PushService {
   /// Initialises Firebase once. Safe to call from every screen.
   Future<bool> ensureInitialised() async {
     if (_initialised) return true;
+    return _initialising ??= _initialise();
+  }
+
+  Future<bool> _initialise() async {
     try {
       if (Firebase.apps.isEmpty) {
         if (kIsWeb) {
@@ -103,9 +117,19 @@ class PushService {
       AppLogger.info('Firebase initialised for push notifications.');
       return true;
     } on Object catch (error, stackTrace) {
+      lastError = _short(error);
       AppLogger.error('Firebase could not be initialised.', error, stackTrace);
+      // Let the next tap try again instead of caching the failure forever.
+      _initialising = null;
       return false;
     }
+  }
+
+  /// A one-line reason for the screen: the first line of the exception, short
+  /// enough to fit in a banner.
+  static String _short(Object error) {
+    final String text = error.toString().split('\n').first.trim();
+    return text.length <= 120 ? text : '${text.substring(0, 120)}…';
   }
 
   /// Whether this browser can do web push, and why not when it cannot.
@@ -191,11 +215,32 @@ class PushService {
     try {
       // The replacement API needs a stream listener; this path asks once.
       // ignore: deprecated_member_use
-      return await FirebaseMessaging.instance.getToken();
+      final String? value = await FirebaseMessaging.instance.getToken();
+      if (value == null || value.isEmpty) {
+        lastError = 'getToken returned nothing';
+        return null;
+      }
+      lastError = null;
+      return value;
     } on Object catch (error) {
+      lastError = _short(error);
       AppLogger.warning('Could not read the push token: $error');
       return null;
     }
+  }
+
+  /// Throws the current token away and asks for a fresh one.
+  ///
+  /// A registration that failed halfway leaves a token the server never heard
+  /// of; asking again without deleting it hands back the same dead value.
+  Future<String?> refreshToken() async {
+    if (!await ensureInitialised()) return null;
+    try {
+      await FirebaseMessaging.instance.deleteToken();
+    } on Object catch (error) {
+      AppLogger.warning('Could not delete the old push token: $error');
+    }
+    return token();
   }
 
   /// Stores the token for the signed-in user so the server knows where to

@@ -74,11 +74,22 @@ class StatementEntry {
 
   /// التأثير على رصيد العميل: موجب = يزيد المديونية، سالب = يقللها
   double get balanceEffect {
-    if (isSale) return (remaining ?? amount);
+    if (isSale) return _saleEffect;
     // المرتجع بينقص دايمًا، مهما كانت إشارة `amount` اللي الكشف رجّعها
     // (موجبة أو سالبة) — من غير abs كان السطر السالب بيزوّد الرصيد.
     if (isReturn) return isCashRefund ? 0 : -amount.abs();
     return -amount;
+  }
+
+  /// الباقي على الفاتورة. لو الكشف ما رجّعش `remaining`، بنحسبه من المدفوع
+  /// بدل ما ناخد الإجمالي كأن الفاتورة كلها لسه على العميل — ده كان بيعدّ
+  /// الفاتورة المدفوعة بالكامل دَين كامل في «الرصيد السابق».
+  double get _saleEffect {
+    final double? rest = remaining;
+    if (rest != null) return rest;
+    final double? paid = paidAmount;
+    if (paid != null) return amount - paid;
+    return amount;
   }
 
   String get methodLabel => switch (method) {

@@ -11,6 +11,7 @@ StatementEntry _entry({
   required String type,
   required double amount,
   double? remaining,
+  double? paidAmount,
   String? method,
 }) {
   return StatementEntry(
@@ -19,6 +20,7 @@ StatementEntry _entry({
     date: DateTime(2026, 12, 10, 1, 37),
     amount: amount,
     remaining: remaining,
+    paidAmount: paidAmount,
     method: method,
   );
 }
@@ -39,8 +41,21 @@ void main() {
       );
     });
 
-    test('من غير remaining بتحسب بالإجمالي', () {
+    test('من غير remaining بتحسب بالإجمالي لما مفيش مدفوع', () {
       expect(_entry(type: 'sale', amount: 82.35).balanceEffect, 82.35);
+    });
+
+    test('من غير remaining بتخصم المدفوع بدل ما تحسب الإجمالي', () {
+      // فاتورة 0126 المدفوعة بالكامل: الكشف ما رجّعش remaining، وكانت
+      // بتتحسب 85.73 دَين كامل في الرصيد السابق.
+      expect(
+        _entry(type: 'sale', amount: 85.73, paidAmount: 85.73).balanceEffect,
+        0,
+      );
+      expect(
+        _entry(type: 'sale', amount: 82.35, paidAmount: 50).balanceEffect,
+        closeTo(32.35, 0.001),
+      );
     });
   });
 

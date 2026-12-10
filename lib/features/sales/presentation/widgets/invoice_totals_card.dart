@@ -1,0 +1,187 @@
+// lib/features/sales/presentation/widgets/invoice_totals_card.dart
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../../pos/domain/pos_models.dart' show PaymentEntry;
+import '../../domain/sales_models.dart';
+
+/// The invoice's totals, in the same six rows and the same order as the
+/// printed invoice, because the rep holds the paper next to the phone.
+///
+/// إجمالي الفاتورة → الرصيد السابق → المطلوب → طريقة الدفع → المدفوع →
+/// الرصيد الجديد.
+///
+/// The previous balance is handed in, taken from the customer's ledger, never
+/// inferred here: the invoice screen and the print have to read the same
+/// figure. Deriving it as `customers.balance` minus later movements is wrong
+/// for any invoice that is not the customer's latest one.
+class InvoiceTotalsCard extends StatelessWidget {
+  const InvoiceTotalsCard({
+    super.key,
+    required this.sale,
+    this.previousBalance,
+    this.payments,
+  });
+
+  final SaleDetail sale;
+
+  /// The customer's balance immediately before this invoice, from the ledger.
+  /// Null when the invoice has no customer or the figure could not be read.
+  final double? previousBalance;
+
+  /// The invoice's own payment rows. Null when they could not be read, in
+  /// which case the method row is left out instead of guessing «آجل».
+  final List<PaymentEntry>? payments;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool hasCustomer = sale.customerId != null;
+    final double previous = previousBalance ?? 0;
+    final bool hasPrevious = hasCustomer && previous.abs() > 0.005;
+
+    // المطلوب: الفاتورة + الرصيد القديم. الرصيد الجديد: المطلوب ناقص اللي
+    // اتقبض — نفس حساب المطبوع بالحرف.
+    final double required = sale.total + previous;
+    final double collected = _collected;
+    final double newBalance = required - collected;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _P.surface,
+        border: Border.all(color: _P.border),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: _P.border),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _row('إجمالي الفاتورة', sale.total),
+
+            if (hasPrevious) ...<Widget>[
+              _divider(),
+              _row(
+                'الرصيد السابق',
+                previous.abs(),
+                color: previous > 0 ? _P.danger : _P.success,
+              ),
+            ],
+
+            _divider(),
+            _row(
+              hasPrevious ? 'المطلوب' : 'إجمالي الفاتورة',
+              required,
+              emphasized: true,
+              color: _P.primaryDark,
+            ),
+
+            _divider(),
+            ..._paymentRows(),
+
+            _divider(),
+            _row('المدفوع', collected, emphasized: true, color: _P.success),
+
+            if (hasCustomer) ...<Widget>[
+              _divider(),
+              _row(
+                newBalance < -0.005 ? 'الرصيد الجديد (له عندنا)' : 'الرصيد الجديد',
+                newBalance.abs(),
+                emphasized: true,
+                color: newBalance > 0.005 ? _P.danger : _P.success,
+              ),
+            ],
+
+            if (hasCustomer && previousBalance == null) ...<Widget>[
+              const SizedBox(height: 8),
+              const Text(
+                'الرصيد السابق مش متاح دلوقتي، فالمطلوب والرصيد الجديد على الفاتورة لوحدها.',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: _P.warning,
+                  fontWeight: FontWeight.w600,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// What the customer handed over for this invoice. The sale row's
+  /// `paid_amount` is capped at the invoice total, so the payment rows are the
+  /// better source when they could be read.
+  double get _collected {
+    final List<PaymentEntry>? rows = payments;
+    if (rows == null || rows.isEmpty) return sale.paidAmount;
+    return rows.fold<double>(0, (double sum, PaymentEntry p) => sum + p.amount);
+  }
+
+  List<Widget> _paymentRows() {
+    final List<PaymentEntry>? rows = payments;
+    if (rows == null) {
+      // Could not read them: say nothing rather than print «آجل» on an
+      // invoice that was paid.
+      return <Widget>[];
+    }
+    if (rows.isEmpty) {
+      return <Widget>[_row('طريقة الدفع', null, text: 'آجل')];
+    }
+    if (rows.length == 1) {
+      return <Widget>[
+        _row('طريقة الدفع', null, text: PaymentEntry.label(rows.first.method)),
+      ];
+    }
+    return <Widget>[
+      for (final PaymentEntry p in rows)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: _row(PaymentEntry.label(p.method), p.amount),
+        ),
+    ];
+  }
+
+  Widget _divider() =>
+      const Divider(height: 16, thickness: 1, color: _P.border);
+
+  Widget _row(
+    String label,
+    double? value, {
+    String? text,
+    Color? color,
+    bool emphasized = false,
+  }) {
+    final Color ink = color ?? _P.text;
+    final TextStyle style = TextStyle(
+      fontSize: emphasized ? 15 : 13,
+      fontWeight: emphasized ? FontWeight.bold : FontWeight.w500,
+      color: ink,
+    );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: <Widget>[
+        Expanded(child: Text(label, style: style)),
+        Text(text ?? '${_money.format(value ?? 0)} ج.م', style: style),
+      ],
+    );
+  }
+}
+
+final NumberFormat _money = NumberFormat('#,##0.00', 'en');
+
+class _P {
+  static const Color primaryDark = Color(0xFF00695C);
+  static const Color success = Color(0xFF2E7D32);
+  static const Color warning = Color(0xFFE65100);
+  static const Color danger = Color(0xFFC62828);
+  static const Color surface = Colors.white;
+  static const Color border = Color(0xFFE0E0E0);
+  static const Color text = Color(0xFF1A1A1A);
+}

@@ -10,6 +10,7 @@ import '../offline_queue.dart';
 import '../operation_processor.dart';
 import '../operation_queue.dart';
 import '../pending_operation.dart';
+import '../../../features/pos/data/balance_payment_queue.dart';
 
 /// Everything the device is still holding for the server.
 ///
@@ -27,6 +28,7 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
   OperationQueue? _queue;
   StreamSubscription<void>? _sub;
   List<PendingOperation> _operations = <PendingOperation>[];
+  List<PendingBalancePayment> _balancePayments = <PendingBalancePayment>[];
   bool _busy = false;
 
   @override
@@ -46,6 +48,20 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
   void _refresh() {
     if (!mounted) return;
     setState(() => _operations = _queue?.all() ?? <PendingOperation>[]);
+    unawaited(_refreshBalance());
+  }
+
+  /// دفعات الرصيد المعلّقة بتتحفظ في مكان تاني خالص عن طابور العمليات،
+  /// فمن غير السطور دي المستخدم مش شايفها ومش عارف إنها مستنية.
+  Future<void> _refreshBalance() async {
+    try {
+      final List<PendingBalancePayment> pending =
+          await BalancePaymentQueue.instance.load();
+      if (!mounted) return;
+      setState(() => _balancePayments = pending);
+    } on Object {
+      // الشاشة تعرض باقي اللي عندها.
+    }
   }
 
   Future<void> _flush() async {
@@ -53,6 +69,8 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
     setState(() => _busy = true);
     try {
       await OfflineQueue.flush();
+      await BalancePaymentQueue.instance.flush();
+      await _refreshBalance();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -127,7 +145,7 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
             ),
           ],
         ),
-        body: _operations.isEmpty
+        body: (_operations.isEmpty && _balancePayments.isEmpty)
             ? const Center(
                 child: Padding(
                   padding: EdgeInsets.all(32),
@@ -143,11 +161,63 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
               )
             : ListView.separated(
                 padding: const EdgeInsets.all(12),
-                itemCount: _operations.length,
+                itemCount: _balancePayments.length + _operations.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (BuildContext context, int i) =>
-                    _tile(_operations[i]),
+                itemBuilder: (BuildContext context, int i) {
+                  if (i < _balancePayments.length) {
+                    return _balanceTile(_balancePayments[i]);
+                  }
+                  return _tile(_operations[i - _balancePayments.length]);
+                },
               ),
+      ),
+    );
+  }
+
+  Widget _balanceTile(PendingBalancePayment payment) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(
+          Icons.account_balance_wallet_outlined,
+          color: scheme.error,
+        ),
+        title: Text(
+          'دفعة رصيد معلّقة: ${payment.amount.toStringAsFixed(2)}',
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const SizedBox(height: 4),
+            Text(
+              DateFormat('yyyy-MM-dd HH:mm').format(payment.createdAt),
+              style: theme.textTheme.bodySmall,
+            ),
+            if (payment.lastError != null) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                'آخر خطأ: ${payment.lastError}',
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ] else if (payment.attempts > 0) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                'محاولات: ${payment.attempts}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+        trailing: IconButton(
+          tooltip: 'إعادة المحاولة',
+          onPressed: _busy ? null : _flush,
+          icon: const Icon(Icons.refresh),
+        ),
       ),
     );
   }

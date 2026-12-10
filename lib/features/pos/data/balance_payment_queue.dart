@@ -22,6 +22,7 @@ class PendingBalancePayment {
     required this.notes,
     required this.createdAt,
     this.attempts = 0,
+    this.lastError,
   });
 
   final String companyId;
@@ -33,7 +34,12 @@ class PendingBalancePayment {
   final DateTime createdAt;
   final int attempts;
 
-  PendingBalancePayment withAttempt() => PendingBalancePayment(
+  /// What the server said the last time it refused this payment, in its own
+  /// words. Kept so the screen can show a real reason instead of "will retry
+  /// automatically" — that sentence hid this failure for three days.
+  final String? lastError;
+
+  PendingBalancePayment withAttempt(String? error) => PendingBalancePayment(
         companyId: companyId,
         clientUuid: clientUuid,
         customerId: customerId,
@@ -42,6 +48,7 @@ class PendingBalancePayment {
         notes: notes,
         createdAt: createdAt,
         attempts: attempts + 1,
+        lastError: error,
       );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -53,6 +60,7 @@ class PendingBalancePayment {
         'notes': notes,
         'created_at': createdAt.toUtc().toIso8601String(),
         'attempts': attempts,
+        'last_error': lastError,
       };
 
   /// Returns null for a row that cannot be read, so one damaged entry does not
@@ -78,6 +86,7 @@ class PendingBalancePayment {
           DateTime.tryParse((raw['created_at'] as String?) ?? '') ??
               DateTime.now(),
       attempts: (raw['attempts'] as num?)?.toInt() ?? 0,
+      lastError: raw['last_error'] as String?,
     );
   }
 }
@@ -164,8 +173,8 @@ class BalancePaymentQueue {
 
     try {
       await _sender(payment);
-    } on Object {
-      await _guard(() => _bumpAttempt(payment.clientUuid));
+    } on Object catch (error) {
+      await _guard(() => _bumpAttempt(payment.clientUuid, _describe(error)));
       return false;
     }
 
@@ -185,8 +194,8 @@ class BalancePaymentQueue {
     for (final PendingBalancePayment payment in pending) {
       try {
         await _sender(payment);
-      } on Object {
-        await _guard(() => _bumpAttempt(payment.clientUuid));
+      } on Object catch (error) {
+        await _guard(() => _bumpAttempt(payment.clientUuid, _describe(error)));
         continue;
       }
       await _guard(() => _removeByUuid(payment.clientUuid));
@@ -244,14 +253,23 @@ class BalancePaymentQueue {
     await _write(pending);
   }
 
-  Future<void> _bumpAttempt(String clientUuid) async {
+  Future<void> _bumpAttempt(String clientUuid, String? error) async {
     final List<PendingBalancePayment> pending = await _read();
     final int index = pending.indexWhere(
       (PendingBalancePayment p) => p.clientUuid == clientUuid,
     );
     if (index < 0) return;
-    pending[index] = pending[index].withAttempt();
+    pending[index] = pending[index].withAttempt(error);
     await _write(pending);
+  }
+
+  /// The server's own words, so the cashier and the log see the real reason.
+  static String _describe(Object error) {
+    if (error is PostgrestException) {
+      final Object? code = error.code;
+      return code == null ? error.message : '${error.message} ($code)';
+    }
+    return error.toString();
   }
 
   Future<void> _write(List<PendingBalancePayment> pending) async {
@@ -264,13 +282,21 @@ class BalancePaymentQueue {
     );
   }
 
-  /// The real sender: the same idempotent RPC the rest of the app uses.
+  /// The real sender.
+  ///
+  /// This is the rep app's own payment RPC, the same one the collections
+  /// screen uses, not the web app's `create_offline_customer_payment`. The
+  /// web RPC refuses a rep's write every time (it is built for a browser
+  /// session in the shop, and the drawer rules do not accept a rep's overpay
+  /// there), so the payment stayed on the phone and the customer's balance
+  /// never moved. Both calls take the same `p_company_id` / `p_client_uuid` /
+  /// `p_payload` shape, so the idempotency key still travels with the money.
   static Future<void> _sendThroughSupabase(
     PendingBalancePayment payment,
   ) async {
     try {
       await Supabase.instance.client.rpc(
-        'create_offline_customer_payment',
+        'create_rep_customer_payment',
         params: <String, Object?>{
           'p_company_id': payment.companyId,
           'p_client_uuid': payment.clientUuid,

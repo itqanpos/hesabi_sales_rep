@@ -5,10 +5,13 @@ import 'package:intl/intl.dart';
 import '../../../returns/data/returns_repository.dart';
 import '../../../returns/domain/return_models.dart';
 import '../../../returns/presentation/widgets/new_return_sheet.dart';
+import '../../../pos/domain/pos_models.dart' show PaymentEntry;
+import '../../domain/receipt_settlement.dart';
 import '../../domain/sales_models.dart';
 import '../../data/sales_history_repository.dart';
 import '../../data/invoice_settings_repository.dart';
 import '../widgets/invoice_printer.dart';
+import '../widgets/invoice_totals_card.dart';
 
 class _C {
   static const primary       = Color(0xFF00897B);
@@ -435,7 +438,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
   bool _loading = true;
   String? _error;
   double? _previousBalance;
-  double? _newBalance;
+  List<PaymentEntry>? _payments;
 
   // بيانات الشركة (للطباعة)
   String _companyName = 'شركة';
@@ -498,15 +501,15 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; _previousBalance = null; _newBalance = null; });
+    setState(() { _loading = true; _error = null; _previousBalance = null; _payments = null; });
     try {
       final sale = await widget.repository.getSaleDetail(
         saleId: widget.saleId, companyId: widget.companyId,
       );
       if (!mounted) return;
       setState(() { _sale = sale; _loading = false; });
-      if (sale != null && sale.customerId != null) {
-        _loadBalances(sale);
+      if (sale != null) {
+        _loadTotals(sale);
       }
     } catch (e) {
       if (!mounted) return;
@@ -514,71 +517,42 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
     }
   }
 
-  Future<void> _loadBalances(SaleDetail sale) async {
-    if (sale.customerId == null) return;
-    try {
-      final client = Supabase.instance.client;
-      
-      // 1. الرصيد الحالي للعميل
-      final customerRow = await client
-          .from('customers')
-          .select('balance')
-          .eq('id', sale.customerId!)
-          .eq('company_id', widget.companyId)
-          .maybeSingle();
-      if (customerRow == null) return;
-      final currentBalance = (customerRow['balance'] as num?)?.toDouble() ?? 0;
-      
-      // 2. الفواتير اللاحقة
-      final laterSales = await client
-          .from('sales')
-          .select('total, paid_amount')
-          .eq('customer_id', sale.customerId!)
-          .eq('company_id', widget.companyId)
-          .gt('sale_date', sale.saleDate.toIso8601String())
-          .neq('status', 'cancelled');
-      
-      // 3. الدفعات اللاحقة
-      final laterPayments = await client
-          .from('customer_payments')
-          .select('amount')
-          .eq('customer_id', sale.customerId!)
-          .eq('company_id', widget.companyId)
-          .gt('payment_date', sale.saleDate.toIso8601String());
-          
-      // 4. المرتجعات اللاحقة (رصيد دائن)
-      final laterReturns = await client
-          .from('sale_returns')
-          .select('total')
-          .eq('customer_id', sale.customerId!)
-          .eq('company_id', widget.companyId)
-          .eq('status', 'confirmed')
-          .eq('refund_method', 'credit_note')
-          .gt('return_date', sale.saleDate.toIso8601String());
-          
-      double changeAfter = 0;
-      for (final s in laterSales) {
-        changeAfter += ((s['total'] as num?)?.toDouble() ?? 0) - ((s['paid_amount'] as num?)?.toDouble() ?? 0);
-      }
-      for (final p in laterPayments) {
-        changeAfter -= (p['amount'] as num?)?.toDouble() ?? 0;
-      }
-      for (final r in laterReturns) {
-        changeAfter -= (r['total'] as num?)?.toDouble() ?? 0;
-      }
-      
-      final newBalance = currentBalance - changeAfter;
-      final previousBalance = newBalance - (sale.total - sale.paidAmount);
-      
-      if (mounted) {
-        setState(() {
-          _previousBalance = previousBalance;
-          _newBalance = newBalance;
-        });
-      }
-    } catch (e) {
-      debugPrint('Error loading balances: $e');
+  /// The figures the printed invoice shows, read from the same sources the
+  /// print reads: the customer's ledger for the previous balance, and the
+  /// invoice's payment rows for the method.
+  Future<void> _loadTotals(SaleDetail sale) async {
+    final List<PaymentEntry>? payments =
+        await widget.repository.listSalePayments(sale.id);
+    double? previous;
+    if (sale.customerId != null) {
+      previous = await widget.repository.customerBalanceBefore(
+        companyId: widget.companyId,
+        customerId: sale.customerId!,
+        before: sale.saleDate,
+      );
     }
+    if (!mounted) return;
+    setState(() {
+      _payments = payments;
+      _previousBalance = previous;
+    });
+  }
+
+  /// Hands the print the same numbers the card is showing, so the paper and
+  /// the screen cannot disagree. Null when neither the ledger nor the payment
+  /// rows could be read; the print then falls back to the invoice alone.
+  ReceiptSettlement? _settlementFor(SaleDetail sale) {
+    final List<PaymentEntry>? payments = _payments;
+    final double? previous = _previousBalance;
+    if (previous == null && (payments == null || payments.isEmpty)) return null;
+    final double collected = (payments == null || payments.isEmpty)
+        ? sale.paidAmount
+        : payments.fold<double>(0, (double a, PaymentEntry p) => a + p.amount);
+    return ReceiptSettlement(
+      previousBalance: previous ?? 0,
+      collected: collected,
+      balancePaid: collected - sale.paidAmount,
+    );
   }
 
   Future<void> _print(SaleDetail sale) async {
@@ -591,7 +565,8 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
       settings: _settings,
       repName: _repName,
       previousBalance: _previousBalance,
-      newBalance: _newBalance,
+      settlement: _settlementFor(sale),
+      payments: _payments,
     );
   }
 
@@ -605,7 +580,8 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
       settings: _settings,
       repName: _repName,
       previousBalance: _previousBalance,
-      newBalance: _newBalance,
+      settlement: _settlementFor(sale),
+      payments: _payments,
     );
   }
 
@@ -760,60 +736,11 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
 
         const SizedBox(height: 12),
 
-        _Card(child: Column(children: [
-          if (sale.discount > 0 || sale.taxAmount > 0) ...[
-            _TotalRow(label: 'المجموع الفرعي', value: sale.subtotal),
-            if (sale.discount > 0) ...[
-              const SizedBox(height: 8),
-              _TotalRow(label: 'الخصم', value: -sale.discount, color: _C.danger),
-            ],
-            if (sale.taxAmount > 0) ...[
-              const SizedBox(height: 8),
-              _TotalRow(label: 'الضريبة', value: sale.taxAmount),
-            ],
-            const SizedBox(height: 10),
-            const Divider(height: 1, color: _C.border),
-            const SizedBox(height: 10),
-          ],
-          
-          // ✅ عرض التفاصيل المطابقة للإيصال
-          if (_previousBalance != null && _newBalance != null) ...[
-            _TotalRow(label: 'الرصيد السابق', value: _previousBalance!,
-                color: _previousBalance! > 0 ? _C.danger : _C.success),
-            const SizedBox(height: 8),
-            _TotalRow(label: 'المطلوب', value: _previousBalance! + sale.total,
-                color: _C.primary, bold: true),
-            const SizedBox(height: 8),
-            _TotalRow(label: 'المدفوع', value: sale.paidAmount, color: _C.success),
-            const SizedBox(height: 10),
-            const Divider(height: 1, color: _C.border),
-            const SizedBox(height: 10),
-            _TotalRow(label: 'الرصيد الجديد', value: _newBalance!,
-                color: _newBalance! > 0 ? _C.danger : _C.success, bold: true),
-            if (_newBalance! < -0.01)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('(رصيد دائن للعميل)',
-                      style: const TextStyle(fontSize: 11, color: _C.success, fontWeight: FontWeight.w600)),
-                ),
-              ),
-          ] else ...[
-            // في حال لم يتمكن من جلب الرصيد (مثلاً لعميل نقدي)، نعرض الشكل القديم
-            _TotalRow(label: 'إجمالي الفاتورة', value: sale.total,
-                bold: true, color: _C.primary, fontSize: 16),
-            const SizedBox(height: 10),
-            const Divider(height: 1, color: _C.border),
-            const SizedBox(height: 10),
-            _TotalRow(label: 'المدفوع', value: sale.paidAmount, color: _C.success),
-            if (sale.remaining > 0.01) ...[
-              const SizedBox(height: 8),
-              _TotalRow(label: 'المتبقي', value: sale.remaining,
-                  color: _C.danger, bold: true),
-            ],
-          ],
-        ])),
+        InvoiceTotalsCard(
+          sale: sale,
+          previousBalance: _previousBalance,
+          payments: _payments,
+        ),
 
         if (sale.notes != null && sale.notes!.trim().isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -1012,32 +939,5 @@ class _InfoRow extends StatelessWidget {
           fontSize: 12.5, fontWeight: FontWeight.w600, color: _C.text),
           maxLines: 1, overflow: TextOverflow.ellipsis)),
     ]);
-  }
-}
-
-class _TotalRow extends StatelessWidget {
-  final String label;
-  final double value;
-  final Color? color;
-  final bool bold;
-  final double fontSize;
-  const _TotalRow({
-    required this.label, required this.value,
-    this.color, this.bold = false, this.fontSize = 13,
-  });
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: TextStyle(fontSize: fontSize,
-            fontWeight: bold ? FontWeight.bold : FontWeight.w500,
-            color: color ?? _C.text)),
-        Text('${value.toStringAsFixed(2)} ج.م',
-            style: TextStyle(fontSize: fontSize,
-                fontWeight: bold ? FontWeight.bold : FontWeight.w600,
-                color: color ?? _C.text)),
-      ],
-    );
   }
 }

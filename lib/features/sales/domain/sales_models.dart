@@ -92,6 +92,17 @@ class SaleDetail {
   final String? notes;
   final List<SaleItemLine> items;
 
+  /// The balance figures frozen on the invoice when it was confirmed, written
+  /// by the database trigger. Null means this invoice has no snapshot (created
+  /// before snapshots existed and not backfilled yet), and the screen must say
+  /// the figures are unavailable instead of computing them again: a printed
+  /// invoice has to keep showing the same numbers months later.
+  final double? previousBalance;
+  final double? totalRequired;
+  final double? paidAtSale;
+  final double? newBalance;
+  final DateTime? balanceSnapshotAt;
+
   const SaleDetail({
     required this.id, this.invoiceNumber, this.customerId,
     required this.customerName, this.customerPhone,
@@ -99,7 +110,11 @@ class SaleDetail {
     required this.subtotal, required this.discount, required this.taxAmount,
     required this.total, required this.paidAmount, this.notes,
     required this.items,
+    this.previousBalance, this.totalRequired, this.paidAtSale,
+    this.newBalance, this.balanceSnapshotAt,
   });
+
+  bool get hasBalanceSnapshot => balanceSnapshotAt != null;
 
   factory SaleDetail.fromJson(Map<String, dynamic> j) => SaleDetail(
     id: j['id'] as String,
@@ -119,6 +134,13 @@ class SaleDetail {
     items: ((j['items'] as List?) ?? [])
         .map((e) => SaleItemLine.fromJson(e as Map<String, dynamic>))
         .toList(),
+    previousBalance: (j['previous_balance'] as num?)?.toDouble(),
+    totalRequired: (j['total_required'] as num?)?.toDouble(),
+    paidAtSale: (j['paid_at_sale'] as num?)?.toDouble(),
+    newBalance: (j['new_balance'] as num?)?.toDouble(),
+    balanceSnapshotAt: j['balance_snapshot_at'] == null
+        ? null
+        : DateTime.tryParse(j['balance_snapshot_at'] as String),
   );
 
   double get remaining => total - paidAmount;

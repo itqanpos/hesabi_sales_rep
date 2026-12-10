@@ -28,6 +28,10 @@ SaleDetail _sale({
   required double total,
   required double paid,
   required String paymentStatus,
+  double? previousBalance,
+  double? totalRequired,
+  double? paidAtSale,
+  double? newBalance,
 }) {
   return SaleDetail(
     id: 'sale-$invoice',
@@ -44,6 +48,11 @@ SaleDetail _sale({
     total: total,
     paidAmount: paid,
     items: const <SaleItemLine>[],
+    previousBalance: previousBalance,
+    totalRequired: totalRequired,
+    paidAtSale: paidAtSale,
+    newBalance: newBalance,
+    balanceSnapshotAt: DateTime(2026, 12, 10, 8, 37),
   );
 }
 
@@ -143,8 +152,11 @@ void main() {
             total: 82.35,
             paid: 82.35,
             paymentStatus: 'paid',
+            previousBalance: 0,
+            totalRequired: 82.35,
+            paidAtSale: 82.35,
+            newBalance: 0,
           ),
-          previousBalance: 0,
           payments: const <PaymentEntry>[
             PaymentEntry(method: 'cash', amount: 82.35),
           ],
@@ -175,8 +187,11 @@ void main() {
             total: 82.35,
             paid: 82.35,
             paymentStatus: 'paid',
+            previousBalance: 223.44,
+            totalRequired: 305.79,
+            paidAtSale: 82.35,
+            newBalance: 223.44,
           ),
-          previousBalance: 223.44,
           payments: const <PaymentEntry>[
             PaymentEntry(method: 'cash', amount: 82.35),
           ],
@@ -206,8 +221,11 @@ void main() {
             total: 157.96,
             paid: 0,
             paymentStatus: 'unpaid',
+            previousBalance: 0,
+            totalRequired: 157.96,
+            paidAtSale: 0,
+            newBalance: 157.96,
           ),
-          previousBalance: 0,
           payments: const <PaymentEntry>[],
         ),
       ]),

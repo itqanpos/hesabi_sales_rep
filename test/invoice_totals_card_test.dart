@@ -12,13 +12,18 @@ SaleDetail _sale({
   double total = 85.73,
   double paid = 85.73,
   String paymentStatus = 'paid',
+  double? previousBalance,
+  double? totalRequired,
+  double? paidAtSale,
+  double? newBalance,
+  bool snapshot = true,
 }) {
   return SaleDetail(
     id: 's1',
-    invoiceNumber: 'INV-2026-0126',
+    invoiceNumber: 'INV-2026-0127',
     customerId: customerId,
     customerName: 'أحمد محمود السيد',
-    saleDate: DateTime(2026, 12, 10, 9, 47),
+    saleDate: DateTime(2026, 12, 10, 8, 37),
     status: 'confirmed',
     paymentStatus: paymentStatus,
     subtotal: total,
@@ -27,6 +32,11 @@ SaleDetail _sale({
     total: total,
     paidAmount: paid,
     items: const <SaleItemLine>[],
+    previousBalance: previousBalance,
+    totalRequired: totalRequired,
+    paidAtSale: paidAtSale,
+    newBalance: newBalance,
+    balanceSnapshotAt: snapshot ? DateTime(2026, 12, 10, 8, 37) : null,
   );
 }
 
@@ -48,12 +58,44 @@ List<String> _texts(WidgetTester tester) => <String>[
     ];
 
 void main() {
-  testWidgets('بيعرض الستة سطور بترتيب المطبوع', (WidgetTester tester) async {
+  testWidgets('رصيد سابق صفر: مفيش سطر رصيد سابق ولا مطلوب', (tester) async {
     await _pump(
       tester,
       InvoiceTotalsCard(
-        sale: _sale(),
-        previousBalance: 32.35,
+        sale: _sale(
+          total: 82.35,
+          paid: 82.35,
+          previousBalance: 0,
+          totalRequired: 82.35,
+          paidAtSale: 82.35,
+          newBalance: 0,
+        ),
+        payments: const <PaymentEntry>[
+          PaymentEntry(method: 'cash', amount: 82.35),
+        ],
+      ),
+    );
+
+    expect(_texts(tester), <String>[
+      'إجمالي الفاتورة', '82.35 ج.م',
+      'طريقة الدفع', 'نقدي',
+      'المدفوع', '82.35 ج.م',
+      'الرصيد الجديد', '0.00 ج.م',
+    ]);
+  });
+
+  testWidgets('رصيد سابق حقيقي: الستة سطور زي المطبوع', (tester) async {
+    await _pump(
+      tester,
+      InvoiceTotalsCard(
+        sale: _sale(
+          total: 85.73,
+          paid: 85.73,
+          previousBalance: 32.35,
+          totalRequired: 118.08,
+          paidAtSale: 118.08,
+          newBalance: 0,
+        ),
         payments: const <PaymentEntry>[
           PaymentEntry(method: 'cash', amount: 118.08),
         ],
@@ -70,83 +112,57 @@ void main() {
     ]);
   });
 
-  testWidgets('من غير رصيد سابق مفيش سطر رصيد سابق',
-      (WidgetTester tester) async {
+  testWidgets('الأرقام من الـsnapshot مش من الدفعات الحالية', (tester) async {
+    // دفعة اتسجلت بعد البيع بقت 90، لكن الفاتورة متجمّدة على 82.35.
     await _pump(
       tester,
       InvoiceTotalsCard(
-        sale: _sale(total: 157.96, paid: 0, paymentStatus: 'unpaid'),
-        previousBalance: 0,
-        payments: const <PaymentEntry>[],
+        sale: _sale(
+          total: 82.35,
+          paid: 82.35,
+          previousBalance: 0,
+          totalRequired: 82.35,
+          paidAtSale: 82.35,
+          newBalance: 0,
+        ),
+        payments: const <PaymentEntry>[
+          PaymentEntry(method: 'cash', amount: 90),
+        ],
       ),
     );
 
-    expect(find.text('الرصيد السابق'), findsNothing);
-    expect(find.text('طريقة الدفع'), findsOneWidget);
-    expect(find.text('آجل'), findsOneWidget);
-    expect(find.text('157.96 ج.م'), findsNWidgets(2)); // الإجمالي + الرصيد الجديد
-    expect(find.text('0.00 ج.م'), findsOneWidget); // المدفوع
-    expect(find.text('الرصيد الجديد'), findsOneWidget);
+    expect(find.text('82.35 ج.م'), findsNWidgets(2)); // الإجمالي + المدفوع
+    expect(find.text('90.00 ج.م'), findsNothing);
   });
 
-  testWidgets('لو دفعات الفاتورة مش مقروءة مبيخمنش طريقة الدفع',
-      (WidgetTester tester) async {
+  testWidgets('فاتورة قديمة بدون snapshot: أرقام الفاتورة بس + تنبيه',
+      (tester) async {
     await _pump(
       tester,
-      InvoiceTotalsCard(sale: _sale(), previousBalance: 0, payments: null),
+      InvoiceTotalsCard(sale: _sale(snapshot: false), payments: null),
     );
 
-    expect(find.text('طريقة الدفع'), findsNothing);
-    expect(find.text('آجل'), findsNothing);
-    // المدفوع بيرجع لصف الفاتورة
+    expect(find.text('الرصيد السابق'), findsNothing);
+    expect(find.text('المطلوب'), findsNothing);
+    expect(find.text('الرصيد الجديد'), findsNothing);
+    expect(find.textContaining('مش محفوظة'), findsOneWidget);
     expect(find.text('85.73 ج.م'), findsNWidgets(2)); // الإجمالي + المدفوع
   });
 
-  testWidgets('لو الرصيد السابق مش متاح بيقول كده صريح',
-      (WidgetTester tester) async {
-    await _pump(
-      tester,
-      InvoiceTotalsCard(sale: _sale(), previousBalance: null, payments: null),
-    );
-
-    expect(find.textContaining('الرصيد السابق مش متاح'), findsOneWidget);
-  });
-
-  testWidgets('دفعتين بطريقتين بيظهروا سطر لكل طريقة',
-      (WidgetTester tester) async {
+  testWidgets('عميل نقدي بدون snapshot: مفيش تنبيه ولا رصيد جديد',
+      (tester) async {
     await _pump(
       tester,
       InvoiceTotalsCard(
-        sale: _sale(total: 100, paid: 100),
-        previousBalance: 0,
+        sale: _sale(customerId: null, snapshot: false),
         payments: const <PaymentEntry>[
-          PaymentEntry(method: 'cash', amount: 60),
-          PaymentEntry(method: 'instapay', amount: 40),
+          PaymentEntry(method: 'cash', amount: 85.73),
         ],
       ),
     );
 
-    expect(find.text('نقدي'), findsOneWidget);
-    expect(find.text('إنستاباي'), findsOneWidget);
-    expect(find.text('60.00 ج.م'), findsOneWidget);
-    expect(find.text('40.00 ج.م'), findsOneWidget);
-    expect(find.text('100.00 ج.م'), findsNWidgets(2)); // الإجمالي + المدفوع
-  });
-
-  testWidgets('عميل نقدي من غير حساب مفيش رصيد جديد',
-      (WidgetTester tester) async {
-    await _pump(
-      tester,
-      InvoiceTotalsCard(
-        sale: _sale(customerId: null, total: 78.50, paid: 78.50),
-        previousBalance: null,
-        payments: const <PaymentEntry>[
-          PaymentEntry(method: 'cash', amount: 78.50),
-        ],
-      ),
-    );
-
+    expect(find.textContaining('مش محفوظة'), findsNothing);
     expect(find.text('الرصيد الجديد'), findsNothing);
-    expect(find.text('الرصيد السابق'), findsNothing);
+    expect(find.text('نقدي'), findsOneWidget);
   });
 }

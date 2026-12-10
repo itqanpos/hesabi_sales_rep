@@ -63,9 +63,21 @@ class StatementEntry {
   bool get isSale => type == 'sale';
   bool get isPayment => type == 'payment';
 
+  /// المرتجع ممكن ييجي من الكشف بنوع `return` أو `sale_return`.
+  bool get isReturn => type == 'return' || type == 'sale_return';
+
+  /// المرتجع اللي اتردّت فلوسه كاش مش بيلمس رصيد العميل: قاعدة البيانات نفسها
+  /// بتنقص الرصيد بـ`balance - total` لما `refund_method = 'credit_note'` بس
+  /// (شوف تريجر `apply_sale_return_status_change`)، فلو خصمناه هنا الرصيد
+  /// هيقل مرتين.
+  bool get isCashRefund => (method ?? '').toLowerCase() == 'cash';
+
   /// التأثير على رصيد العميل: موجب = يزيد المديونية، سالب = يقللها
   double get balanceEffect {
     if (isSale) return (remaining ?? amount);
+    // المرتجع بينقص دايمًا، مهما كانت إشارة `amount` اللي الكشف رجّعها
+    // (موجبة أو سالبة) — من غير abs كان السطر السالب بيزوّد الرصيد.
+    if (isReturn) return isCashRefund ? 0 : -amount.abs();
     return -amount;
   }
 

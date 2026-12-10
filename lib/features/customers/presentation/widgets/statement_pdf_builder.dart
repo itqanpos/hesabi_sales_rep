@@ -215,7 +215,7 @@ class StatementPdfBuilder {
     ];
 
     for (final entry in entries) {
-      final dateStr = DateFormat('yyyy/MM/dd', 'en').format(entry.date);
+      final dateStr = DateFormat('yyyy/MM/dd', 'en').format(entry.date.toLocal());
       final isSale = entry.isSale;
       final desc = isSale ? 'فاتورة #${entry.refNumber ?? ''}' : 'دفعة ${entry.methodLabel}';
 

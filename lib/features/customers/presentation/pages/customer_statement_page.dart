@@ -186,8 +186,8 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
   }
 
   double get _debitTotal => _entries
-      .where((e) => e.isSale)
-      .fold(0.0, (s, e) => s + (e.remaining ?? e.amount));
+      .where((e) => e.isSale && !e.isCancelled)
+      .fold(0.0, (s, e) => s + e.balanceEffect);
 
   double get _creditTotal =>
       _entries.where((e) => e.isPayment).fold(0.0, (s, e) => s + e.amount);
@@ -665,4 +665,5 @@ String fmtMoney(double v) {
 }
 
 String fmtDate(DateTime d) => DateFormat('yyyy/MM/dd', 'en').format(d);
-String fmtDateTime(DateTime d) => DateFormat('yyyy/MM/dd HH:mm', 'en').format(d);
+String fmtDateTime(DateTime d) =>
+    DateFormat('yyyy/MM/dd HH:mm', 'en').format(d.toLocal());

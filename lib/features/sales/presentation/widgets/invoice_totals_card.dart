@@ -6,29 +6,22 @@ import 'package:intl/intl.dart';
 import '../../../pos/domain/pos_models.dart' show PaymentEntry;
 import '../../domain/sales_models.dart';
 
-/// The invoice's totals, in the same six rows and the same order as the
-/// printed invoice, because the rep holds the paper next to the phone.
+/// The invoice's own totals, in the same rows and order as the printed
+/// invoice: إجمالي الفاتورة، طريقة الدفع، المدفوع، المتبقي.
 ///
-/// إجمالي الفاتورة → الرصيد السابق → المطلوب → طريقة الدفع → المدفوع →
-/// الرصيد الجديد.
-///
-/// The previous balance is handed in, taken from the customer's ledger, never
-/// inferred here: the invoice screen and the print have to read the same
-/// figure. Deriving it as `customers.balance` minus later movements is wrong
-/// for any invoice that is not the customer's latest one.
+/// The customer's previous balance is deliberately not shown here. The ledger
+/// the app can read (`get_customer_statement`) does not agree with the stored
+/// customer balance on returns, so a previous-balance row would print a debt
+/// the customer may not owe. Until that figure has a source the app can trust,
+/// the card shows only what this invoice itself says.
 class InvoiceTotalsCard extends StatelessWidget {
   const InvoiceTotalsCard({
     super.key,
     required this.sale,
-    this.previousBalance,
     this.payments,
   });
 
   final SaleDetail sale;
-
-  /// The customer's balance immediately before this invoice, from the ledger.
-  /// Null when the invoice has no customer or the figure could not be read.
-  final double? previousBalance;
 
   /// The invoice's own payment rows. Null when they could not be read, in
   /// which case the method row is left out instead of guessing «آجل».
@@ -36,15 +29,8 @@ class InvoiceTotalsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool hasCustomer = sale.customerId != null;
-    final double previous = previousBalance ?? 0;
-    final bool hasPrevious = hasCustomer && previous.abs() > 0.005;
-
-    // المطلوب: الفاتورة + الرصيد القديم. الرصيد الجديد: المطلوب ناقص اللي
-    // اتقبض — نفس حساب المطبوع بالحرف.
-    final double required = sale.total + previous;
     final double collected = _collected;
-    final double newBalance = required - collected;
+    final double remaining = sale.total - collected;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -62,56 +48,31 @@ class InvoiceTotalsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _row('إجمالي الفاتورة', sale.total),
+            _row(
+              'إجمالي الفاتورة',
+              sale.total,
+              emphasized: true,
+              color: _P.primaryDark,
+            ),
 
-            if (hasPrevious) ...<Widget>[
+            if (payments != null) ...<Widget>[
               _divider(),
-              _row(
-                'الرصيد السابق',
-                previous.abs(),
-                color: previous > 0 ? _P.danger : _P.success,
-              ),
+              ..._paymentRows(),
             ],
-
-            // «المطلوب» only exists once there is an old balance to add. With
-            // no old balance it would just repeat إجمالي الفاتورة on the line
-            // above, which reads like a bug.
-            if (hasPrevious) ...<Widget>[
-              _divider(),
-              _row(
-                'المطلوب',
-                required,
-                emphasized: true,
-                color: _P.primaryDark,
-              ),
-            ],
-
-            _divider(),
-            ..._paymentRows(),
 
             _divider(),
             _row('المدفوع', collected, emphasized: true, color: _P.success),
 
-            if (hasCustomer) ...<Widget>[
+            // Only what is still owed on this invoice. A payment larger than
+            // the invoice settled an old balance; that money belongs to a
+            // balance this card does not show, so there is nothing to label.
+            if (remaining > 0.005) ...<Widget>[
               _divider(),
               _row(
-                newBalance < -0.005 ? 'الرصيد الجديد (له عندنا)' : 'الرصيد الجديد',
-                newBalance.abs(),
+                'المتبقي',
+                remaining,
                 emphasized: true,
-                color: newBalance > 0.005 ? _P.danger : _P.success,
-              ),
-            ],
-
-            if (hasCustomer && previousBalance == null) ...<Widget>[
-              const SizedBox(height: 8),
-              const Text(
-                'الرصيد السابق مش متاح دلوقتي، فالمطلوب والرصيد الجديد على الفاتورة لوحدها.',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: _P.warning,
-                  fontWeight: FontWeight.w600,
-                  height: 1.3,
-                ),
+                color: _P.danger,
               ),
             ],
           ],
@@ -184,7 +145,6 @@ final NumberFormat _money = NumberFormat('#,##0.00', 'en');
 class _P {
   static const Color primaryDark = Color(0xFF00695C);
   static const Color success = Color(0xFF2E7D32);
-  static const Color warning = Color(0xFFE65100);
   static const Color danger = Color(0xFFC62828);
   static const Color surface = Colors.white;
   static const Color border = Color(0xFFE0E0E0);

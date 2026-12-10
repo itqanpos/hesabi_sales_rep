@@ -3,9 +3,10 @@
 //
 //   flutter test --update-goldens test/manual/invoice_totals_render_manual.dart
 //
-// Renders the shipped InvoiceTotalsCard with the figures from Mohamed's own
-// paper (INV-2026-0126) and with a credit invoice, so the six rows can be
-// looked at before anything merges.
+// Renders the shipped InvoiceTotalsCard for a paid invoice and for a credit
+// invoice, so the rows can be looked at before anything merges. Sample figures
+// only: the previous balance row was removed on purpose, so there is nothing
+// here that carries a customer balance.
 
 import 'dart:io';
 
@@ -127,7 +128,7 @@ void main() {
     await _loadFonts();
   });
 
-  testWidgets('فاتورة مدفوعة مع رصيد قديم — زي المطبوع',
+  testWidgets('فاتورة مدفوعة نقدي',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(780, 1000);
     tester.view.devicePixelRatio = 2.0;
@@ -144,9 +145,8 @@ void main() {
             paid: 85.73,
             paymentStatus: 'paid',
           ),
-          previousBalance: 32.35,
           payments: const <PaymentEntry>[
-            PaymentEntry(method: 'cash', amount: 118.08),
+            PaymentEntry(method: 'cash', amount: 85.73),
           ],
         ),
       ]),
@@ -159,23 +159,22 @@ void main() {
     );
   });
 
-  testWidgets('فاتورة آجلة — طريقة الدفع آجل', (WidgetTester tester) async {
+  testWidgets('فاتورة آجلة — طريقة الدفع آجل والمتبقي كامل', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(780, 1000);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      _app('INV-2026-0127', <Widget>[
+      _app('INV-2026-0200', <Widget>[
         InvoiceTotalsCard(
           sale: _sale(
-            invoice: 'INV-2026-0127',
-            customer: 'منى عبد الرحمن',
+            invoice: 'INV-2026-0200',
+            customer: 'سامي فؤاد',
             customerId: 'c2',
             total: 157.96,
             paid: 0,
             paymentStatus: 'unpaid',
           ),
-          previousBalance: 0,
           payments: const <PaymentEntry>[],
         ),
       ]),

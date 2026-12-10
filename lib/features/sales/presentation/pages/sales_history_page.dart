@@ -529,6 +529,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
         companyId: widget.companyId,
         customerId: sale.customerId!,
         before: sale.saleDate,
+        excludeSaleId: sale.id,
       );
     }
     if (!mounted) return;

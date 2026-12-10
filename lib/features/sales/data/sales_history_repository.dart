@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../customers/domain/customer_models.dart' show StatementEntry;
+import '../../customers/domain/customer_models.dart'
+    show StatementEntry, previousBalanceFrom;
 import '../../pos/domain/pos_models.dart' show PaymentEntry;
 import '../domain/sales_models.dart';
 
@@ -32,31 +33,39 @@ class SalesHistoryRepository {
   /// the stored `customers.balance`: that is only right for the customer's
   /// latest invoice.
   ///
+  /// The window is bounded on the server with `p_to_date` instead of pulling
+  /// the customer's whole history and filtering here, and [excludeSaleId] keeps
+  /// the invoice out of its own previous balance.
+  ///
   /// Returns null when the ledger could not be read, so the screen can leave
   /// the previous-balance rows out instead of showing a zero it made up.
   Future<double?> customerBalanceBefore({
     required String companyId,
     required String customerId,
     required DateTime before,
+    String? excludeSaleId,
   }) async {
     try {
       final res = await _client.rpc('get_customer_statement', params: {
         'p_company_id': companyId,
         'p_customer_id': customerId,
         'p_from_date': null,
-        'p_to_date': null,
+        'p_to_date': _dateStr(before.toLocal()),
       });
-      double balance = 0;
-      for (final dynamic row in res as List) {
-        final StatementEntry entry =
-            StatementEntry.fromJson(row as Map<String, dynamic>);
-        if (entry.date.isBefore(before)) balance += entry.balanceEffect;
-      }
-      return balance;
+      final List<StatementEntry> entries = (res as List)
+          .map((e) => StatementEntry.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return previousBalanceFrom(entries,
+          before: before, excludeId: excludeSaleId);
     } catch (_) {
       return null;
     }
   }
+
+  String _dateStr(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
 
   /// The invoice's own payment rows, the same rows the printed invoice lists
   /// under «طريقة الدفع». Null when they could not be read.

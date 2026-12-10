@@ -36,6 +36,10 @@ class StatementEntry {
   final double? remaining; // sale only
   final String? notes;
 
+  /// حالة المستند لما السيرفر يبعتها (`confirmed` / `cancelled`). الكشف ما
+  /// كانش بيرجّعها، وبدونها التطبيق مكانش قادر يستبعد فاتورة ملغاة.
+  final String? status;
+
   const StatementEntry({
     required this.type,
     required this.id,
@@ -46,6 +50,7 @@ class StatementEntry {
     this.paidAmount,
     this.remaining,
     this.notes,
+    this.status,
   });
 
   factory StatementEntry.fromJson(Map<String, dynamic> j) => StatementEntry(
@@ -58,6 +63,7 @@ class StatementEntry {
         paidAmount: (j['paid_amount'] as num?)?.toDouble(),
         remaining: (j['remaining'] as num?)?.toDouble(),
         notes: j['notes'] as String?,
+        status: j['status'] as String?,
       );
 
   bool get isSale => type == 'sale';
@@ -65,6 +71,8 @@ class StatementEntry {
 
   /// المرتجع ممكن ييجي من الكشف بنوع `return` أو `sale_return`.
   bool get isReturn => type == 'return' || type == 'sale_return';
+
+  bool get isCancelled => status == 'cancelled';
 
   /// المرتجع اللي اتردّت فلوسه كاش مش بيلمس رصيد العميل: قاعدة البيانات نفسها
   /// بتنقص الرصيد بـ`balance - total` لما `refund_method = 'credit_note'` بس
@@ -74,7 +82,8 @@ class StatementEntry {
 
   /// التأثير على رصيد العميل: موجب = يزيد المديونية، سالب = يقللها
   double get balanceEffect {
-    if (isSale) return _saleEffect;
+    // فاتورة ملغاة مش دَين، ومكانش فيه أي حاجة في السطر بتقول إنها ملغاة.
+    if (isSale) return isCancelled ? 0 : _saleEffect;
     // المرتجع بينقص دايمًا، مهما كانت إشارة `amount` اللي الكشف رجّعها
     // (موجبة أو سالبة) — من غير abs كان السطر السالب بيزوّد الرصيد.
     if (isReturn) return isCashRefund ? 0 : -amount.abs();
@@ -109,4 +118,25 @@ String fmtMoney(double v) {
 }
 
 String fmtDate(DateTime d) => DateFormat('yyyy/MM/dd', 'en').format(d);
-String fmtDateTime(DateTime d) => DateFormat('yyyy/MM/dd HH:mm', 'en').format(d);
+
+/// الكشف بيرجّع التوقيت UTC، ولو عرضناه زي ما هو بيبان فرق ساعات عن ساعة
+/// الجهاز (فاتورة الساعة 11:42 كانت بتتعرض 09:42). بنحوّله لتوقيت الجهاز.
+String fmtDateTime(DateTime d) =>
+    DateFormat('yyyy/MM/dd HH:mm', 'en').format(d.toLocal());
+
+/// الرصيد اللي كان على العميل قبل [before] بالظبط: بنجمع تأثير كل سطر قبله،
+/// وبنستبعد المستند نفسه بالـid عشان مايتحسبش في رصيده السابق.
+double previousBalanceFrom(
+  List<StatementEntry> entries, {
+  required DateTime before,
+  String? excludeId,
+}) {
+  final DateTime cutoff = before.toUtc();
+  double balance = 0;
+  for (final StatementEntry entry in entries) {
+    if (excludeId != null && entry.id == excludeId) continue;
+    if (!entry.date.toUtc().isBefore(cutoff)) continue;
+    balance += entry.balanceEffect;
+  }
+  return balance;
+}

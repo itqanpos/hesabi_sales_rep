@@ -127,39 +127,8 @@ void main() {
     await _loadFonts();
   });
 
-  testWidgets('فاتورة مدفوعة مع رصيد قديم — زي المطبوع',
+  testWidgets('INV-2026-0127 بعد الإصلاح — الرصيد السابق 0.00',
       (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(780, 1000);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      _app('INV-2026-0126', <Widget>[
-        InvoiceTotalsCard(
-          sale: _sale(
-            invoice: 'INV-2026-0126',
-            customer: 'أحمد محمود السيد',
-            customerId: 'c1',
-            total: 85.73,
-            paid: 85.73,
-            paymentStatus: 'paid',
-          ),
-          previousBalance: 32.35,
-          payments: const <PaymentEntry>[
-            PaymentEntry(method: 'cash', amount: 118.08),
-          ],
-        ),
-      ]),
-    );
-    await tester.pumpAndSettle();
-
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/rep_invoice_totals_paid.png'),
-    );
-  });
-
-  testWidgets('فاتورة آجلة — طريقة الدفع آجل', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(780, 1000);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
@@ -169,6 +138,69 @@ void main() {
         InvoiceTotalsCard(
           sale: _sale(
             invoice: 'INV-2026-0127',
+            customer: 'أحمد محمود السيد',
+            customerId: 'c1',
+            total: 82.35,
+            paid: 82.35,
+            paymentStatus: 'paid',
+          ),
+          previousBalance: 0,
+          payments: const <PaymentEntry>[
+            PaymentEntry(method: 'cash', amount: 82.35),
+          ],
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/rep_invoice_0127_after.png'),
+    );
+  });
+
+  testWidgets('INV-2026-0127 قبل الإصلاح — الرصيد السابق 223.44',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(780, 1000);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _app('INV-2026-0127', <Widget>[
+        InvoiceTotalsCard(
+          sale: _sale(
+            invoice: 'INV-2026-0127',
+            customer: 'أحمد محمود السيد',
+            customerId: 'c1',
+            total: 82.35,
+            paid: 82.35,
+            paymentStatus: 'paid',
+          ),
+          previousBalance: 223.44,
+          payments: const <PaymentEntry>[
+            PaymentEntry(method: 'cash', amount: 82.35),
+          ],
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/rep_invoice_0127_before.png'),
+    );
+  });
+
+  testWidgets('فاتورة آجلة — طريقة الدفع آجل', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(780, 1000);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _app('INV-2026-0200', <Widget>[
+        InvoiceTotalsCard(
+          sale: _sale(
+            invoice: 'INV-2026-0200',
             customer: 'منى عبد الرحمن',
             customerId: 'c2',
             total: 157.96,

@@ -213,6 +213,26 @@ class PushService {
   Future<String?> token() async {
     if (!await ensureInitialised()) return null;
     try {
+      if (kIsWeb) {
+        if (!PushConfig.hasWebPushConfig) {
+          lastError = 'web push has no VAPID key configured';
+          return null;
+        }
+        // The worker is registered here instead of being left to the plugin:
+        // its default path is `/firebase-messaging-sw.js` at the origin root,
+        // and this app is served from a sub-path, where that URL is a 404.
+        // ignore: deprecated_member_use
+        final String? webValue = await FirebaseMessaging.instance.getToken(
+          vapidKey: PushConfig.vapidKey,
+          serviceWorkerScriptPath: webServiceWorkerPath(),
+        );
+        if (webValue == null || webValue.isEmpty) {
+          lastError = 'getToken returned nothing';
+          return null;
+        }
+        lastError = null;
+        return webValue;
+      }
       // The replacement API needs a stream listener; this path asks once.
       // ignore: deprecated_member_use
       final String? value = await FirebaseMessaging.instance.getToken();

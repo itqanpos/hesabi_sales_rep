@@ -84,7 +84,7 @@ void main() {
     expect(find.text('الرصيد السابق'), findsNothing);
     expect(find.text('طريقة الدفع'), findsOneWidget);
     expect(find.text('آجل'), findsOneWidget);
-    expect(find.text('157.96 ج.م'), findsNWidgets(3)); // الإجمالي + المطلوب + الرصيد الجديد
+    expect(find.text('157.96 ج.م'), findsNWidgets(2)); // الإجمالي + الرصيد الجديد
     expect(find.text('0.00 ج.م'), findsOneWidget); // المدفوع
     expect(find.text('الرصيد الجديد'), findsOneWidget);
   });
@@ -99,7 +99,7 @@ void main() {
     expect(find.text('طريقة الدفع'), findsNothing);
     expect(find.text('آجل'), findsNothing);
     // المدفوع بيرجع لصف الفاتورة
-    expect(find.text('85.73 ج.م'), findsNWidgets(3)); // الإجمالي + المطلوب + المدفوع
+    expect(find.text('85.73 ج.م'), findsNWidgets(2)); // الإجمالي + المدفوع
   });
 
   testWidgets('لو الرصيد السابق مش متاح بيقول كده صريح',
@@ -130,7 +130,7 @@ void main() {
     expect(find.text('إنستاباي'), findsOneWidget);
     expect(find.text('60.00 ج.م'), findsOneWidget);
     expect(find.text('40.00 ج.م'), findsOneWidget);
-    expect(find.text('100.00 ج.م'), findsNWidgets(3)); // الإجمالي + المطلوب + المدفوع
+    expect(find.text('100.00 ج.م'), findsNWidgets(2)); // الإجمالي + المدفوع
   });
 
   testWidgets('عميل نقدي من غير حساب مفيش رصيد جديد',

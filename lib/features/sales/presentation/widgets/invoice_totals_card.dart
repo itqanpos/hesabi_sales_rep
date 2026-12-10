@@ -73,13 +73,18 @@ class InvoiceTotalsCard extends StatelessWidget {
               ),
             ],
 
-            _divider(),
-            _row(
-              hasPrevious ? 'المطلوب' : 'إجمالي الفاتورة',
-              required,
-              emphasized: true,
-              color: _P.primaryDark,
-            ),
+            // «المطلوب» only exists once there is an old balance to add. With
+            // no old balance it would just repeat إجمالي الفاتورة on the line
+            // above, which reads like a bug.
+            if (hasPrevious) ...<Widget>[
+              _divider(),
+              _row(
+                'المطلوب',
+                required,
+                emphasized: true,
+                color: _P.primaryDark,
+              ),
+            ],
 
             _divider(),
             ..._paymentRows(),

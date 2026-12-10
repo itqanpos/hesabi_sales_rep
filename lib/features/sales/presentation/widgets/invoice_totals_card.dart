@@ -12,23 +12,18 @@ import '../../domain/sales_models.dart';
 /// إجمالي الفاتورة → الرصيد السابق → المطلوب → طريقة الدفع → المدفوع →
 /// الرصيد الجديد.
 ///
-/// The previous balance is handed in, taken from the customer's ledger, never
-/// inferred here: the invoice screen and the print have to read the same
-/// figure. Deriving it as `customers.balance` minus later movements is wrong
-/// for any invoice that is not the customer's latest one.
+/// Every balance figure comes from the snapshot frozen on the invoice when it
+/// was confirmed, never from the customer's current ledger: an invoice printed
+/// today has to show what it showed the day it was made. An invoice with no
+/// snapshot says so and shows only its own numbers.
 class InvoiceTotalsCard extends StatelessWidget {
   const InvoiceTotalsCard({
     super.key,
     required this.sale,
-    this.previousBalance,
     this.payments,
   });
 
   final SaleDetail sale;
-
-  /// The customer's balance immediately before this invoice, from the ledger.
-  /// Null when the invoice has no customer or the figure could not be read.
-  final double? previousBalance;
 
   /// The invoice's own payment rows. Null when they could not be read, in
   /// which case the method row is left out instead of guessing «آجل».
@@ -37,14 +32,15 @@ class InvoiceTotalsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool hasCustomer = sale.customerId != null;
-    final double previous = previousBalance ?? 0;
-    final bool hasPrevious = hasCustomer && previous.abs() > 0.005;
+    final bool hasSnapshot = sale.hasBalanceSnapshot;
+    final double previous = sale.previousBalance ?? 0;
+    final bool hasPrevious = hasSnapshot && previous.abs() > 0.005;
 
     // المطلوب: الفاتورة + الرصيد القديم. الرصيد الجديد: المطلوب ناقص اللي
-    // اتقبض — نفس حساب المطبوع بالحرف.
-    final double required = sale.total + previous;
-    final double collected = _collected;
-    final double newBalance = required - collected;
+    // اتقبض — الأرقام دي متجمّدة على الفاتورة وقت تأكيدها.
+    final double required = sale.totalRequired ?? (sale.total + previous);
+    final double collected = sale.paidAtSale ?? _collected;
+    final double newBalance = sale.newBalance ?? (required - collected);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -92,7 +88,7 @@ class InvoiceTotalsCard extends StatelessWidget {
             _divider(),
             _row('المدفوع', collected, emphasized: true, color: _P.success),
 
-            if (hasCustomer) ...<Widget>[
+            if (hasSnapshot) ...<Widget>[
               _divider(),
               _row(
                 newBalance < -0.005 ? 'الرصيد الجديد (له عندنا)' : 'الرصيد الجديد',
@@ -102,10 +98,10 @@ class InvoiceTotalsCard extends StatelessWidget {
               ),
             ],
 
-            if (hasCustomer && previousBalance == null) ...<Widget>[
+            if (hasCustomer && !hasSnapshot) ...<Widget>[
               const SizedBox(height: 8),
               const Text(
-                'الرصيد السابق مش متاح دلوقتي، فالمطلوب والرصيد الجديد على الفاتورة لوحدها.',
+                'أرقام الرصيد مش محفوظة للفاتورة دي، فالمعروض أرقام الفاتورة لوحدها.',
                 style: TextStyle(
                   fontSize: 10.5,
                   color: _P.warning,

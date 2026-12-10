@@ -437,7 +437,6 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
   SaleDetail? _sale;
   bool _loading = true;
   String? _error;
-  double? _previousBalance;
   List<PaymentEntry>? _payments;
 
   // بيانات الشركة (للطباعة)
@@ -501,7 +500,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; _previousBalance = null; _payments = null; });
+    setState(() { _loading = true; _error = null; _payments = null; });
     try {
       final sale = await widget.repository.getSaleDetail(
         saleId: widget.saleId, companyId: widget.companyId,
@@ -517,42 +516,24 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
     }
   }
 
-  /// The figures the printed invoice shows, read from the same sources the
-  /// print reads: the customer's ledger for the previous balance, and the
-  /// invoice's payment rows for the method.
+  /// The invoice's own payment rows, the method the paper lists.
   Future<void> _loadTotals(SaleDetail sale) async {
     final List<PaymentEntry>? payments =
         await widget.repository.listSalePayments(sale.id);
-    double? previous;
-    if (sale.customerId != null) {
-      previous = await widget.repository.customerBalanceBefore(
-        companyId: widget.companyId,
-        customerId: sale.customerId!,
-        before: sale.saleDate,
-        excludeSaleId: sale.id,
-      );
-    }
     if (!mounted) return;
-    setState(() {
-      _payments = payments;
-      _previousBalance = previous;
-    });
+    setState(() => _payments = payments);
   }
 
-  /// Hands the print the same numbers the card is showing, so the paper and
-  /// the screen cannot disagree. Null when neither the ledger nor the payment
-  /// rows could be read; the print then falls back to the invoice alone.
+  /// Hands the print the numbers frozen on the invoice, so the paper and the
+  /// screen cannot disagree and a reprint months later shows the same figures.
+  /// Null when the invoice has no snapshot; the print then falls back to the
+  /// invoice alone.
   ReceiptSettlement? _settlementFor(SaleDetail sale) {
-    final List<PaymentEntry>? payments = _payments;
-    final double? previous = _previousBalance;
-    if (previous == null && (payments == null || payments.isEmpty)) return null;
-    final double collected = (payments == null || payments.isEmpty)
-        ? sale.paidAmount
-        : payments.fold<double>(0, (double a, PaymentEntry p) => a + p.amount);
+    if (!sale.hasBalanceSnapshot) return null;
     return ReceiptSettlement(
-      previousBalance: previous ?? 0,
-      collected: collected,
-      balancePaid: collected - sale.paidAmount,
+      previousBalance: sale.previousBalance ?? 0,
+      collected: sale.paidAtSale ?? sale.paidAmount,
+      balancePaid: 0,
     );
   }
 
@@ -565,7 +546,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
       companyPhone: _companyPhone,
       settings: _settings,
       repName: _repName,
-      previousBalance: _previousBalance,
+      previousBalance: sale.previousBalance,
       settlement: _settlementFor(sale),
       payments: _payments,
     );
@@ -580,7 +561,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
       companyPhone: _companyPhone,
       settings: _settings,
       repName: _repName,
-      previousBalance: _previousBalance,
+      previousBalance: sale.previousBalance,
       settlement: _settlementFor(sale),
       payments: _payments,
     );
@@ -739,7 +720,6 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
 
         InvoiceTotalsCard(
           sale: sale,
-          previousBalance: _previousBalance,
           payments: _payments,
         ),
 

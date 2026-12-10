@@ -299,12 +299,14 @@ jobs:
       - name: Read the app version
         run: |
           FULL_VERSION=$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')
-          VERSION_NAME=$(echo "$FULL_VERSION" | cut -d'+' -f1)
+          # major.minor come from pubspec; the patch is the build number, so the
+          # version the user reads on screen changes with every build
+          # (0.1.218, 0.1.219 ...). versionCode has to grow with every build too
+          # or Android refuses to install the new APK over the old one.
+          BASE=$(echo "$FULL_VERSION" | cut -d'+' -f1 | cut -d'.' -f1,2)
+          VERSION_NAME="$BASE.${{ github.run_number }}"
           echo "VERSION_NAME=$VERSION_NAME" >> $GITHUB_ENV
-          # versionCode has to grow with every build or Android refuses to
-          # install the new APK over the old one. The pubspec number is typed by
-          # hand and stays the same forever; the run number never repeats.
-          echo "App version: $VERSION_NAME+${{ github.run_number }}"
+          echo "App version: $VERSION_NAME (versionCode ${{ github.run_number }})"
 
       - name: Build Release APK
         env:
@@ -378,7 +380,7 @@ jobs:
           tag_name: apk-latest
           name: "Hesabi Sales Rep APK - آخر إصدار"
           body: |
-            **الإصدار:** ${{ env.VERSION_NAME }}+${{ github.run_number }}
+            **الإصدار:** ${{ env.VERSION_NAME }}
             **رقم البناء:** #${{ github.run_number }}
             **الحجم:** ${{ env.APK_SIZE }}
             ### 📥 [تحميل مباشر](https://github.com/itqanpos/hesabi_sales_rep/releases/latest/download/hesabi-sales-rep.apk)

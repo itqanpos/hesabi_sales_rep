@@ -1,3 +1,4 @@
+import '../../core/version/app_version_text.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -108,8 +109,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 24),
 
                       // ─── تذييل ───
-                      Text(
-                        'الإصدار 1.0.0',
+                      // The build this phone is running, read from the platform.
+                      AppVersionText(
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.white.withOpacity(0.7),

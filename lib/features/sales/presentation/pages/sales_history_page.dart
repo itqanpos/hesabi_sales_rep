@@ -9,6 +9,7 @@ import '../../domain/sales_models.dart';
 import '../../data/sales_history_repository.dart';
 import '../../data/invoice_settings_repository.dart';
 import '../widgets/invoice_printer.dart';
+import '../widgets/sales_totals_panel.dart';
 
 class _C {
   static const primary       = Color(0xFF00897B);
@@ -33,8 +34,15 @@ enum _DateFilter { today, week, month, all }
 class SalesHistoryPage extends StatefulWidget {
   final String companyId;
   final String salesRepId;
+
+  /// Preview only: when set, the page paints these invoices instead of asking
+  /// the server, so the layout can be rendered and looked at without a login.
+  @visibleForTesting
+  final List<SaleSummary>? previewSales;
+
   const SalesHistoryPage({
     super.key, required this.companyId, required this.salesRepId,
+    this.previewSales,
   });
 
   @override
@@ -42,7 +50,10 @@ class SalesHistoryPage extends StatefulWidget {
 }
 
 class _SalesHistoryPageState extends State<SalesHistoryPage> {
-  late final SalesHistoryRepository _repo;
+  // Lazily built: the preview hook renders the page without a Supabase
+  // instance, and nothing then ever asks for the repository.
+  late final SalesHistoryRepository _repo =
+      SalesHistoryRepository(Supabase.instance.client);
   final _searchCtrl = TextEditingController();
   final _searchFocus = FocusNode();
 
@@ -55,8 +66,12 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
   @override
   void initState() {
     super.initState();
-    _repo = SalesHistoryRepository(Supabase.instance.client);
-    _load();
+    if (widget.previewSales != null) {
+      _sales = widget.previewSales!;
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   @override
@@ -82,6 +97,7 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
   }
 
   Future<void> _load() async {
+    if (widget.previewSales != null) return;
     setState(() { _loading = true; _error = null; });
     try {
       final (from, to) = _dateRange;
@@ -90,6 +106,7 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
         salesRepId: widget.salesRepId,
         fromDate: from, toDate: to,
         search: _searchQuery.isEmpty ? null : _searchQuery,
+        limit: _pageLimit,
       );
       if (!mounted) return;
       setState(() { _sales = sales; _loading = false; });
@@ -99,9 +116,11 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
     }
   }
 
-  double get _totalAmount =>
-      _sales.where((s) => !s.isCancelled).fold(0, (a, b) => a + b.total);
-  int get _validCount => _sales.where((s) => !s.isCancelled).length;
+  /// How many invoices the page asks for. Past this the list is cut off, so
+  /// the totals panel says so instead of reporting a partial sum.
+  static const int _pageLimit = 100;
+
+  bool get _truncated => _sales.length >= _pageLimit;
 
   Future<void> _openDetail(SaleSummary summary) async {
     await Navigator.of(context).push(MaterialPageRoute(
@@ -133,7 +152,10 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
       body: Column(children: [
         _buildSearch(),
         _buildFilter(),
-        _buildKpiStrip(),
+        SalesTotalsPanel(
+          sales: _sales,
+          truncatedAt: _truncated ? _pageLimit : null,
+        ),
         Expanded(child: _buildList()),
       ]),
     );
@@ -219,42 +241,6 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
           );
         }).toList(),
       ),
-    );
-  }
-
-  Widget _buildKpiStrip() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: _C.primaryLight,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _C.primary.withOpacity(0.2)),
-      ),
-      child: Row(children: [
-        Expanded(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('الإجمالي',
-                style: TextStyle(fontSize: 11, color: _C.primaryDark, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text('${_totalAmount.toStringAsFixed(2)} ج.م',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _C.primaryDark)),
-          ],
-        )),
-        Container(width: 1, height: 30, color: _C.primary.withOpacity(0.2)),
-        const SizedBox(width: 16),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            const Text('عدد الفواتير',
-                style: TextStyle(fontSize: 11, color: _C.primaryDark, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text('$_validCount',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _C.primaryDark)),
-          ],
-        ),
-      ]),
     );
   }
 
@@ -378,7 +364,7 @@ class _SaleCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('${sale.total.toStringAsFixed(2)} ج.م',
+                  Text('${_moneyFmt.format(sale.total)} ج.م',
                       style: const TextStyle(fontWeight: FontWeight.bold,
                           fontSize: 15, color: _C.primary)),
                   const SizedBox(height: 3),
@@ -400,7 +386,7 @@ class _SaleCard extends StatelessWidget {
                       color: sale.isPartial ? _C.warning : _C.danger),
                   const SizedBox(width: 6),
                   Expanded(child: Text(
-                    'متبقي: ${sale.remaining.toStringAsFixed(2)} ج.م',
+                    'متبقي: ${_moneyFmt.format(sale.remaining)} ج.م',
                     style: TextStyle(fontSize: 11,
                         fontWeight: FontWeight.bold,
                         color: sale.isPartial ? _C.warning : _C.danger),
@@ -976,6 +962,10 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 }
+
+/// Money on the list: Latin digits with thousands separators, like the
+/// totals panel above it.
+final NumberFormat _moneyFmt = NumberFormat('#,##0.00', 'en');
 
 // ============================================================
 // Shared widgets

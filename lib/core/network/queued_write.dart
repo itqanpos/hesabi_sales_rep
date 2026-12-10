@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'offline_queue.dart';
 import 'operation_processor.dart';
+import '../utils/logger.dart';
+import 'operation_senders.dart';
 import 'operation_queue.dart';
 import 'pending_operation.dart';
 
@@ -58,6 +60,15 @@ abstract final class QueuedWrite {
       await queue.remove(clientUuid);
       return QueuedWriteOutcome(result: result, isPending: false);
     } on Object catch (error) {
+      // A unique violation on an idempotent path means the server already has
+      // this operation: the duplicate was refused, the write is not lost.
+      if (error is PostgrestException &&
+          error.code == '23505' &&
+          SupabaseOperationSender.isServerIdempotent(type)) {
+        AppLogger.info('Queued write ${type.name} was already applied.');
+        await queue.remove(clientUuid);
+        return const QueuedWriteOutcome(result: null, isPending: false);
+      }
       if (!OperationProcessor.isTransientError(error)) {
         await queue.remove(clientUuid);
         rethrow;

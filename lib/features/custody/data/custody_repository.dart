@@ -47,11 +47,20 @@ class CustodyRepository {
     return (res as List).map((e) => WarehouseStockItem.fromMap(e as Map<String, dynamic>)).toList();
   }
 
+  /// Sends a stock request. An identical pending request from the same rep is
+  /// refused by the server with a unique violation (23505); that is the same
+  /// request arriving twice, so it comes back as `duplicate: true` instead of
+  /// an error the rep has to interpret.
   Future<Map<String, dynamic>> createStockRequest({
     required String companyId, required List<Map<String, dynamic>> items,
   }) async {
-    final res = await _supabase.rpc('create_stock_request', params: {'p_company_id': companyId, 'p_items': items});
-    return res as Map<String, dynamic>;
+    try {
+      final res = await _supabase.rpc('create_stock_request', params: {'p_company_id': companyId, 'p_items': items});
+      return res as Map<String, dynamic>;
+    } on PostgrestException catch (error) {
+      if (error.code == '23505') return <String, dynamic>{'duplicate': true};
+      rethrow;
+    }
   }
 
   Future<List<StockRequest>> getMyStockRequests(String companyId) async {

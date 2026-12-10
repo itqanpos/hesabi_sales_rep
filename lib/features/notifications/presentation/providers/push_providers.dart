@@ -122,11 +122,19 @@ class PushController extends Notifier<PushStatus> {
       return;
     }
 
-    final String? token = await service.token();
+    String? token = await service.token();
     if (token == null || token.isEmpty) {
-      state = const PushStatus(
+      // A token that failed once can be a dead one; throw it away and ask again
+      // before telling the user anything.
+      token = await service.refreshToken();
+    }
+    if (token == null || token.isEmpty) {
+      final String? reason = service.lastError;
+      state = PushStatus(
         PushState.failed,
-        message: 'الإذن اتقبل بس مفيش توكن — جرّب تاني.',
+        message: reason == null
+            ? 'الإذن اتقبل بس مفيش توكن — جرّب تاني.'
+            : 'الإذن اتقبل بس مفيش توكن — جرّب تاني. ($reason)',
       );
       return;
     }

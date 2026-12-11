@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/local/presentation/offline_note.dart';
+import '../../../../core/local/snapshot_cache.dart';
 import '../../data/visits_repository.dart';
 import '../../domain/visit_models.dart';
 import '../widgets/check_in_sheet.dart';
@@ -30,6 +32,10 @@ class _VisitsPageState extends State<VisitsPage> {
   bool _loading = true;
   String? _error;
   List<VisitEntry> _entries = const [];
+
+  /// آخر تحديث، ولو البيانات من نسخة الجهاز الشاشة بتقول.
+  DateTime? _savedAt;
+  bool _fromCache = false;
 
   @override
   void initState() {
@@ -59,7 +65,7 @@ class _VisitsPageState extends State<VisitsPage> {
     });
     try {
       final (from, to) = _range();
-      final list = await _repo.listVisits(
+      final CachedResult<List<VisitEntry>> loaded = await _repo.listVisits(
         companyId: widget.companyId,
         salesRepId: widget.salesRepId,
         from: from,
@@ -67,7 +73,9 @@ class _VisitsPageState extends State<VisitsPage> {
       );
       if (!mounted) return;
       setState(() {
-        _entries = list;
+        _entries = loaded.data;
+        _savedAt = loaded.savedAt;
+        _fromCache = loaded.fromCache;
         _loading = false;
       });
     } catch (e) {
@@ -117,6 +125,7 @@ class _VisitsPageState extends State<VisitsPage> {
                 _load();
               },
             ),
+            if (_fromCache) OfflineSnapshotNote(savedAt: _savedAt),
             Expanded(child: _buildBody()),
           ],
         ),

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/local/presentation/offline_note.dart';
+import '../../../../core/local/snapshot_cache.dart';
 import '../../data/targets_repository.dart';
 import '../../domain/targets_models.dart';
 import '../../../../core/errors/user_message.dart';
@@ -30,6 +32,10 @@ class _TargetsPageState extends State<TargetsPage>
   String? _error;
   RepTargetInfo? _data;
 
+  /// آخر تحديث، ولو البيانات من نسخة الجهاز الشاشة بتقول.
+  DateTime? _savedAt;
+  bool _fromCache = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,13 +56,15 @@ class _TargetsPageState extends State<TargetsPage>
       _error = null;
     });
     try {
-      final info = await _repo.load(
+      final CachedResult<RepTargetInfo?> loaded = await _repo.load(
         companyId: widget.companyId,
         salesRepId: widget.salesRepId,
       );
       if (!mounted) return;
       setState(() {
-        _data = info;
+        _data = loaded.data;
+        _savedAt = loaded.savedAt;
+        _fromCache = loaded.fromCache;
         _loading = false;
       });
     } catch (e) {
@@ -77,6 +85,7 @@ class _TargetsPageState extends State<TargetsPage>
         body: Column(
           children: [
             _buildHeader(),
+            if (_fromCache) OfflineSnapshotNote(savedAt: _savedAt),
             if (!_loading && _error == null && _data != null)
               _buildTabBar(),
             Expanded(child: _buildBody()),

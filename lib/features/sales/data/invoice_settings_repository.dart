@@ -1,6 +1,10 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/local/connection_status.dart';
+import '../../../core/local/snapshot_cache.dart';
+import '../../../core/network/operation_processor.dart';
+
 /// Mirrors Hesabi's `company_settings` table — READ ONLY from app.
 class InvoiceSettings {
   final String? logoUrl;
@@ -119,16 +123,34 @@ class InvoiceSettingsRepository {
   static const _kLocalFontScale = 'local_font_scale';
 
   /// Read Hesabi company_settings (read-only).
+  ///
+  /// The last successful row is kept on the device: printing offline has to
+  /// use the company's own paper width, footer and logo setting, not the
+  /// built-in defaults. Defaults are the answer only when nothing was ever
+  /// loaded.
   Future<InvoiceSettings> load(String companyId) async {
+    final SnapshotCache cache = await LocalSnapshots.instance();
+    final String key = 'invoice.settings.$companyId';
     try {
       final res = await _sb
           .from('company_settings')
           .select('*')
           .eq('company_id', companyId)
           .maybeSingle();
+      await cache.write(key, res);
+      ConnectionStatus.instance.markReachable();
       if (res == null) return InvoiceSettings.defaults();
       return InvoiceSettings.fromJson(res);
-    } catch (_) {
+    } on Object catch (error) {
+      if (!OperationProcessor.isTransientError(error)) {
+        return InvoiceSettings.defaults();
+      }
+      ConnectionStatus.instance.markUnreachable();
+      final StoredSnapshot? stored = await cache.read(key);
+      final Object? value = stored?.value;
+      if (value is Map) {
+        return InvoiceSettings.fromJson(value.cast<String, dynamic>());
+      }
       return InvoiceSettings.defaults();
     }
   }

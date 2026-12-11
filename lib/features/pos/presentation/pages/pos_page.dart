@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/local/presentation/offline_banner.dart';
+import '../../../../core/local/snapshot_cache.dart';
 import '../../../returns/data/returns_repository.dart';
 import '../../../returns/presentation/widgets/new_return_sheet.dart';
 import '../../../sales/data/invoice_settings_repository.dart';
@@ -60,6 +63,10 @@ class _PosPageState extends State<PosPage> {
 
   bool _loading = true;
   String? _error;
+
+  /// When the products on screen were last read from the server. Set only
+  /// when the copy is the device's, so the banner can date it.
+  DateTime? _dataSavedAt;
   String _searchQuery = '';
   String? _focusLineKey;
 
@@ -109,7 +116,9 @@ class _PosPageState extends State<PosPage> {
     if (_refreshingCustomers || !mounted) return;
     _refreshingCustomers = true;
     try {
-      final customers = await _repo.loadCustomers(widget.companyId);
+      final CachedResult<List<PosCustomer>> loaded =
+          await _repo.loadCustomers(widget.companyId);
+      final List<PosCustomer> customers = loaded.data;
       if (!mounted) return;
       _cachedCustomers = customers;
       setState(() {
@@ -170,42 +179,32 @@ class _PosPageState extends State<PosPage> {
       final settingsFuture =
           InvoiceSettingsRepository(client).loadEffective(widget.companyId);
 
-      Future<Map<String, dynamic>?>? companyFuture;
-      if (userId != null) {
-        companyFuture = client
-            .from('company_members')
-            .select('companies(name, phone)')
-            .eq('user_id', userId)
-            .eq('is_active', true)
-            .limit(1)
-            .maybeSingle();
-      }
-
-      final products = await productsFuture;
-      final customers = await customersFuture;
+      final CachedResult<List<PosProduct>> products = await productsFuture;
+      final CachedResult<List<PosCustomer>> customers = await customersFuture;
       _invoiceSettings = await settingsFuture;
 
-      if (companyFuture != null) {
-        final member = await companyFuture;
-        if (member != null) {
-          final comp = member['companies'] as Map?;
-          _companyName = (comp?['name'] as String?) ?? 'شركة';
-          _companyPhone = (comp?['phone'] as String?) ?? '';
-        }
+      if (userId != null) {
+        final CachedResult<CompanyHeader> header = await _repo.loadCompanyHeader(
+          companyId: widget.companyId,
+          userId: userId,
+        );
+        _companyName = header.data.name.isEmpty ? 'شركة' : header.data.name;
+        _companyPhone = header.data.phone;
         _repName =
             client.auth.currentUser?.userMetadata?['full_name'] as String? ??
                 client.auth.currentUser?.email ??
                 '';
       }
 
-      _cachedProducts = products;
-      _cachedCustomers = customers;
+      _cachedProducts = products.data;
+      _cachedCustomers = customers.data;
       _lastLoad = DateTime.now();
 
       if (!mounted) return;
       setState(() {
-        _allProducts = products;
-        _customers = customers;
+        _allProducts = products.data;
+        _customers = customers.data;
+        _dataSavedAt = products.fromCache ? products.savedAt : null;
         _loading = false;
       });
     } catch (e) {
@@ -646,6 +645,10 @@ class _PosPageState extends State<PosPage> {
       ),
       body: Column(
         children: [
+          OfflineBanner(
+            dataSavedAt: _dataSavedAt,
+            onTap: () => context.push('/pending-operations'),
+          ),
           ValueListenableBuilder<PosCartState>(
             valueListenable: _cart,
             builder: (_, cart, __) => PosCustomerBar(

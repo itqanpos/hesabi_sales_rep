@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/local/snapshot_cache.dart';
 import '../../../core/network/offline_queue.dart';
 import '../../../core/network/operation_processor.dart';
 import '../../../core/network/operation_queue.dart';
@@ -49,30 +50,100 @@ class SaleCreationResult {
   bool get hasPendingBalance => balancePendingAmount > 0;
 }
 
+/// What the receipt needs from the company profile.
+class CompanyHeader {
+  const CompanyHeader({required this.name, required this.phone});
+
+  final String name;
+  final String phone;
+}
+
 class PosRepository {
   final SupabaseClient _client;
   PosRepository(this._client);
 
-  Future<List<PosProduct>> loadProducts(
+  /// The catalogue the POS sells from.
+  ///
+  /// Read through the device's copy: with no network the rep still gets the
+  /// last catalogue that was loaded, and [CachedResult.fromCache] says so, so
+  /// the screen can show how old it is instead of an error.
+  Future<CachedResult<List<PosProduct>>> loadProducts(
       String companyId, String branchId) async {
-    final res = await _client.rpc('get_pos_catalogue', params: {
-      'p_company_id': companyId,
-      'p_branch_id': branchId,
-    });
-    return (res as List)
+    final SnapshotCache cache = await LocalSnapshots.instance();
+    final CachedResult<Object?> result = await loadJsonCached(
+      cache: cache,
+      key: 'pos.catalogue.$companyId.$branchId',
+      what: 'الأصناف',
+      fetch: () => _client.rpc('get_pos_catalogue', params: {
+        'p_company_id': companyId,
+        'p_branch_id': branchId,
+      }),
+    );
+    final List<PosProduct> products = (result.data as List)
         .cast<Map<String, dynamic>>()
         .map(PosProduct.fromJson)
         .toList();
+    return CachedResult<List<PosProduct>>(
+      data: products,
+      savedAt: result.savedAt,
+      fromCache: result.fromCache,
+    );
   }
 
-  Future<List<PosCustomer>> loadCustomers(String companyId) async {
-    final res = await _client.rpc('get_pos_customers', params: {
-      'p_company_id': companyId,
-    });
-    return (res as List)
+  /// The customers the rep can attach to an invoice, with their balances.
+  Future<CachedResult<List<PosCustomer>>> loadCustomers(
+      String companyId) async {
+    final SnapshotCache cache = await LocalSnapshots.instance();
+    final CachedResult<Object?> result = await loadJsonCached(
+      cache: cache,
+      key: 'pos.customers.$companyId',
+      what: 'العملاء',
+      fetch: () => _client.rpc('get_pos_customers', params: {
+        'p_company_id': companyId,
+      }),
+    );
+    final List<PosCustomer> customers = (result.data as List)
         .cast<Map<String, dynamic>>()
         .map(PosCustomer.fromJson)
         .toList();
+    return CachedResult<List<PosCustomer>>(
+      data: customers,
+      savedAt: result.savedAt,
+      fromCache: result.fromCache,
+    );
+  }
+
+  /// The company name and phone that go on the printed receipt.
+  Future<CachedResult<CompanyHeader>> loadCompanyHeader({
+    required String companyId,
+    required String userId,
+  }) async {
+    final SnapshotCache cache = await LocalSnapshots.instance();
+    final CachedResult<Object?> result = await loadJsonCached(
+      cache: cache,
+      key: 'company.header.$companyId.$userId',
+      what: 'بيانات الشركة',
+      fetch: () => _client
+          .from('company_members')
+          .select('companies(name, phone)')
+          .eq('user_id', userId)
+          .eq('company_id', companyId)
+          .eq('is_active', true)
+          .limit(1)
+          .maybeSingle(),
+    );
+    final Object? raw = result.data;
+    final Map<String, dynamic>? member =
+        raw is Map ? raw.cast<String, dynamic>() : null;
+    final Map? company = member?['companies'] as Map?;
+    return CachedResult<CompanyHeader>(
+      data: CompanyHeader(
+        name: (company?['name'] as String?) ?? '',
+        phone: (company?['phone'] as String?) ?? '',
+      ),
+      savedAt: result.savedAt,
+      fromCache: result.fromCache,
+    );
   }
 
   Future<SaleCreationResult> createSale({

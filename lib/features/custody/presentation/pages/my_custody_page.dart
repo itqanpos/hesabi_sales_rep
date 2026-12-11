@@ -17,6 +17,7 @@ import '../../domain/entities/stock_request.dart';
 import '../../domain/entities/custody_ledger_entry.dart';
 import '../providers/custody_providers.dart';
 import '../widgets/create_stock_request_dialog.dart';
+import '../../../../core/errors/user_message.dart';
 
 class MyCustodyPage extends ConsumerWidget {
   final String companyId;
@@ -317,7 +318,7 @@ class _DrawerSection extends ConsumerWidget {
                   child: CircularProgressIndicator(strokeWidth: 2)),
             ),
             error: (Object e, StackTrace _) => Text(
-              'تعذّر قراءة الوردية: $e',
+              'تعذّر قراءة الوردية: ${userMessage(e)}',
               style: TextStyle(
                   fontSize: 12, color: Theme.of(context).colorScheme.error),
             ),

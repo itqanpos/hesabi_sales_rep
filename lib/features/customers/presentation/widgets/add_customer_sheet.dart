@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/customers_repository.dart';
+import '../../../../core/errors/user_message.dart';
 
 class _C {
   static const primary = Color(0xFF00897B);
@@ -62,7 +63,7 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('فشل الحفظ: $e'), backgroundColor: _C.danger),
+        SnackBar(content: Text('فشل الحفظ: ${userMessage(e)}'), backgroundColor: _C.danger),
       );
     }
   }

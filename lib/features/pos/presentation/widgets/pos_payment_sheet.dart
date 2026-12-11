@@ -6,6 +6,7 @@ import '../../../shifts/presentation/shift_sheets.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/pos_models.dart';
 import '../state/pos_cart_state.dart';
+import '../../../../core/errors/user_message.dart';
 
 class PosPaymentSheet extends StatefulWidget {
   final String companyId;
@@ -181,7 +182,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _snack('فشل: $e', isError: true);
+      _snack('فشل: ${userMessage(e)}', isError: true);
     }
   }
 

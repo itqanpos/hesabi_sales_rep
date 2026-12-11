@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/errors/user_message.dart';
 
 class RepManagementScreen extends StatefulWidget {
   final String? companyId;
@@ -47,7 +48,7 @@ class _RepManagementScreenState extends State<RepManagementScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = userMessage(e);
           _loading = false;
         });
       }
@@ -271,7 +272,7 @@ class _RepFormSheetState extends State<_RepFormSheet> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = userMessage(e);
           _saving = false;
         });
       }

@@ -3,6 +3,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../data/visits_repository.dart';
 import '../../domain/visit_models.dart';
+import '../../../../core/errors/user_message.dart';
 
 class CheckInSheet extends StatefulWidget {
   final String companyId;
@@ -69,7 +70,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _locationError = e.toString();
+        _locationError = userMessage(e);
         _locating = false;
       });
     }
@@ -107,7 +108,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('فشل الحفظ: $e'),
+          content: Text('فشل الحفظ: ${userMessage(e)}'),
           backgroundColor: _C.danger,
         ),
       );

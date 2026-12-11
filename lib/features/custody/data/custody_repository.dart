@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/errors/user_message.dart';
 import '../../../core/local/snapshot_cache.dart';
 
 import '../domain/entities/custody_dashboard.dart';
@@ -144,10 +145,10 @@ class CustodyException implements Exception {
   String toString() => message;
 }
 
+/// نفس مترجم الأخطاء الموحّد، ومحتفظ بالاسم ده لأن شاشات العهدة بتناديه.
 String translateCustodyError(Object error) {
-  final msg = error is CustodyException ? error.message : error.toString();
-  if (msg.contains('Permission denied')) return 'لا تملك صلاحية.';
-  if (msg.contains('Not an active rep')) return 'هذا الحساب ليس مندوباً نشطاً.';
-  if (msg.contains('Connection') || msg.contains('SocketException')) return 'تعذّر الاتصال.';
-  return 'حدث خطأ غير متوقع.';
+  if (error is CustodyException && error.message.isNotEmpty) {
+    return error.message;
+  }
+  return userMessage(error);
 }

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/returns_repository.dart';
 import '../../domain/return_models.dart';
 import '../widgets/new_return_sheet.dart';
+import '../../../../core/errors/user_message.dart';
 
 class ReturnsPage extends StatefulWidget {
   final String companyId;
@@ -72,7 +73,7 @@ class _ReturnsPageState extends State<ReturnsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessage(e);
         _loading = false;
       });
     }

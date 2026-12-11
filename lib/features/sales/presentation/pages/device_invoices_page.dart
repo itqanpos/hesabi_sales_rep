@@ -9,6 +9,7 @@ import '../../domain/local_invoice.dart';
 import '../../domain/sales_models.dart';
 import '../widgets/invoice_printer.dart';
 import '../../../pos/data/pos_repository.dart' show CompanyHeader, PosRepository;
+import '../../../../core/errors/user_message.dart';
 
 class _C {
   static const primary = Color(0xFF00897B);
@@ -167,7 +168,7 @@ class _DeviceInvoicesPageState extends State<DeviceInvoicesPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('فشلت الطباعة: $error'),
+          content: Text('فشلت الطباعة: ${userMessage(error)}'),
           backgroundColor: const Color(0xFFC62828),
         ),
       );

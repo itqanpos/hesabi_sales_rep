@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/visits_repository.dart';
 import '../../domain/visit_models.dart';
 import '../widgets/check_in_sheet.dart';
+import '../../../../core/errors/user_message.dart';
 
 class VisitsPage extends StatefulWidget {
   final String companyId;
@@ -72,7 +73,7 @@ class _VisitsPageState extends State<VisitsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessage(e);
         _loading = false;
       });
     }

@@ -42,18 +42,7 @@ class ShiftsRepository {
       cache: cache,
       key: openShiftKey(companyId, userId),
       what: 'الوردية المفتوحة',
-      fetch: () async {
-        final dynamic rows = await _client
-            .from('shifts')
-            .select()
-            .eq('company_id', companyId)
-            .eq('user_id', userId)
-            .eq('status', 'open')
-            .order('opened_at', ascending: false)
-            .limit(1);
-        if ((rows as List).isEmpty) return null;
-        return (rows.first as Map).cast<String, dynamic>();
-      },
+      fetch: () => _fetchOpenRow(companyId, userId),
     );
 
     final Object? raw = result.data;
@@ -99,6 +88,23 @@ class ShiftsRepository {
   static String openShiftKey(String companyId, String userId) =>
       SnapshotKeys.openShift(companyId, userId);
 
+  /// صف الوردية المفتوحة للمستخدم، أو null لو مفيش.
+  Future<Map<String, dynamic>?> _fetchOpenRow(
+    String companyId,
+    String userId,
+  ) async {
+    final dynamic rows = await _client
+        .from('shifts')
+        .select()
+        .eq('company_id', companyId)
+        .eq('user_id', userId)
+        .eq('status', 'open')
+        .order('opened_at', ascending: false)
+        .limit(1);
+    if ((rows as List).isEmpty) return null;
+    return (rows.first as Map).cast<String, dynamic>();
+  }
+
   Future<Shift> openShift({
     required String companyId,
     required String userId,
@@ -121,8 +127,12 @@ class ShiftsRepository {
         '${now.month.toString().padLeft(2, '0')}-'
         '${now.day.toString().padLeft(2, '0')}';
 
+    // مفتاح التكرار على السيرفر (uniq_shifts_company_client_uuid من الميجريشن
+    // 06): إعادة الإرسال بعد تايم أوت بترجع 23505 بدل ما تفتح وردية تانية.
+    final String clientUuid = const Uuid().v4();
     final Map<String, dynamic> row = <String, dynamic>{
       'company_id': companyId,
+      'client_uuid': clientUuid,
       'cashier_id': memberId,
       'user_id': userId,
       if (branch != null) 'branch_id': branch,
@@ -143,11 +153,36 @@ class ShiftsRepository {
       await cache.write(openShiftKey(companyId, userId), saved);
       await cache.clear(SnapshotKeys.recentShifts(companyId, userId, 20));
       return Shift.fromMap(saved);
+    } on PostgrestException catch (error) {
+      if (error.code == '23505') {
+        // نفس الطلب وصل قبل كده (دوسة مكررة أو إعادة إرسال): الوردية موجودة
+        // خلاص، وبنرجّعها بدل ما نطلّع خطأ للمندوب.
+        final Map<String, dynamic>? open =
+            await _fetchOpenRow(companyId, userId);
+        if (open != null) {
+          await cache.write(openShiftKey(companyId, userId), open);
+          await cache.clear(SnapshotKeys.recentShifts(companyId, userId, 20));
+          return Shift.fromMap(open);
+        }
+        rethrow;
+      }
+      if (!OperationProcessor.isTransientError(error)) rethrow;
+      return _openLocally(
+        row: row,
+        clientUuid: clientUuid,
+        companyId: companyId,
+        userId: userId,
+      );
     } on Object catch (error) {
       if (!OperationProcessor.isTransientError(error)) rethrow;
       // النت قاطع: الوردية بتتفتح على الجهاز وبتروح للسيرفر أول ما يرجع.
       // البيع بيمشي وراها في نفس الطابور، فمش هيتبعت قبلها.
-      return _openLocally(row: row, companyId: companyId, userId: userId);
+      return _openLocally(
+        row: row,
+        clientUuid: clientUuid,
+        companyId: companyId,
+        userId: userId,
+      );
     }
   }
 
@@ -155,10 +190,10 @@ class ShiftsRepository {
   /// معرّف حقيقي، ومش بتتقفل من هنا قبل كده.
   Future<Shift> _openLocally({
     required Map<String, dynamic> row,
+    required String clientUuid,
     required String companyId,
     required String userId,
   }) async {
-    final String clientUuid = const Uuid().v4();
     final OperationQueue queue = await OfflineQueue.instance();
     await queue.enqueue(PendingOperation(
       clientUuid: clientUuid,

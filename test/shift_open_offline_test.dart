@@ -64,6 +64,8 @@ void main() {
     expect(queued.single.payload['user_id'], 'user-1');
     expect(queued.single.payload['cashier_id'], 'member-1');
     expect(queued.single.payload['opening_float'], 500);
+    // مفتاح التكرار: السيرفر بيرفض نفس الطلب مرتين بدل ما يفتح وردية تانية.
+    expect(queued.single.payload['client_uuid'], queued.single.clientUuid);
 
     final CachedResult<Shift?> read = await ShiftsRepository(_offlineClient())
         .currentOpenShift(companyId: 'company-1', userId: 'user-1');

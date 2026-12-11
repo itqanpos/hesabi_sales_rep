@@ -115,13 +115,29 @@ class SupabaseOperationSender implements PendingOperationSender {
       return;
     }
 
-    final dynamic inserted = await _client
-        .from('shifts')
-        .insert(operation.payload)
-        .select('id')
-        .single();
-    final Object? id = (inserted as Map)['id'];
-    await _rememberOpenShift(operation, id is String ? id : null);
+    try {
+      final dynamic inserted = await _client
+          .from('shifts')
+          .insert(operation.payload)
+          .select('id')
+          .single();
+      final Object? id = (inserted as Map)['id'];
+      await _rememberOpenShift(operation, id is String ? id : null);
+    } on PostgrestException catch (error) {
+      // 23505 = نفس الـclient_uuid اتكتب قبل كده: الوردية اتفتحت في محاولة
+      // سابقة، والعملية خلصت.
+      if (error.code != '23505') rethrow;
+      final dynamic rows = await _client
+          .from('shifts')
+          .select('id')
+          .eq('company_id', operation.companyId)
+          .eq('user_id', userId)
+          .eq('status', 'open')
+          .limit(1);
+      final Object? id =
+          (rows as List).isEmpty ? null : (rows.first as Map)['id'];
+      await _rememberOpenShift(operation, id is String ? id : null);
+    }
   }
 
   /// نسخة الجهاز من الوردية المفتوحة بتتحدث بالصف الحقيقي بعد ما السيرفر

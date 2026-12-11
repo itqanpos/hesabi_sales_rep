@@ -2,62 +2,71 @@
 -- Migration 06 — كتابة أوفلاين لتطبيق المندوب (rep app offline writes)
 -- ============================================================================
 --
--- ⚠️ الملف ده مش مطبَّق. محمد هو اللي يشغّله بعد المراجعة.
+-- ⚠️ الملف ده مش مطبَّق. محمد هو اللي يشغّله بعد المراجعة، وشغّله كوحدة واحدة
+--    (begin/commit في الآخر) عشان أي خطأ يرجّع كل حاجة.
 --
--- المشكلة اللي بيحلها: التطبيق بقى بيبعت العمليات اللي اتعملت من غير نت لما
--- النت يرجع، وبيرسلها أكتر من مرة لو الاتصال قطع في نص الإرسال. السيرفر لازم
--- يقبل نفس العملية مرتين من غير ما يكررها، ولازم يقبل بيعة أوفلاين حتى لو
--- المخزون اللي على السيرفر أقل من اللي اتباع (البضاعة خرجت خلاص).
+-- ليه الملف ده: التطبيق بيبعت العملية اللي اتعملت من غير نت لما النت يرجع،
+-- وبيرجع يبعتها تاني لو مش متأكد إنها وصلت. البيعة عندها client_uuid على
+-- السيرفر بالفعل (create_rep_sale)، لكن التلاتة التانيين — إضافة عميل، تسجيل
+-- زيارة، طلب تحميل — بيدخلوا صفوف مباشرة من غير مفتاح تكرار. الملف ده بيديهم
+-- واحد.
 --
--- اللي في الملف:
---   1) فحص أولي (قراءة فقط) — يتشغّل الأول عشان نعرف شكل الداتابيز الحية.
---   2) أعمدة وفهارس client_uuid على الجداول اللي التطبيق بيكتبها من غير دالة
---      idempotent: العملاء، الورديات، الزيارات، طلبات التحميل.
---   3) جدول مراجعة public.offline_review_items — كل عملية أوفلاين محتاجة
---      نظرة من المدير تتسجل فيه بدل ما تترمي.
---   4) دالة create_rep_sale_offline اللي بتفتح مسار الأوفلاين.
---   5) الجزء الوحيد اللي محتاج جسم الدالة الحية: تعديل شرط المخزون جوه
---      create_rep_sale (مش موجودة في الريبو، فهي في الداتابيز بس).
+-- اللي فيه:
+--   1) فحص أولي (قراءة فقط) — أسماء الجداول وتوقيعات الدوال الحقيقية.
+--   2) عمود وفهرس client_uuid على: customers، shifts، sales_rep_visits،
+--      custody_stock_requests.
+--   3) trigger بياخد client_uuid من سياق العملية ويحطه على الصف الجديد
+--      (على customers وsales_rep_visits — اللي ليهم غلاف في الخطوة 4).
+--   4) غلاف idempotent حوالين create_rep_customer وcreate_rep_visit: بيبص على
+--      العمود الأول، ولو العملية اتعملت قبل كده بيرجّع نفس المعرّف بدل ما
+--      يعمل صف تاني.
+--   5) جدول مراجعة public.offline_review_items.
 --
 -- كل خطوة idempotent: تشغيل الملف مرتين مش بيكسر حاجة.
+--
+-- ⚠️ مش في الملف: أي تعديل على create_rep_sale. الدالة دي مفيهاش فحص مخزون
+--    أصلًا، وidempotency بتاعتها موجودة. مسار «البيعة الأوفلاين» هيتقرر لوحده.
 -- ============================================================================
+
+begin;
 
 
 -- ============================================================================
 -- 1) فحص أولي — قراءة فقط
 -- ============================================================================
--- شغّل ده الأول وشوف النتيجة قبل أي تعديل. بيقولنا:
---   * أسماء الجداول الحقيقية اللي التطبيق بيكتب فيها،
---   * تعريف create_rep_sale الحالي، وشرط المخزون اللي جواه.
+-- شغّل ده الأول. لو أي اسم أو توقيع مختلف، الملف هيقف في الخطوة اللي بعدها
+-- برسالة واضحة فيها الاسم الحقيقي.
 
--- 1.أ) الجداول اللي بنفترض إنها موجودة
-select c.relname as table_name,
-       case when c.relname is null then 'MISSING' else 'OK' end as status
-from (values ('customers'), ('shifts'), ('rep_visits'), ('stock_requests'))
-     as t(name)
-left join pg_class c
-       on c.relname = t.name
-      and c.relnamespace = 'public'::regnamespace;
+-- 1.أ) الجداول
+select t.name as table_name,
+       case when to_regclass(format('public.%I', t.name)) is null
+            then 'MISSING' else 'OK' end as status
+from (values ('customers'), ('shifts'), ('sales_rep_visits'), ('custody_stock_requests'))
+     as t(name);
 
--- 1.ب) تعريف دالة البيعة الحالية — ده اللي هيتبني عليه الخطوة 5
---     (لو الاسم مختلف، غيّره)
--- select pg_get_functiondef('public.create_rep_sale(uuid, uuid, jsonb)'::regprocedure);
+-- 1.ب) توقيعات الدوال اللي هنتغلف
+select p.proname, p.oid::regprocedure::text as signature
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname in ('create_rep_customer', 'create_rep_visit',
+                    'create_rep_customer_inner', 'create_rep_visit_inner')
+order by p.proname;
 
 
 -- ============================================================================
 -- 2) منع التكرار: client_uuid + فهرس unique
 -- ============================================================================
--- التطبيق بيولّد uuid لكل عملية قبل ما يبعتها، وبيرجّع يبعتها تاني لو مش
--- متأكد إنها وصلت. الفهرس ده هو اللي بيخلي الإرسال التاني يترفض (23505)،
--- والتطبيق بيعتبر الرفض ده نجاح.
---
--- الجداول اللي مش موجودة بتتخطى بتحذير، مش بخطأ، عشان الملف يشتغل على أي
--- نسخة من الداتابيز.
 
 do $$
 declare
   v_table text;
-  v_tables text[] := array['customers', 'shifts', 'rep_visits', 'stock_requests'];
+  v_tables text[] := array[
+    'customers',
+    'shifts',
+    'sales_rep_visits',
+    'custody_stock_requests'
+  ];
 begin
   foreach v_table in array v_tables loop
     if to_regclass(format('public.%I', v_table)) is null then
@@ -78,7 +87,7 @@ begin
       raise notice 'public.% فيه client_uuid بالفعل.', v_table;
     end if;
 
-    -- الفهرس جزئي: الصفوف القديمة اللي مالهاش client_uuid ما بتتعارضش مع بعض.
+    -- فهرس جزئي: الصفوف القديمة اللي مالهاش client_uuid ما بتتعارضش مع بعض.
     execute format(
       'create unique index if not exists %I on public.%I (company_id, client_uuid) where client_uuid is not null',
       format('uniq_%s_company_client_uuid', v_table),
@@ -105,10 +114,239 @@ $$;
 
 
 -- ============================================================================
--- 3) قائمة المراجعة
+-- 3) trigger بياخد client_uuid من سياق العملية
 -- ============================================================================
--- كل عملية أوفلاين اتحققت من صلاحية أو مخزون على الجهاز وبعدين السيرفر شافها
--- مختلفة بتتسجل هنا. مفيش عملية بتترمي: المدير بيشوفها ويقرر.
+-- الدوال الحالية بتعمل insert مباشر من غير ما تعرف حاجة عن client_uuid. بدل
+-- ما نعيد كتابة جسمها (مش في الريبو)، الغلاف في الخطوة 4 بيحط المفتاح في
+-- إعداد محلي للترانزاكشن، والـtrigger ده بينقله على الصف.
+--
+-- لو الإعداد مش موجود (أي إدخال من الويب أو من غير الغلاف)، العمود بيفضل زي
+-- ما هو: صفر تأثير على المسارات التانية.
+
+create or replace function public.set_client_uuid_from_context()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_context text;
+begin
+  if new.client_uuid is not null then
+    return new;
+  end if;
+
+  v_context := nullif(current_setting('app.client_uuid', true), '');
+  if v_context is not null then
+    new.client_uuid := v_context::uuid;
+  end if;
+  return new;
+end;
+$$;
+
+do $$
+declare
+  v_table text;
+  -- طلبات التحميل ليها العمود والفهرس، لكن مفيش غلاف ليها في المرحلة دي،
+  -- فالـtrigger بيتركب على الجدولين اللي ليهم غلاف بس.
+  v_tables text[] := array['customers', 'sales_rep_visits'];
+begin
+  foreach v_table in array v_tables loop
+    if to_regclass(format('public.%I', v_table)) is null then
+      raise notice 'تخطي الـtrigger: public.% مش موجود.', v_table;
+      continue;
+    end if;
+    if not exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public'
+        and table_name = v_table
+        and column_name = 'client_uuid'
+    ) then
+      raise notice 'تخطي الـtrigger: public.% مفيهوش client_uuid.', v_table;
+      continue;
+    end if;
+
+    execute format('drop trigger if exists set_client_uuid_before_insert on public.%I', v_table);
+    execute format(
+      'create trigger set_client_uuid_before_insert before insert on public.%I for each row execute function public.set_client_uuid_from_context()',
+      v_table
+    );
+    raise notice 'تم تركيب trigger على public.%.', v_table;
+  end loop;
+end
+$$;
+
+
+-- ============================================================================
+-- 4) أغلفة idempotent: إضافة عميل وتسجيل زيارة
+-- ============================================================================
+-- الدالة الأصلية بتتنقل باسم _inner، والغلاف بياخد اسمها. الغلاف بيسأل الأول:
+-- فيه صف بنفس client_uuid؟ لو أيوه بيرجّع معرّفه (نفس نتيجة الإرسال الأول)،
+-- ولو لأ بينادي الأصلية زي ما هي.
+--
+-- التوقيعات تحت من نداءات التطبيق نفسه. لو الملف وقف برسالة «التوقيع مختلف»،
+-- الاستعلام 1.ب بيطلّع التوقيع الحقيقي، ويتعدل السطر هنا وبس.
+
+-- 4.أ) إضافة عميل -------------------------------------------------------------
+
+do $$
+declare
+  v_actual text;
+begin
+  select string_agg(p.oid::regprocedure::text, ', ') into v_actual
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname = 'create_rep_customer';
+
+  if v_actual is null then
+    raise exception 'create_rep_customer مش موجودة في public.';
+  end if;
+  raise notice 'create_rep_customer الحالية: %', v_actual;
+
+  if to_regprocedure('public.create_rep_customer_inner(uuid, text, text, text)') is null then
+    if to_regprocedure('public.create_rep_customer(uuid, text, text, text)') is null then
+      raise exception 'توقيع create_rep_customer مختلف عن (uuid, text, text, text). التوقيع الحقيقي: %. عدّل الملف قبل التشغيل.', v_actual;
+    end if;
+    alter function public.create_rep_customer(uuid, text, text, text)
+      rename to create_rep_customer_inner;
+    raise notice 'تم نقل create_rep_customer إلى create_rep_customer_inner.';
+  else
+    raise notice 'create_rep_customer_inner موجود بالفعل — مفيش نقل.';
+  end if;
+end
+$$;
+
+create or replace function public.create_rep_customer(
+  p_company_id uuid,
+  p_name text,
+  p_phone text default null,
+  p_address text default null,
+  p_client_uuid uuid default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_existing uuid;
+  v_id uuid;
+begin
+  if p_client_uuid is not null then
+    select id into v_existing
+    from public.customers
+    where company_id = p_company_id
+      and client_uuid = p_client_uuid
+    limit 1;
+
+    if v_existing is not null then
+      return v_existing;
+    end if;
+  end if;
+
+  perform set_config('app.client_uuid', coalesce(p_client_uuid::text, ''), true);
+  v_id := public.create_rep_customer_inner(
+    p_company_id, p_name, p_phone, p_address
+  );
+  perform set_config('app.client_uuid', '', true);
+
+  return v_id;
+end;
+$$;
+
+comment on function public.create_rep_customer(uuid, text, text, text, uuid) is
+  'إضافة عميل من تطبيق المندوب. تمرير p_client_uuid بيخلي الإرسال المتكرر يرجّع نفس العميل بدل ما يعمل واحد جديد.';
+
+revoke all on function public.create_rep_customer_inner(uuid, text, text, text) from public;
+revoke all on function public.create_rep_customer_inner(uuid, text, text, text) from authenticated;
+revoke all on function public.create_rep_customer_inner(uuid, text, text, text) from anon;
+grant execute on function public.create_rep_customer(uuid, text, text, text, uuid) to authenticated;
+
+
+-- 4.ب) تسجيل زيارة ------------------------------------------------------------
+
+do $$
+declare
+  v_actual text;
+begin
+  select string_agg(p.oid::regprocedure::text, ', ') into v_actual
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname = 'create_rep_visit';
+
+  if v_actual is null then
+    raise exception 'create_rep_visit مش موجودة في public.';
+  end if;
+  raise notice 'create_rep_visit الحالية: %', v_actual;
+
+  if to_regprocedure('public.create_rep_visit_inner(uuid, uuid, uuid, text, text, double precision, double precision)') is null then
+    if to_regprocedure('public.create_rep_visit(uuid, uuid, uuid, text, text, double precision, double precision)') is null then
+      raise exception 'توقيع create_rep_visit مختلف عن (uuid, uuid, uuid, text, text, double precision, double precision). التوقيع الحقيقي: %. عدّل الملف قبل التشغيل.', v_actual;
+    end if;
+    alter function public.create_rep_visit(uuid, uuid, uuid, text, text, double precision, double precision)
+      rename to create_rep_visit_inner;
+    raise notice 'تم نقل create_rep_visit إلى create_rep_visit_inner.';
+  else
+    raise notice 'create_rep_visit_inner موجود بالفعل — مفيش نقل.';
+  end if;
+end
+$$;
+
+create or replace function public.create_rep_visit(
+  p_company_id uuid,
+  p_sales_rep_id uuid,
+  p_customer_id uuid default null,
+  p_purpose text default null,
+  p_notes text default null,
+  p_latitude double precision default null,
+  p_longitude double precision default null,
+  p_client_uuid uuid default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_existing uuid;
+  v_id uuid;
+begin
+  if p_client_uuid is not null then
+    select id into v_existing
+    from public.sales_rep_visits
+    where company_id = p_company_id
+      and client_uuid = p_client_uuid
+    limit 1;
+
+    if v_existing is not null then
+      return v_existing;
+    end if;
+  end if;
+
+  perform set_config('app.client_uuid', coalesce(p_client_uuid::text, ''), true);
+  v_id := public.create_rep_visit_inner(
+    p_company_id, p_sales_rep_id, p_customer_id, p_purpose, p_notes,
+    p_latitude, p_longitude
+  );
+  perform set_config('app.client_uuid', '', true);
+
+  return v_id;
+end;
+$$;
+
+comment on function public.create_rep_visit(uuid, uuid, uuid, text, text, double precision, double precision, uuid) is
+  'تسجيل زيارة من تطبيق المندوب. تمرير p_client_uuid بيخلي الإرسال المتكرر يرجّع نفس الزيارة.';
+
+revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, double precision, double precision) from public;
+revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, double precision, double precision) from authenticated;
+revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, double precision, double precision) from anon;
+grant execute on function public.create_rep_visit(uuid, uuid, uuid, text, text, double precision, double precision, uuid) to authenticated;
+
+
+-- ============================================================================
+-- 5) قائمة المراجعة
+-- ============================================================================
+-- أي عملية أوفلاين السيرفر شافها مختلفة عن اللي الجهاز شافه بتتسجل هنا بدل ما
+-- تترمي. مفيش كاتب ليها في المرحلة دي؛ الجدول موجود عشان المراحل اللي بعدها
+-- ما تحتاجش migration تانية لنفس الحاجة.
 
 create table if not exists public.offline_review_items (
   id           uuid primary key default gen_random_uuid(),
@@ -129,7 +367,7 @@ create index if not exists idx_offline_review_items_open
   where resolved_at is null;
 
 comment on table public.offline_review_items is
-  'عمليات اتعملت على جهاز المندوب من غير نت ووصلت السيرفر بحاجة محتاجة نظرة: مخزون بالسالب، صلاحية اتغيرت، أو وردية اتقفلت قبلها.';
+  'عمليات اتعملت على جهاز المندوب من غير نت ووصلت السيرفر بحاجة محتاجة نظرة من المدير.';
 
 alter table public.offline_review_items enable row level security;
 
@@ -161,98 +399,22 @@ grant select on public.offline_review_items to authenticated;
 
 
 -- ============================================================================
--- 4) مسار الأوفلاين للبيعة
--- ============================================================================
--- دالة رقيقة حوالين create_rep_sale: بتفتح علامة app.offline_sync للترانزاكشن
--- الحالية وبعدين بتنادي الدالة الأصلية. يعني الحساب كله — رقم الفاتورة،
--- المخزون، الخزنة، رصيد العميل — لسه بيتعمل في نفس المكان اللي بيتعمل فيه
--- البيعة الأونلاين، مفيش منطق بيع مكرر.
-
-create or replace function public.create_rep_sale_offline(
-  p_company_id uuid,
-  p_client_uuid uuid,
-  p_payload jsonb
-)
-returns uuid
-language plpgsql
-security definer
-set search_path = public, extensions
-as $$
-declare
-  v_sale_id uuid;
-begin
-  -- نفس فحص العضوية اللي الدوال التانية بتعمله، عشان security definer
-  -- بيتخطى RLS.
-  if not exists (
-    select 1 from public.company_members
-    where company_id = p_company_id
-      and user_id = auth.uid()
-      and is_active = true
-  ) then
-    raise exception 'Permission denied: not a member of company %', p_company_id
-      using errcode = '42501';
-  end if;
-
-  -- العلامة دي محلية للترانزاكشن: أي استعلام جوه create_rep_sale يقدر يشوفها
-  -- بـ current_setting('app.offline_sync', true)، وما بتتسربش لطلبات تانية.
-  perform set_config('app.offline_sync', 'on', true);
-
-  v_sale_id := public.create_rep_sale(p_company_id, p_client_uuid, p_payload);
-
-  return v_sale_id;
-end;
-$$;
-
-comment on function public.create_rep_sale_offline(uuid, uuid, jsonb) is
-  'بيعة اتاخدت على جهاز المندوب من غير نت. بتفتح app.offline_sync وبتنادي create_rep_sale، فالترقيم والمخزون والخزنة بيتحسبوا في نفس المكان.';
-
-grant execute on function public.create_rep_sale_offline(uuid, uuid, jsonb) to authenticated;
-
-
--- ============================================================================
--- 5) الجزء اللي محتاج جسم create_rep_sale الحية
--- ============================================================================
--- الدالة create_rep_sale مش موجودة في ريبو Hesaby — هي في الداتابيز بس. عشان
--- كده مش مكتوبة هنا: بدل ما نخمّن جسمها، بنحدد بالظبط السطرين اللي بيتغيروا
--- جواها بعد ما نشوفها بالاستعلام 1.ب.
---
--- المطلوب: جوه الفرع اللي بيرمي خطأ «الكمية غير متاحة» (أو اللي بيقارن
--- المتاح بالمطلوب)، استبدل الرفض بـ:
---
---   if coalesce(current_setting('app.offline_sync', true), 'off') <> 'on' then
---     raise exception 'الكمية غير متاحة في المخزون' using errcode = 'P0001';
---   end if;
---
---   -- مسار الأوفلاين: البضاعة خرجت خلاص، فبنقبل ونعلّم للمراجعة.
---   insert into public.offline_review_items
---     (company_id, kind, ref_id, client_uuid, reason, payload)
---   values
---     (p_company_id, 'sale_negative_stock', <معرّف الفاتورة>, p_client_uuid,
---      'offline sale exceeded available stock', p_payload);
---
--- <معرّف الفاتورة> هو المتغير اللي الدالة بتحفظ فيه رقم الفاتورة بعد الإدخال
--- (زي v_sale_id). لو الشرط بيتنفذ قبل الإدخال، ينفع نسجل ref_id = null
--- ونخلي p_client_uuid هو المرجع.
---
--- البيعة الأونلاين (الكاشير في المحل) ما بتتأثرش: العلامة مش مفتوحة عندها،
--- فالرفض بيفضل زي ما هو.
-
-
--- ============================================================================
 -- 6) تحقق بعد التنفيذ
 -- ============================================================================
 
--- 6.أ) كل جدول بقى فيه عمود وفهرس؟
--- select table_name, column_name
--- from information_schema.columns
--- where table_schema = 'public' and column_name = 'client_uuid'
--- order by table_name;
+-- 6.أ) الأعمدة والفهارس
+-- select table_name, column_name from information_schema.columns
+-- where table_schema = 'public' and column_name = 'client_uuid' order by 1;
 
--- 6.ب) نفس البيعة مرتين بترجع نفس الفاتورة؟
--- select public.create_rep_sale_offline(
---   '<company_id>'::uuid, '<client_uuid>'::uuid, '{"items": []}'::jsonb);
--- (كررها بنفس الـuuid: لازم ترجع نفس الرقم، مش فاتورة جديدة.)
+-- select indexname from pg_indexes
+-- where schemaname = 'public' and indexname like 'uniq_%_company_client_uuid';
 
--- 6.ج) قائمة المراجعة
--- select kind, count(*) from public.offline_review_items
--- where resolved_at is null group by 1;
+-- 6.ب) نفس العميل مرتين بنفس الـuuid بيرجع نفس المعرّف؟
+-- select public.create_rep_customer(
+--   '<company_id>'::uuid, 'عميل تجريبي', null, null, '<client_uuid>'::uuid);
+-- (كررها بنفس الـuuid: لازم ترجع نفس المعرّف، مش عميل جديد.)
+
+-- 6.ج) إن الإدخال العادي لسه شغال (من غير client_uuid)
+-- select public.create_rep_customer('<company_id>'::uuid, 'عميل من غير مفتاح');
+
+commit;

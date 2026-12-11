@@ -169,8 +169,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         lines: widget.cart.lines,
         payments: payments,
         discount: widget.cart.discount,
-        buildLocalDetail: (String clientUuid) => _localDetail(
+        buildLocalDetail: (String clientUuid, String localRef) => _localDetail(
           clientUuid: clientUuid,
+          localRef: localRef,
           appliedToSale: _isCredit ? 0 : appliedToSale,
         ),
       );
@@ -184,15 +185,17 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     }
   }
 
-  /// إيصال محلي لبيعة لسه في الطابور. مرجعها هو الـclient_uuid، ومفيش رقم
-  /// فاتورة لأن السيرفر لسه ماعندهوش الفاتورة دي.
+  /// نسخة الفاتورة اللي بتتحفظ على الجهاز. بتحمل المرجع المحلي (م-12) كرقم
+  /// فاتورة لحد ما السيرفر يدّيها رقمها الرسمي بعد المزامنة.
   SaleDetail _localDetail({
     required String clientUuid,
+    required String localRef,
     required double appliedToSale,
   }) {
     final double total = widget.cart.total;
     return SaleDetail(
       id: clientUuid,
+      invoiceNumber: localRef,
       customerId: widget.cart.customer?.id,
       customerName: widget.cart.customer?.name ?? 'عميل نقدي',
       customerPhone: widget.cart.customer?.phone,

@@ -2,11 +2,10 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'operation_processor.dart';
 import 'operation_queue.dart';
-import 'operation_senders.dart';
+import 'offline_queue.dart';
 
 /// Overridden in main() once SharedPreferences has been loaded.
 final sharedPreferencesProvider = Provider<SharedPreferences>(
@@ -24,8 +23,5 @@ final operationQueueProvider = FutureProvider<OperationQueue>((ref) async {
 final operationProcessorProvider =
     FutureProvider<OperationProcessor>((ref) async {
   final queue = await ref.watch(operationQueueProvider.future);
-  return OperationProcessor(
-    queue: queue,
-    sender: SupabaseOperationSender(client: Supabase.instance.client),
-  );
+  return OfflineQueue.processor(queue: queue);
 });

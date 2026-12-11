@@ -32,7 +32,10 @@ import 'pending_operation.dart';
 /// 3. **Not swallow cancellation.** There is currently no cancellation
 ///    mechanism, but future implementations should respect it.
 abstract interface class PendingOperationSender {
-  Future<void> send(PendingOperation operation);
+  /// Returns whatever the backend answered — for a sale, the id it created.
+  /// The result is handed to [OperationProcessor.onDelivered] so the device
+  /// can tie its local copy to the row the server made.
+  Future<Object?> send(PendingOperation operation);
 }
 
 // ============================================================================
@@ -59,11 +62,18 @@ class OperationProcessor {
   OperationProcessor({
     required OperationQueue queue,
     required PendingOperationSender sender,
+    this.onDelivered,
   })  : _queue = queue,
         _sender = sender;
 
   final OperationQueue _queue;
   final PendingOperationSender _sender;
+
+  /// Called right after an operation is delivered and dropped from the queue,
+  /// with the backend's answer. A failure here must never undo a delivery, so
+  /// it is swallowed and logged.
+  final Future<void> Function(PendingOperation operation, Object? result)?
+      onDelivered;
 
   static const List<Duration> _backoff = <Duration>[
     Duration(seconds: 2),
@@ -201,8 +211,9 @@ class OperationProcessor {
     await _queue.update(processing);
 
     try {
-      await _sender.send(processing);
+      final Object? result = await _sender.send(processing);
       await _queue.remove(processing.clientUuid);
+      await _afterDelivered(processing, result);
       return true;
     } on Object catch (error, stackTrace) {
       final String message = _shortError(error);
@@ -262,6 +273,22 @@ class OperationProcessor {
         ),
       );
       return false;
+    }
+  }
+
+  Future<void> _afterDelivered(PendingOperation op, Object? result) async {
+    final Future<void> Function(PendingOperation, Object?)? callback =
+        onDelivered;
+    if (callback == null) return;
+    try {
+      await callback(op, result);
+    } on Object catch (error, stackTrace) {
+      AppLogger.error(
+        'OperationProcessor: delivered ${op.clientUuid} but the follow-up '
+        'step failed.',
+        error,
+        stackTrace,
+      );
     }
   }
 

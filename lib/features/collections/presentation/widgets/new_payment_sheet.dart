@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/local/snapshot_cache.dart';
 import '../../data/collections_repository.dart';
 import '../../domain/collection_models.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
@@ -84,14 +85,15 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
       _invoices = const [];
     });
     try {
-      final invoices = await widget.repo.getCustomerInvoices(
+      final CachedResult<List<CustomerInvoice>> loaded =
+          await widget.repo.getCustomerInvoices(
         companyId: widget.companyId,
         customerId: c.id,
         limit: 10,
       );
       if (!mounted) return;
       setState(() {
-        _invoices = invoices;
+        _invoices = loaded.data;
         _loadingInvoices = false;
       });
     } catch (e) {

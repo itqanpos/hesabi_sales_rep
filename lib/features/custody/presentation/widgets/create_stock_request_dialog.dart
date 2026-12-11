@@ -33,10 +33,15 @@ class _CreateStockRequestDialogState extends ConsumerState<CreateStockRequestDia
     setState(() => _loading = true);
     try {
       final itemsPayload = _cart.map((e) => {'product_id': e['product_id'], 'quantity': e['quantity']}).toList();
-      await ref.read(custodyRepositoryProvider).createStockRequest(companyId: widget.companyId, items: itemsPayload);
+      final result = await ref.read(custodyRepositoryProvider).createStockRequest(companyId: widget.companyId, items: itemsPayload);
       if (!mounted) return;
       Navigator.pop(context, true);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال الطلب بنجاح، بانتظار الموافقة')));
+      final duplicate = result['duplicate'] == true;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        duplicate
+            ? 'الطلب ده مسجل بالفعل، مفيش داعي تبعته تاني'
+            : 'تم إرسال الطلب بنجاح، بانتظار الموافقة',
+      )));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(translateCustodyError(e))));

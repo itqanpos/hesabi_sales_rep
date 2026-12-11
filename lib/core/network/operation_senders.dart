@@ -48,8 +48,12 @@ class SupabaseOperationSender implements PendingOperationSender {
         return true;
       case PendingOperationType.customer:
       case PendingOperationType.visit:
-      case PendingOperationType.stockRequest:
         return false;
+      case PendingOperationType.stockRequest:
+        // The server blocks an identical pending request from the same rep
+        // inside a short window with a unique violation, so a retry after a
+        // lost answer lands on 23505 instead of a second request.
+        return true;
     }
   }
 

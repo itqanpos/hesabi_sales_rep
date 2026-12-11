@@ -14,7 +14,7 @@ class _ThrowingSender implements PendingOperationSender {
   final Object error;
 
   @override
-  Future<void> send(PendingOperation operation) async => throw error;
+  Future<Object?> send(PendingOperation operation) async => throw error;
 }
 
 void main() {

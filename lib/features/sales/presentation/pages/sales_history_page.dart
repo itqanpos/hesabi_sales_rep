@@ -8,9 +8,12 @@ import '../../../returns/presentation/widgets/new_return_sheet.dart';
 import '../../../pos/domain/pos_models.dart' show PaymentEntry;
 import '../../domain/receipt_settlement.dart';
 import '../../domain/sales_models.dart';
+import '../../data/local_invoices_repository.dart';
 import '../../data/sales_history_repository.dart';
+import '../../domain/local_invoice.dart';
 import '../../data/invoice_settings_repository.dart';
 import '../widgets/invoice_printer.dart';
+import 'device_invoices_page.dart';
 import '../widgets/invoice_totals_card.dart';
 
 class _C {
@@ -55,6 +58,10 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
   String _searchQuery = '';
   _DateFilter _filter = _DateFilter.today;
 
+  /// فواتير الجهاز — اللي اتعملت من التطبيق ده، متزامنة أو لسه في الطابور.
+  int _deviceCount = 0;
+  int _devicePending = 0;
+
   @override
   void initState() {
     super.initState();
@@ -86,6 +93,9 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
 
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
+    // فواتير الجهاز من الجهاز نفسه — لازم تظهر حتى لو سجل السيرفر مش راضي
+    // يفتح (قاطع نت).
+    _loadDeviceCount();
     try {
       final (from, to) = _dateRange;
       final sales = await _repo.listSales(
@@ -100,6 +110,25 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
       if (!mounted) return;
       setState(() { _error = e.toString(); _loading = false; });
     }
+  }
+
+  /// قراءة من الجهاز، بتشتغل والجهاز مش على النت.
+  Future<void> _loadDeviceCount() async {
+    final LocalInvoices store = await LocalInvoices.instance();
+    final List<LocalInvoice> list = store.list(widget.companyId);
+    if (!mounted) return;
+    setState(() {
+      _deviceCount = list.length;
+      _devicePending =
+          list.where((LocalInvoice inv) => inv.isPending).length;
+    });
+  }
+
+  Future<void> _openDeviceInvoices() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => DeviceInvoicesPage(companyId: widget.companyId),
+    ));
+    if (mounted) _loadDeviceCount();
   }
 
   double get _totalAmount =>
@@ -137,6 +166,7 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
         _buildSearch(),
         _buildFilter(),
         _buildKpiStrip(),
+        _buildDeviceBar(),
         Expanded(child: _buildList()),
       ]),
     );
@@ -258,6 +288,54 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
           ],
         ),
       ]),
+    );
+  }
+
+  /// باب الفواتير اللي على الجهاز — دي اللي بتتعاد طباعتها والنت قاطع.
+  Widget _buildDeviceBar() {
+    if (_deviceCount == 0) return const SizedBox.shrink();
+    final bool hasPending = _devicePending > 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Material(
+        color: _C.surface,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: _openDeviceInvoices,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: hasPending ? _C.warning : _C.border),
+            ),
+            child: Row(children: [
+              Icon(hasPending ? Icons.cloud_off : Icons.smartphone,
+                  size: 18,
+                  color: hasPending ? _C.warning : _C.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('فواتير الجهاز ($_deviceCount)',
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w800)),
+                    if (hasPending)
+                      Text('$_devicePending فاتورة لسه في الطابور',
+                          style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: _C.warning)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_left, color: _C.textSecondary),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 

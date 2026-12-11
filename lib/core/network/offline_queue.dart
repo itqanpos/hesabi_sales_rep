@@ -3,6 +3,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../features/sales/data/sale_sync_recorder.dart';
 import 'operation_processor.dart';
 import 'operation_queue.dart';
 import 'operation_senders.dart';
@@ -35,12 +36,17 @@ abstract final class OfflineQueue {
   /// cold start and from every app resume.
   static Future<int> flush() async {
     final OperationQueue queue = await instance();
-    final OperationProcessor processor = OperationProcessor(
-      queue: queue,
-      sender: sender(),
-    );
-    return processor.processAllCompanies();
+    return processor(queue: queue).processAllCompanies();
   }
+
+  /// A processor wired the way the app needs it: every delivery is also
+  /// recorded locally, so a queued sale knows its server id once it lands.
+  static OperationProcessor processor({required OperationQueue queue}) =>
+      OperationProcessor(
+        queue: queue,
+        sender: sender(),
+        onDelivered: SaleSyncRecorder.record,
+      );
 
   /// The sender the app uses. Exposed so screens can retry one operation
   /// without rebuilding the wiring.

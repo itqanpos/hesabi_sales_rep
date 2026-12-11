@@ -81,10 +81,8 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
     if (queue == null) return;
     setState(() => _busy = true);
     try {
-      final OperationProcessor processor = OperationProcessor(
-        queue: queue,
-        sender: OfflineQueue.sender(),
-      );
+      final OperationProcessor processor =
+          OfflineQueue.processor(queue: queue);
       await processor.retryOne(operation.clientUuid);
     } finally {
       if (mounted) setState(() => _busy = false);

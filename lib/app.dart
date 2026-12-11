@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/local/connection_status.dart';
 import 'core/network/offline_queue.dart';
+import 'core/network/operation_queue.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/pos/data/balance_payment_queue.dart';
@@ -17,6 +19,7 @@ class HesabiSalesRepApp extends StatefulWidget {
 
 class _HesabiSalesRepAppState extends State<HesabiSalesRepApp> {
   AppLifecycleListener? _lifecycle;
+  Timer? _syncTimer;
 
   @override
   void initState() {
@@ -24,16 +27,30 @@ class _HesabiSalesRepAppState extends State<HesabiSalesRepApp> {
     // الفلاش بيعمل حاجتين بس: عند فتح التطبيق (في main) وعند الرجوع له.
     // من غير ده، بيعة اتحفظت والتطبيق في الجيب بتفضل مستنية لحد ما
     // المستخدم يقفل التطبيق ويفتحه — والكاشير مش عارف إنها مستنية.
-    _lifecycle = AppLifecycleListener(
-      onResume: () {
-        unawaited(BalancePaymentQueue.instance.flush());
-        unawaited(OfflineQueue.flush());
-      },
+    _lifecycle = AppLifecycleListener(onResume: _flushNow);
+    // الشبكة بترجع والتطبيق مفتوح على نفس الشاشة، ومفيش حاجة بتقول للطابور
+    // يتحرك. المؤقت ده بيسد الثغرة: كل دقيقة بيحاول يبعت اللي مستني، ولو
+    // الطابور فاضي ما بيعملش حاجة.
+    _syncTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _flushNow(),
     );
+  }
+
+  /// Tries everything the device is holding. Does nothing when the queue is
+  /// empty, so it costs one prefs read per minute while the app is open.
+  Future<void> _flushNow() async {
+    final OperationQueue queue = await OfflineQueue.instance();
+    if (queue.all().isNotEmpty) {
+      final int delivered = await OfflineQueue.flush();
+      if (delivered > 0) ConnectionStatus.instance.markReachable();
+    }
+    await BalancePaymentQueue.instance.flush();
   }
 
   @override
   void dispose() {
+    _syncTimer?.cancel();
     _lifecycle?.dispose();
     super.dispose();
   }

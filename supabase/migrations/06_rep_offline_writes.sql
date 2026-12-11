@@ -13,8 +13,14 @@
 --
 -- اللي فيه:
 --   1) فحص أولي (قراءة فقط) — أسماء الجداول وتوقيعات الدوال الحقيقية.
---   2) عمود وفهرس client_uuid على: customers، shifts، sales_rep_visits،
---      custody_stock_requests.
+--   2) عمود وفهرس client_uuid على أربع جداول: customers، shifts،
+--      sales_rep_visits، custody_stock_requests.
+--      العمود والفهرس لوحدهم مش بيمنعوا التكرار: بيدوا المكان اللي المفتاح
+--      يتحفظ فيه. الأغلاف والـtrigger تحت بيركّبوا على customers و
+--      sales_rep_visits بس (اللي التطبيق بيكتب فيهم من غير مفتاح).
+--      shifts وcustody_stock_requests عندهم عمود وفهرس ومفيش غلاف ولا
+--      trigger: التطبيق لازم يبعت client_uuid بنفسه في الطلب، والفهرس هو
+--      اللي هيرفض التكرار.
 --   3) trigger بياخد client_uuid من سياق العملية ويحطه على الصف الجديد
 --      (على customers وsales_rep_visits — اللي ليهم غلاف في الخطوة 4).
 --   4) غلاف idempotent حوالين create_rep_customer وcreate_rep_visit: بيبص على
@@ -260,13 +266,31 @@ begin
     end if;
   end if;
 
-  perform set_config('app.client_uuid', coalesce(p_client_uuid::text, ''), true);
-  v_id := public.create_rep_customer_inner(
-    p_company_id, p_name, p_phone, p_address
-  );
-  perform set_config('app.client_uuid', '', true);
+  begin
+    perform set_config('app.client_uuid', coalesce(p_client_uuid::text, ''), true);
+    v_id := public.create_rep_customer_inner(
+      p_company_id, p_name, p_phone, p_address
+    );
+    perform set_config('app.client_uuid', '', true);
 
-  return v_id;
+    return v_id;
+  exception
+    -- طلبين بنفس المفتاح في نفس اللحظة: واحد فيهم كسب، والتاني بياخد صفه.
+    when unique_violation then
+      perform set_config('app.client_uuid', '', true);
+      if p_client_uuid is null then
+        raise;
+      end if;
+      select id into v_existing
+      from public.customers
+      where company_id = p_company_id
+        and client_uuid = p_client_uuid
+      limit 1;
+      if v_existing is null then
+        raise;
+      end if;
+      return v_existing;
+  end;
 end;
 $$;
 
@@ -294,11 +318,11 @@ begin
   end if;
   raise notice 'create_rep_visit الحالية: %', v_actual;
 
-  if to_regprocedure('public.create_rep_visit_inner(uuid, uuid, uuid, text, text, double precision, double precision)') is null then
-    if to_regprocedure('public.create_rep_visit(uuid, uuid, uuid, text, text, double precision, double precision)') is null then
-      raise exception 'توقيع create_rep_visit مختلف عن (uuid, uuid, uuid, text, text, double precision, double precision). التوقيع الحقيقي: %. عدّل الملف قبل التشغيل.', v_actual;
+  if to_regprocedure('public.create_rep_visit_inner(uuid, uuid, uuid, text, text, numeric, numeric)') is null then
+    if to_regprocedure('public.create_rep_visit(uuid, uuid, uuid, text, text, numeric, numeric)') is null then
+      raise exception 'توقيع create_rep_visit مختلف عن (uuid, uuid, uuid, text, text, numeric, numeric). التوقيع الحقيقي: %. عدّل الملف قبل التشغيل.', v_actual;
     end if;
-    alter function public.create_rep_visit(uuid, uuid, uuid, text, text, double precision, double precision)
+    alter function public.create_rep_visit(uuid, uuid, uuid, text, text, numeric, numeric)
       rename to create_rep_visit_inner;
     raise notice 'تم نقل create_rep_visit إلى create_rep_visit_inner.';
   else
@@ -313,8 +337,8 @@ create or replace function public.create_rep_visit(
   p_customer_id uuid default null,
   p_purpose text default null,
   p_notes text default null,
-  p_latitude double precision default null,
-  p_longitude double precision default null,
+  p_latitude numeric default null,
+  p_longitude numeric default null,
   p_client_uuid uuid default null
 )
 returns uuid
@@ -348,24 +372,41 @@ begin
     end if;
   end if;
 
-  perform set_config('app.client_uuid', coalesce(p_client_uuid::text, ''), true);
-  v_id := public.create_rep_visit_inner(
-    p_company_id, p_sales_rep_id, p_customer_id, p_purpose, p_notes,
-    p_latitude, p_longitude
-  );
-  perform set_config('app.client_uuid', '', true);
+  begin
+    perform set_config('app.client_uuid', coalesce(p_client_uuid::text, ''), true);
+    v_id := public.create_rep_visit_inner(
+      p_company_id, p_sales_rep_id, p_customer_id, p_purpose, p_notes,
+      p_latitude, p_longitude
+    );
+    perform set_config('app.client_uuid', '', true);
 
-  return v_id;
+    return v_id;
+  exception
+    when unique_violation then
+      perform set_config('app.client_uuid', '', true);
+      if p_client_uuid is null then
+        raise;
+      end if;
+      select id into v_existing
+      from public.sales_rep_visits
+      where company_id = p_company_id
+        and client_uuid = p_client_uuid
+      limit 1;
+      if v_existing is null then
+        raise;
+      end if;
+      return v_existing;
+  end;
 end;
 $$;
 
-comment on function public.create_rep_visit(uuid, uuid, uuid, text, text, double precision, double precision, uuid) is
+comment on function public.create_rep_visit(uuid, uuid, uuid, text, text, numeric, numeric, uuid) is
   'تسجيل زيارة من تطبيق المندوب. تمرير p_client_uuid بيخلي الإرسال المتكرر يرجّع نفس الزيارة.';
 
-revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, double precision, double precision) from public;
-revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, double precision, double precision) from authenticated;
-revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, double precision, double precision) from anon;
-grant execute on function public.create_rep_visit(uuid, uuid, uuid, text, text, double precision, double precision, uuid) to authenticated;
+revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, numeric, numeric) from public;
+revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, numeric, numeric) from authenticated;
+revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, numeric, numeric) from anon;
+grant execute on function public.create_rep_visit(uuid, uuid, uuid, text, text, numeric, numeric, uuid) to authenticated;
 
 
 -- ============================================================================
@@ -443,5 +484,9 @@ grant select on public.offline_review_items to authenticated;
 
 -- 6.ج) إن الإدخال العادي لسه شغال (من غير client_uuid)
 -- select public.create_rep_customer('<company_id>'::uuid, 'عميل من غير مفتاح');
+
+-- الأسماء والتوقيعات اتغيرت، فكاش PostgREST لازم يتقرأ من جديد عشان
+-- التطبيق يشوف create_rep_customer بالشكل الجديد.
+notify pgrst, 'reload schema';
 
 commit;

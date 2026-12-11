@@ -68,6 +68,14 @@ class PosRepository {
   final SupabaseClient _client;
   PosRepository(this._client);
 
+  /// مفتاح نسخة الجهاز من الأصناف. بيتكتب في نفس المكان اللي بيتقري منه،
+  /// والتحميل المسبق بيتأكد بيه إن النسخة اتحفظت فعلًا.
+  static String catalogueKey(String companyId, String branchId) =>
+      'pos.catalogue.$companyId.$branchId';
+
+  /// مفتاح نسخة الجهاز من العملاء.
+  static String customersKey(String companyId) => 'pos.customers.$companyId';
+
   /// The catalogue the POS sells from.
   ///
   /// Read through the device's copy: with no network the rep still gets the
@@ -78,7 +86,7 @@ class PosRepository {
     final SnapshotCache cache = await LocalSnapshots.instance();
     final CachedResult<Object?> result = await loadJsonCached(
       cache: cache,
-      key: 'pos.catalogue.$companyId.$branchId',
+      key: catalogueKey(companyId, branchId),
       what: 'الأصناف',
       fetch: () => _client.rpc('get_pos_catalogue', params: {
         'p_company_id': companyId,
@@ -102,7 +110,7 @@ class PosRepository {
     final SnapshotCache cache = await LocalSnapshots.instance();
     final CachedResult<Object?> result = await loadJsonCached(
       cache: cache,
-      key: 'pos.customers.$companyId',
+      key: customersKey(companyId),
       what: 'العملاء',
       fetch: () => _client.rpc('get_pos_customers', params: {
         'p_company_id': companyId,

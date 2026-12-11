@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/local/snapshot_cache.dart';
 import '../../data/collections_repository.dart';
 import '../../domain/collection_models.dart';
 import '../widgets/new_payment_sheet.dart';
@@ -12,10 +13,15 @@ import '../../../../core/errors/user_message.dart';
 class CollectionsPage extends StatefulWidget {
   final String companyId;
   final String salesRepId;
+
+  /// اختبارات بس: مستودع بيرد بدل العميل الحي.
+  final CollectionsRepository? repository;
+
   const CollectionsPage({
     super.key,
     required this.companyId,
     required this.salesRepId,
+    this.repository,
   });
 
   @override
@@ -31,10 +37,14 @@ class _CollectionsPageState extends State<CollectionsPage> {
   String? _error;
   List<CollectionEntry> _entries = const [];
 
+  /// آخر تحديث، ولو البيانات من نسخة الجهاز الشاشة بتقول.
+  DateTime? _savedAt;
+  bool _fromCache = false;
+
   @override
   void initState() {
     super.initState();
-    _repo = CollectionsRepository(Supabase.instance.client);
+    _repo = widget.repository ?? CollectionsRepository(Supabase.instance.client);
     _load();
   }
 
@@ -59,7 +69,8 @@ class _CollectionsPageState extends State<CollectionsPage> {
     });
     try {
       final (from, to) = _range();
-      final entries = await _repo.listCollections(
+      final CachedResult<List<CollectionEntry>> result =
+          await _repo.listCollections(
         companyId: widget.companyId,
         salesRepId: widget.salesRepId,
         from: from,
@@ -67,7 +78,9 @@ class _CollectionsPageState extends State<CollectionsPage> {
       );
       if (!mounted) return;
       setState(() {
-        _entries = entries;
+        _entries = result.data;
+        _savedAt = result.savedAt;
+        _fromCache = result.fromCache;
         _loading = false;
       });
     } catch (e) {
@@ -120,6 +133,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
                 _load();
               },
             ),
+            if (_fromCache) _SnapshotNote(savedAt: _savedAt),
             Expanded(child: _buildBody()),
           ],
         ),
@@ -421,4 +435,46 @@ class _C {
   static const text = Color(0xFF1A1A1A);
   static const textSecondary = Color(0xFF757575);
   static const bg = Color(0xFFFAFAFA);
+}
+
+/// «دي نسخة الجهاز» — التحصيل بيتقرا من آخر تحديث ناجح، مش لحظة الفتح.
+class _SnapshotNote extends StatelessWidget {
+  const _SnapshotNote({required this.savedAt});
+
+  final DateTime? savedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final DateTime? at = savedAt;
+    final String when = at == null
+        ? 'آخر تحديث غير معروف'
+        : 'آخر تحديث ${at.day.toString().padLeft(2, '0')}/'
+            '${at.month.toString().padLeft(2, '0')} الساعة '
+            '${at.hour.toString().padLeft(2, '0')}:'
+            '${at.minute.toString().padLeft(2, '0')}';
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFDBA74)),
+      ),
+      child: Row(children: <Widget>[
+        const Icon(Icons.cloud_off, size: 16, color: Color(0xFFB45309)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'مفيش اتصال — دي نسخة الجهاز ($when).',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFFB45309),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
 }

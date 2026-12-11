@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_pos_printer_platform_image_3/flutter_pos_printer_platform_image_3.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../../core/printing/company_logo.dart';
 import '../../../pos/domain/pos_models.dart' show PaymentEntry;
 import '../../data/invoice_settings_repository.dart';
 import '../../domain/receipt_settlement.dart';
@@ -95,6 +96,8 @@ class DirectInvoicePrinter {
           repName: repName,
           settlement: settlement,
           payments: payments,
+          // نفس الشعار اللي في الـPDF، فوق اسم الشركة زي حسابي.
+          logoBytes: await CompanyLogo.load(settings.logoUrl),
         ),
         is58mm: settings.is58mm,
       );

@@ -1,5 +1,6 @@
 // lib/features/sales/presentation/widgets/receipt_raster.dart
 
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
@@ -78,12 +79,23 @@ class ReceiptRaster {
     String? fontFamily,
     ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
+    Uint8List? logoBytes,
+    double pixelRatio = 1.0,
   }) async {
     await _ensureFonts(fontFamily);
 
     final int width = settings.is58mm ? dots58 : dots80;
+    final ui.Image? logo = logoBytes == null || logoBytes.isEmpty
+        ? null
+        : await _decodeImage(logoBytes);
+
     final ui.PictureRecorder recorder = ui.PictureRecorder();
     final ui.Canvas canvas = ui.Canvas(recorder);
+    // الـPDF بيطلب نفس الرسم بدقة أعلى من دقة الطابعة، فالرسم كله بيتعمل
+    // بمقياس واحد قبل التسجيل عشان يفضل حاد مش صورة مكبّرة.
+    if (pixelRatio != 1.0) {
+      canvas.scale(pixelRatio);
+    }
     final _Painter painter = _Painter(
       canvas: canvas,
       paperWidthDots: width,
@@ -102,9 +114,25 @@ class ReceiptRaster {
       receipt:
           settlement ?? ReceiptSettlement.simple(collected: sale.paidAmount),
       payments: payments,
+      logo: logo,
     );
+    logo?.dispose();
 
-    return _toImage(recorder, width, painter.totalHeight);
+    return _toImage(
+      recorder,
+      (width * pixelRatio).round(),
+      painter.totalHeight * pixelRatio,
+    );
+  }
+
+  static Future<ui.Image?> _decodeImage(Uint8List bytes) async {
+    try {
+      final ui.Codec codec = await ui.instantiateImageCodec(bytes);
+      final ui.FrameInfo info = await codec.getNextFrame();
+      return info.image;
+    } on Object {
+      return null;
+    }
   }
 
   /// The paper the settings page prints to check the printer and the Arabic.
@@ -214,6 +242,7 @@ class _Painter {
     required ReceiptSettlement receipt,
     String? repName,
     List<PaymentEntry>? payments,
+    ui.Image? logo,
   }) {
     _currency = settings.showCurrencySymbol ? 'ج.م' : '';
     canvas.drawRect(
@@ -221,6 +250,11 @@ class _Painter {
       Paint()..color = const Color(0xFFFFFFFF),
     );
     _y = _paddingTop;
+
+    if (logo != null) {
+      _logo(logo);
+      _gap(_sectionGap * 0.5);
+    }
 
     _header(
       companyName: companyName,
@@ -293,6 +327,27 @@ class _Painter {
 
     _gap(_sectionGap);
     _chip('فاتورة مبيعات', fontSize: _font(20));
+  }
+
+  /// شعار الشركة فوق الاسم، بنفس هندسة حسابي: 70% من عرض الورق وبحد أقصى
+  /// 180 نقطة ارتفاع، عشان الشعار الطويل ما يبلعش الفاتورة.
+  void _logo(ui.Image logo) {
+    final double targetW = _contentWidth * 0.70;
+    final double ratio = logo.height / logo.width;
+    final double naturalH = targetW * ratio;
+    final double maxH = 180 * _scale;
+    final double targetH = naturalH > maxH ? maxH : naturalH;
+    final double finalW = targetH / ratio;
+    final double x = _paddingH + (_contentWidth - finalW) / 2;
+
+    canvas.drawImageRect(
+      logo,
+      Rect.fromLTWH(0, 0, logo.width.toDouble(), logo.height.toDouble()),
+      Rect.fromLTWH(x, _y, finalW, targetH),
+      Paint()..filterQuality = FilterQuality.high,
+    );
+
+    _y += targetH;
   }
 
   // ─── Invoice data ──────────────────────────────────────────────────────

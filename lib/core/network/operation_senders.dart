@@ -7,6 +7,8 @@
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../local/snapshot_cache.dart';
+import '../local/snapshot_keys.dart';
 import '../utils/logger.dart';
 import 'operation_processor.dart';
 import 'pending_operation.dart';
@@ -33,6 +35,9 @@ class SupabaseOperationSender implements PendingOperationSender {
         return 'create_stock_request';
       case PendingOperationType.offlineCustomerPayment:
         return 'create_offline_customer_payment';
+      case PendingOperationType.shiftOpen:
+        // مش RPC: صف في جدول shifts، وبيتكتب في [_sendShiftOpen].
+        throw StateError('فتح الوردية بيتبعت كصف في جدول، مش RPC.');
     }
   }
 
@@ -50,11 +55,19 @@ class SupabaseOperationSender implements PendingOperationSender {
       case PendingOperationType.visit:
       case PendingOperationType.stockRequest:
         return false;
+      case PendingOperationType.shiftOpen:
+        // الحماية هنا في السيرفر قبل الإرسال: مفيش وردية مفتوحة تانية.
+        return true;
     }
   }
 
   @override
   Future<void> send(PendingOperation operation) async {
+    if (operation.type == PendingOperationType.shiftOpen) {
+      await _sendShiftOpen(operation);
+      return;
+    }
+
     final String rpc = rpcFor(operation.type);
     final Map<String, dynamic> params =
         operation.payload.map((k, v) => MapEntry(k, v));
@@ -73,5 +86,63 @@ class SupabaseOperationSender implements PendingOperationSender {
       }
       rethrow;
     }
+  }
+
+  /// فتح الوردية صف في `shifts`، مش RPC.
+  ///
+  /// إعادة المحاولة بعد تايم أوت ما ينفعش تفتح درج تاني: قبل الإرسال بنشوف
+  /// إذا كانت فيه وردية مفتوحة لنفس المستخدم — لو فيه، العملية خلصت خلاص
+  /// وبنرجّع معرّفها.
+  Future<void> _sendShiftOpen(PendingOperation operation) async {
+    final Object? userId = operation.payload['user_id'];
+    if (userId is! String) {
+      throw StateError('طلب فتح وردية من غير user_id.');
+    }
+
+    final dynamic open = await _client
+        .from('shifts')
+        .select('id')
+        .eq('company_id', operation.companyId)
+        .eq('user_id', userId)
+        .eq('status', 'open')
+        .limit(1);
+
+    if ((open as List).isNotEmpty) {
+      // الوردية اتفتحت في محاولة سابقة (تايم أوت بعد ما السيرفر كتبها):
+      // العملية خلصت، وبنحدّث نسخة الجهاز بالمعرّف الحقيقي.
+      final Object? existing = (open.first as Map)['id'];
+      await _rememberOpenShift(operation, existing is String ? existing : null);
+      return;
+    }
+
+    final dynamic inserted = await _client
+        .from('shifts')
+        .insert(operation.payload)
+        .select('id')
+        .single();
+    final Object? id = (inserted as Map)['id'];
+    await _rememberOpenShift(operation, id is String ? id : null);
+  }
+
+  /// نسخة الجهاز من الوردية المفتوحة بتتحدث بالصف الحقيقي بعد ما السيرفر
+  /// يقبله، عشان الشاشة تعرض الوردية بمعرّفها الرسمي بدل المحلي.
+  Future<void> _rememberOpenShift(
+    PendingOperation operation,
+    String? id,
+  ) async {
+    final Object? userId = operation.payload['user_id'];
+    if (userId is! String) return;
+    final SnapshotCache cache = await LocalSnapshots.instance();
+    await cache.write(
+      SnapshotKeys.openShift(operation.companyId, userId),
+      <String, Object?>{
+        ...operation.payload,
+        if (id != null) 'id': id,
+        'opened_at': DateTime.now().toIso8601String(),
+      },
+    );
+    await cache.clear(
+      SnapshotKeys.recentShifts(operation.companyId, userId, 20),
+    );
   }
 }

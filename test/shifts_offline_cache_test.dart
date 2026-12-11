@@ -20,10 +20,10 @@ SupabaseClient _client() => SupabaseClient(
 
 /// قراءة من نسخة الجهاز: النت قاطع، والبيانات اللي عندنا من آخر مرة.
 class _CachedRepo extends ShiftsRepository {
-  _CachedRepo({this.open, this.history = const <Shift>[]}) : super(_client());
+  _CachedRepo({this.open}) : super(_client());
 
   final Shift? open;
-  final List<Shift> history;
+  final List<Shift> history = const <Shift>[];
   final DateTime savedAt = DateTime(2026, 12, 11, 9, 15);
 
   @override

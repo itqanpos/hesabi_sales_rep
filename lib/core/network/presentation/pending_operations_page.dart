@@ -334,6 +334,8 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
         return 'طلب بضاعة';
       case PendingOperationType.offlineCustomerPayment:
         return 'دفعة رصيد عميل';
+      case PendingOperationType.shiftOpen:
+        return 'فتح وردية';
     }
   }
 }

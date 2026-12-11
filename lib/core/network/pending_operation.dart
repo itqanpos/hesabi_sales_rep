@@ -20,6 +20,7 @@ enum PendingOperationType {
   visit,
   stockRequest,
   offlineCustomerPayment,
+  shiftOpen,
 }
 
 /// Lifecycle state of a queued operation.

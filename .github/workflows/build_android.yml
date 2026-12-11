@@ -317,7 +317,11 @@ jobs:
             }
           }
 
+          // Project-level repositories only for the main build: an included
+          // build (the Flutter plugin loader) can be configured to refuse
+          // project repositories, and adding one there fails the build.
           gradle.beforeProject { project ->
+            if (project.gradle.parent != null) return
             project.buildscript.repositories.maven {
               name = 'GoogleMavenCentralMirror'
               url = mirrorUrl

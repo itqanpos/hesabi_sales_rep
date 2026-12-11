@@ -15,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/network/offline_queue.dart';
 import '../data/shifts_repository.dart';
 import '../domain/shift_models.dart';
+import '../../../core/errors/user_message.dart';
 
 /// يتأكد إن للمستخدم وردية مفتوحة النهاردة.
 /// بيرجع `true` لما الحركة تسمح تكمل، و`false` لما المستخدم يقف أو يقفل.
@@ -33,7 +34,7 @@ Future<bool> ensureShiftOpen(
         .data;
   } on Object catch (error) {
     if (context.mounted) {
-      _snack(context, 'تعذّر قراءة الوردية: $error', isError: true);
+      _snack(context, 'تعذّر قراءة الوردية: ${userMessage(error)}', isError: true);
     }
     return false;
   }

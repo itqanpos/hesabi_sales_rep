@@ -6,6 +6,7 @@ import '../../../sales/data/invoice_settings_repository.dart';
 import '../../../sales/presentation/widgets/bluetooth_printer_service.dart';
 import '../../../sales/presentation/widgets/direct_invoice_printer.dart';
 import '../../domain/settings_models.dart';
+import '../../../../core/errors/user_message.dart';
 
 class _C {
   static const primary = Color(0xFF00897B);
@@ -112,7 +113,7 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessage(e);
         _loading = false;
       });
     }
@@ -132,7 +133,7 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _snack('فشل الحفظ: $e', isError: true);
+      _snack('فشل الحفظ: ${userMessage(e)}', isError: true);
     }
   }
 

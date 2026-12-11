@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../data/returns_repository.dart';
 import '../../domain/return_models.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
+import '../../../../core/errors/user_message.dart';
 
 class NewReturnSheet extends StatefulWidget {
   final String companyId;
@@ -196,7 +197,7 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingSales = false);
-      _snack('تعذر تحميل الفواتير: $e', isError: true);
+      _snack('تعذر تحميل الفواتير: ${userMessage(e)}', isError: true);
     }
   }
 
@@ -220,7 +221,7 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingItems = false);
-      _snack('تعذر تحميل بنود الفاتورة: $e', isError: true);
+      _snack('تعذر تحميل بنود الفاتورة: ${userMessage(e)}', isError: true);
     }
   }
 
@@ -261,7 +262,7 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingProducts = false);
-      _snack('تعذر تحميل المنتجات: $e', isError: true);
+      _snack('تعذر تحميل المنتجات: ${userMessage(e)}', isError: true);
     }
   }
 
@@ -369,7 +370,7 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _snack('فشل الحفظ: $e', isError: true);
+      _snack('فشل الحفظ: ${userMessage(e)}', isError: true);
     }
   }
 
@@ -1742,7 +1743,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessage(e);
         _loading = false;
       });
     }

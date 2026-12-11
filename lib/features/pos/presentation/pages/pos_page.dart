@@ -27,6 +27,7 @@ import '../widgets/pos_results_list.dart';
 import '../widgets/pos_search_field.dart';
 import '../widgets/pos_unit_selector_sheet.dart';
 import 'pos_barcode_scanner_page.dart';
+import '../../../../core/errors/user_message.dart';
 
 enum _PostSaleAction { later, print, share }
 
@@ -210,7 +211,7 @@ class _PosPageState extends State<PosPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessage(e);
         _loading = false;
       });
     }
@@ -463,7 +464,7 @@ class _PosPageState extends State<PosPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      _snack('فشلت الطباعة: $e');
+      _snack('فشلت الطباعة: ${userMessage(e)}');
     }
   }
 
@@ -496,7 +497,7 @@ class _PosPageState extends State<PosPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      _snack('فشلت المشاركة: $e');
+      _snack('فشلت المشاركة: ${userMessage(e)}');
     }
   }
 

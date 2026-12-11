@@ -1,0 +1,73 @@
+// lib/core/errors/user_message.dart
+
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../local/snapshot_cache.dart';
+import '../network/operation_processor.dart';
+
+/// رسالة عربي قصيرة للمستخدم بدل نص الاستثناء.
+///
+/// القاعدة: الشاشة ما بتعرضش اسم استثناء ولا host ولا URL ولا errno. المندوب
+/// واقف في الشارع وعايز يعرف يعمل إيه، مش يقرا تفاصيل الشبكة. التفاصيل
+/// بتتسجل في اللوج (AppLogger) وبس.
+const String _offline = 'مفيش اتصال. البيانات المحفوظة على الجهاز شغالة، '
+    'والجديد هيتزامن لما النت يرجع.';
+
+String userMessage(Object error) {
+  if (error is SnapshotMissingException) {
+    return 'مفيش اتصال، ومعندناش نسخة محفوظة من «${error.what}» على الجهاز. '
+        'افتح النت مرة واحدة عشان البيانات تتحفظ.';
+  }
+
+  if (error is AuthException) return 'لازم تسجل دخول من جديد.';
+
+  if (error is PostgrestException) {
+    final String? business = _businessMessage(error);
+    if (business != null) return business;
+
+    final String? code = error.code;
+    if (code == '23505') return 'مسجل قبل كده.';
+    if (code != null && code.startsWith('42501')) {
+      return 'مالكش صلاحية للحركة دي.';
+    }
+    if (code != null && code.startsWith('23')) {
+      return 'البيانات مش متوافقة مع اللي على السيرفر. حدّث وجرّب تاني.';
+    }
+    if (code == null || code.isEmpty || code.startsWith('5')) {
+      return 'السيرفر مش رادّ دلوقتي. جرّب تاني بعد شوية.';
+    }
+    return 'السيرفر ما قدرش ينفذ الطلب. جرّب تاني، ولو اتكرر كلّم المسؤول.';
+  }
+
+  if (error is TimeoutException) return _offline;
+  if (OperationProcessor.isTransientError(error)) return _offline;
+
+  return 'حصل خطأ غير متوقع. جرّب تاني.';
+}
+
+/// رسالة [action] اللي فشلت + السبب: «مقدرناش نحفظ — مفيش اتصال…».
+String userMessageFor(Object error, {String? action}) {
+  final String reason = userMessage(error);
+  if (action == null || action.isEmpty) return reason;
+  return '$action — $reason';
+}
+
+/// رسائل السيرفر التجارية اللي الداتابيز بتطلعها عربي ومقصودة للمستخدم
+/// (مثل «الوردية مطلوبة»)، بنمررها بس لو فعلاً عربي وقصيرة ومفهومة. أي حاجة
+/// تانية بتبقى رسالة عامة، عشان ما يتسرّبش نص تقني للشاشة.
+String? _businessMessage(PostgrestException error) {
+  final String message = error.message.trim();
+  if (message.isEmpty || message.length > 140) return null;
+  if (!RegExp(r'[\u0600-\u06FF]').hasMatch(message)) return null;
+  final String lower = message.toLowerCase();
+  if (lower.contains('http') ||
+      lower.contains('errno') ||
+      lower.contains('exception') ||
+      lower.contains('select=') ||
+      lower.contains('rest/v1')) {
+    return null;
+  }
+  return message;
+}

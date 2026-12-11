@@ -9,6 +9,7 @@ import '../../data/customers_repository.dart';
 import '../../domain/customer_models.dart';
 import '../widgets/add_customer_sheet.dart';
 import '../widgets/customer_balance_label.dart';
+import '../../../../core/errors/user_message.dart';
 
 class _C {
   static const primary = Color(0xFF00897B);
@@ -121,7 +122,7 @@ class _CustomersPageState extends State<CustomersPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessage(e);
         _loading = false;
       });
     }

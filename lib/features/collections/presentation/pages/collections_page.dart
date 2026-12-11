@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/collections_repository.dart';
 import '../../domain/collection_models.dart';
 import '../widgets/new_payment_sheet.dart';
+import '../../../../core/errors/user_message.dart';
 
 class CollectionsPage extends StatefulWidget {
   final String companyId;
@@ -72,7 +73,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessage(e);
         _loading = false;
       });
     }

@@ -9,6 +9,7 @@ import '../../domain/receipt_settlement.dart';
 import '../../domain/sales_models.dart';
 import 'direct_invoice_printer.dart';
 import 'invoice_pdf_builder.dart';
+import '../../../../core/errors/user_message.dart';
 
 class InvoicePrinter {
   static const _C_primary = Color(0xFF00897B);
@@ -125,7 +126,7 @@ class InvoicePrinter {
     } catch (e) {
       if (!context.mounted) return;
       Navigator.of(context).pop();
-      _snack(context, 'تعذر الطباعة: $e');
+      _snack(context, 'تعذر الطباعة: ${userMessage(e)}');
     }
   }
 
@@ -169,7 +170,7 @@ class InvoicePrinter {
     } catch (e) {
       if (!context.mounted) return;
       Navigator.of(context).pop();
-      _snack(context, 'تعذر المشاركة: $e');
+      _snack(context, 'تعذر المشاركة: ${userMessage(e)}');
     }
   }
 

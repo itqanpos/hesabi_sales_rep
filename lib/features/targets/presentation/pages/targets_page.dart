@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/targets_repository.dart';
 import '../../domain/targets_models.dart';
+import '../../../../core/errors/user_message.dart';
 
 class TargetsPage extends StatefulWidget {
   final String companyId;
@@ -61,7 +62,7 @@ class _TargetsPageState extends State<TargetsPage>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessage(e);
         _loading = false;
       });
     }

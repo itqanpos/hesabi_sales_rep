@@ -15,6 +15,7 @@ import '../../data/invoice_settings_repository.dart';
 import '../widgets/invoice_printer.dart';
 import 'device_invoices_page.dart';
 import '../widgets/invoice_totals_card.dart';
+import '../../../../core/errors/user_message.dart';
 
 class _C {
   static const primary       = Color(0xFF00897B);
@@ -108,7 +109,7 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
       setState(() { _sales = sales; _loading = false; });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _error = e.toString(); _loading = false; });
+      setState(() { _error = userMessage(e); _loading = false; });
     }
   }
 
@@ -590,7 +591,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() { _error = e.toString(); _loading = false; });
+      setState(() { _error = userMessage(e); _loading = false; });
     }
   }
 

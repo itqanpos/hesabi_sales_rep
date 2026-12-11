@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/reports_repository.dart';
 import '../../domain/report_models.dart';
+import '../../../../core/errors/user_message.dart';
 
 class ReportsPage extends StatefulWidget {
   final String companyId;
@@ -88,7 +89,7 @@ class _ReportsPageState extends State<ReportsPage>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessage(e);
         _loading = false;
       });
     }

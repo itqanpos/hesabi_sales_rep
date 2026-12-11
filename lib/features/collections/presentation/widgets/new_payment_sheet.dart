@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../data/collections_repository.dart';
 import '../../domain/collection_models.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
+import '../../../../core/errors/user_message.dart';
 
 class NewPaymentSheet extends StatefulWidget {
   final String companyId;
@@ -70,7 +71,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _customersError = e.toString();
+        _customersError = userMessage(e);
         _loadingCustomers = false;
       });
     }
@@ -99,7 +100,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
         _invoices = const [];
         _loadingInvoices = false;
       });
-      _snack('تعذر تحميل الفواتير: $e', isError: true);
+      _snack('تعذر تحميل الفواتير: ${userMessage(e)}', isError: true);
     }
   }
 
@@ -146,7 +147,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _snack('فشل الحفظ: $e', isError: true);
+      _snack('فشل الحفظ: ${userMessage(e)}', isError: true);
     }
   }
 

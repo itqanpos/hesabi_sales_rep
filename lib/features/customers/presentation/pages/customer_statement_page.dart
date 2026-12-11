@@ -8,6 +8,7 @@ import '../../../sales/data/invoice_settings_repository.dart';
 import '../../data/customers_repository.dart';
 import '../../domain/customer_models.dart';
 import '../widgets/statement_pdf_builder.dart';
+import '../../../../core/errors/user_message.dart';
 
 class _C {
   static const primary = Color(0xFF00897B);
@@ -143,7 +144,7 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessage(e);
         _loading = false;
       });
     }
@@ -180,7 +181,7 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('فشل الطباعة: $e'), backgroundColor: _C.danger),
+            content: Text('فشل الطباعة: ${userMessage(e)}'), backgroundColor: _C.danger),
       );
     }
   }

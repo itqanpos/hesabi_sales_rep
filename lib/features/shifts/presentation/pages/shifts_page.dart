@@ -10,6 +10,7 @@ import '../../../../core/network/offline_queue.dart';
 import '../../data/shifts_repository.dart';
 import '../../domain/shift_models.dart';
 import '../shift_sheets.dart';
+import '../../../../core/errors/user_message.dart';
 
 /// شاشة الوردية: ورديتك دلوقتي، افتحها أو اقفلها بمعدود وفرق، وآخر الورديات
 /// بالمتوقع والمعدود والفرق.
@@ -95,7 +96,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
       asOf = result.savedAt;
       fromCache = result.fromCache;
     } on Object catch (error) {
-      currentError = '$error';
+      currentError = userMessage(error);
     }
 
     String? historyError;
@@ -109,7 +110,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
       asOf ??= result.savedAt;
       fromCache = fromCache || result.fromCache;
     } on Object catch (error) {
-      historyError = '$error';
+      historyError = userMessage(error);
     }
 
     if (!mounted) return;
@@ -172,7 +173,6 @@ class _ShiftsPageState extends State<ShiftsPage> {
                       message: 'مش عارفين إذا كانت فيه وردية مفتوحة ولا لأ. '
                           'اتأكد من الشبكة وجرّب تاني، وما تفتحش وردية جديدة '
                           'قبل ما تتأكد.',
-                      detail: _currentError!,
                       onRetry: _load,
                     )
                   else
@@ -195,7 +195,6 @@ class _ShiftsPageState extends State<ShiftsPage> {
                       title: 'تعذّر تحميل آخر الورديات',
                       message: 'اللي تحت آخر حاجة معروفة قبل الخطأ، وممكن '
                           'تكون قديمة.',
-                      detail: _historyError!,
                       onRetry: _load,
                     ),
                     if (_history.isNotEmpty) const SizedBox(height: 8),
@@ -349,13 +348,11 @@ class _StatusErrorCard extends StatelessWidget {
   const _StatusErrorCard({
     required this.title,
     required this.message,
-    required this.detail,
     required this.onRetry,
   });
 
   final String title;
   final String message;
-  final String detail;
   final Future<void> Function() onRetry;
 
   @override
@@ -388,13 +385,6 @@ class _StatusErrorCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(message, style: const TextStyle(fontSize: 13)),
-          const SizedBox(height: 6),
-          Text(
-            detail,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
-          ),
           const SizedBox(height: 8),
           TextButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
         ],

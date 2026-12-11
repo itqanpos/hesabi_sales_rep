@@ -150,6 +150,17 @@ void main() {
     expect(list.first.clientUuid, 'u${LocalInvoices.maxPerCompany + 4}');
   });
 
+  test('بيعة رفضها السيرفر بتتشال من الجهاز', () async {
+    final LocalInvoices store = await _fresh();
+    await store.save(_invoice(clientUuid: 'a'));
+    await store.save(_invoice(clientUuid: 'b'));
+
+    await store.remove('a');
+
+    expect(store.list('c1').map((LocalInvoice i) => i.clientUuid), <String>['b']);
+    expect(store.byClientUuid('a'), isNull);
+  });
+
   test('سجل تالف ما بيوقفش البيع', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'hesabi.rep.local_invoices.v1': 'not json',

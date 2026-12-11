@@ -123,8 +123,12 @@ class _DeviceInvoicesPageState extends State<DeviceInvoicesPage> {
   /// والسيرفر رد إنها موجودة) بنقراه من السيرفر مرة واحدة وبنخزنه.
   Future<void> _fillOfficialNumbers() async {
     final LocalInvoices store = await LocalInvoices.instance();
-    final SalesHistoryRepository repo =
-        SalesHistoryRepository(Supabase.instance.client);
+    final SalesHistoryRepository repo;
+    try {
+      repo = SalesHistoryRepository(Supabase.instance.client);
+    } on Object catch (_) {
+      return;
+    }
 
     for (final LocalInvoice invoice in _invoices) {
       if (invoice.isPending) continue;

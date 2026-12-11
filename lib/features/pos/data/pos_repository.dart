@@ -216,6 +216,21 @@ class PosRepository {
     );
     await queue.enqueue(operation);
 
+    // الفاتورة على الجهاز بتتسجل قبل ما نكلّم السيرفر — لو التطبيق مات
+    // والإرسال في الطريق، الفاتورة موجودة والجهاز يقدر يطبعها. ولو السيرفر
+    // رفض البيعة نفسها، بنشيلها تاني تحت.
+    final SaleDetail? localDetail = buildLocalDetail?.call(clientUuid, localRef);
+    if (localDetail != null) {
+      await invoices.save(
+        LocalInvoice.fromDetail(
+          localDetail,
+          companyId: companyId,
+          localRef: localRef,
+          isPending: true,
+        ),
+      );
+    }
+
     String saleId;
     bool isPending = false;
     try {
@@ -228,26 +243,16 @@ class PosRepository {
         // الخادم رفض البيعة نفسها (مخزون مش كفاية، صلاحيات، قيد). البيعة
         // محصلتش، فمش بنحطها في الطابور — بنشيلها وبنطلّع الغلط للكاشير.
         await queue.remove(clientUuid);
+        await invoices.remove(clientUuid);
         rethrow;
       }
       saleId = clientUuid;
       isPending = true;
     }
 
-    // ─── الفاتورة على الجهاز ───
-    // بتتسجل سواء البيعة وصلت على طول أو استنت في الطابور، عشان تتعاد
-    // طباعتها في الحالتين.
-    final SaleDetail? localDetail = buildLocalDetail?.call(clientUuid, localRef);
-    if (localDetail != null) {
-      await invoices.save(
-        LocalInvoice.fromDetail(
-          localDetail,
-          companyId: companyId,
-          localRef: localRef,
-          isPending: isPending,
-          saleId: isPending ? null : saleId,
-        ),
-      );
+    // البيعة وصلت على طول: الفاتورة اللي على الجهاز بقت متزامنة بمعرّفها.
+    if (!isPending && localDetail != null) {
+      await invoices.markSynced(clientUuid, saleId: saleId);
     }
 
     // ─── تسجيل الزيادة على رصيد العميل ───

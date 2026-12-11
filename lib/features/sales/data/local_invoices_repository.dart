@@ -101,6 +101,14 @@ class LocalInvoices {
     return updated;
   }
 
+  /// لما البيعة نفسها تترفض من السيرفر (مش مشكلة نت): الفاتورة اتشالت من
+  /// الطابور، فلازم تتشال من الجهاز كمان عشان ما تفضلش «في الطابور» للأبد.
+  Future<void> remove(String clientUuid) async {
+    final List<LocalInvoice> all = _all()
+      ..removeWhere((LocalInvoice inv) => inv.clientUuid == clientUuid);
+    await _write(all);
+  }
+
   Future<void> clear() async => _prefs.remove(_storeKey);
 
   // ---------------------------------------------------------------------------

@@ -2,8 +2,9 @@
 -- Migration 06 — كتابة أوفلاين لتطبيق المندوب (rep app offline writes)
 -- ============================================================================
 --
--- ⚠️ الملف ده مش مطبَّق. محمد هو اللي يشغّله بعد المراجعة، وشغّله كوحدة واحدة
---    (begin/commit في الآخر) عشان أي خطأ يرجّع كل حاجة.
+-- ✅ اتطبَّق على production (11 ديسمبر 2026) كوحدة واحدة.
+--    الملف بيفضل idempotent: أي تعديل جواه بعد كده بيتشغّل على الداتابيز
+--    الحية بنفس الطريقة (begin/commit في الآخر عشان أي خطأ يرجّع كل حاجة).
 --
 -- ليه الملف ده: التطبيق بيبعت العملية اللي اتعملت من غير نت لما النت يرجع،
 -- وبيرجع يبعتها تاني لو مش متأكد إنها وصلت. البيعة عندها client_uuid على
@@ -300,6 +301,11 @@ comment on function public.create_rep_customer(uuid, text, text, text, uuid) is
 revoke all on function public.create_rep_customer_inner(uuid, text, text, text) from public;
 revoke all on function public.create_rep_customer_inner(uuid, text, text, text) from authenticated;
 revoke all on function public.create_rep_customer_inner(uuid, text, text, text) from anon;
+-- PostgreSQL grants EXECUTE on a new function to PUBLIC by default, and the
+-- grant above only adds `authenticated`; it does not take the default away.
+-- Without these revokes an anonymous caller could reach the wrapper, which is
+-- security definer.
+revoke all on function public.create_rep_customer(uuid, text, text, text, uuid) from public, anon;
 grant execute on function public.create_rep_customer(uuid, text, text, text, uuid) to authenticated;
 
 
@@ -406,6 +412,7 @@ comment on function public.create_rep_visit(uuid, uuid, uuid, text, text, numeri
 revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, numeric, numeric) from public;
 revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, numeric, numeric) from authenticated;
 revoke all on function public.create_rep_visit_inner(uuid, uuid, uuid, text, text, numeric, numeric) from anon;
+revoke all on function public.create_rep_visit(uuid, uuid, uuid, text, text, numeric, numeric, uuid) from public, anon;
 grant execute on function public.create_rep_visit(uuid, uuid, uuid, text, text, numeric, numeric, uuid) to authenticated;
 
 

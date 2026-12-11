@@ -473,7 +473,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             subtitle: _printerAddress != null
                 ? Text(
-                    _printerAddress!,
+                    '$_printerAddress — الطباعة بتطلع عليها على طول',
                     style: const TextStyle(
                         fontSize: 11, color: _C.textSecondary),
                   )

@@ -1,12 +1,12 @@
 // lib/features/sales/presentation/widgets/receipt_raster.dart
 
-import 'dart:math' show max;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show ByteData, FontLoader, rootBundle;
 import 'package:image/image.dart' as img;
 
+import '../../../pos/domain/pos_models.dart' show PaymentEntry;
 import '../../data/invoice_settings_repository.dart';
 import '../../domain/receipt_settlement.dart';
 import '../../domain/sales_models.dart';
@@ -20,12 +20,53 @@ import 'print_failure.dart';
 /// also have no reliable Arabic code page, so the receipt is drawn as pixels:
 /// Flutter shapes the Arabic and handles the right-to-left order, and the
 /// printer only receives a bitmap.
+///
+/// The layout is Hesabi's: the same header order, the same boxed invoice title,
+/// the same grid table with the serial column and the subtotal row, the same
+/// boxed totals block, the same dividers, the same Cairo font and the same
+/// Arabic labels. A rep's paper and a cashier's paper have to be one paper.
 class ReceiptRaster {
   const ReceiptRaster._();
 
   /// A 58 mm printer addresses 384 dots across, an 80 mm one 576.
   static const int dots58 = 384;
   static const int dots80 = 576;
+
+  static const String _regularKey = 'CairoReceipt';
+  static const String _boldKey = 'CairoReceiptBold';
+
+  static String? _regularFamily;
+  static String? _boldFamily;
+  static bool _fontsResolved = false;
+
+  /// Registers the bundled Cairo files once. Hesabi draws its receipts with
+  /// the same two files, so the two papers share one typeface.
+  ///
+  /// When the fonts are not in the bundle (unit tests run without the build
+  /// step that downloads them) [fallback] is used instead, and a null family
+  /// means the platform font.
+  static Future<void> _ensureFonts(String? fallback) async {
+    if (_fontsResolved) return;
+    _fontsResolved = true;
+    try {
+      final ByteData regular =
+          await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
+      final ByteData bold =
+          await rootBundle.load('assets/fonts/Cairo-Bold.ttf');
+
+      await (FontLoader(_regularKey)
+            ..addFont(Future<ByteData>.value(regular)))
+          .load();
+      await (FontLoader(_boldKey)..addFont(Future<ByteData>.value(bold)))
+          .load();
+
+      _regularFamily = _regularKey;
+      _boldFamily = _boldKey;
+    } on Object {
+      _regularFamily = fallback;
+      _boldFamily = fallback;
+    }
+  }
 
   static Future<img.Image> invoice({
     required InvoiceSettings settings,
@@ -36,152 +77,65 @@ class ReceiptRaster {
     String? repName,
     String? fontFamily,
     ReceiptSettlement? settlement,
-  }) {
-    // الورق يعرض كل اللي اتقبض: الفاتورة + أي سداد لرصيد قديم. من غير تسوية
-    // بنرجع لمبلغ الفاتورة زي الأول.
-    final ReceiptSettlement receipt =
-        settlement ?? ReceiptSettlement.simple(collected: sale.paidAmount);
-    final double newBalance = receipt.balanceAfter(sale.total);
-    // طرح الأرقام العشرية بيسيب ذرات سالبة زي -1e-14، وبتتطبع «-0.00».
-    final double remaining = newBalance.abs() < 0.005 ? 0 : newBalance;
-    final List<_Block> blocks = <_Block>[
-      _Block.text(companyName, bold: true, scale: 1.5, align: TextAlign.center),
-      if (branchName.trim().isNotEmpty)
-        _Block.text(branchName, align: TextAlign.center),
-      if (companyPhone.trim().isNotEmpty)
-        _Block.text(companyPhone, align: TextAlign.center),
-      const _Block.rule(),
-      _Block.text(
-        'فاتورة مبيعات',
-        bold: true,
-        scale: 1.25,
-        align: TextAlign.center,
-      ),
-      const _Block.rule(),
-      _Block.text('رقم الفاتورة: ${sale.invoiceNumber ?? '—'}'),
-      _Block.text('التاريخ: ${_date(sale.saleDate)}'),
-      if (repName != null && repName.trim().isNotEmpty)
-        _Block.text('المندوب: $repName'),
-      if (sale.customerName.trim().isNotEmpty)
-        _Block.text('العميل: ${sale.customerName}'),
-      const _Block.rule(),
-      const _Block.row(<_Cell>[
-        _Cell('الإجمالي', flex: 3, align: TextAlign.left, bold: true),
-        _Cell('السعر', flex: 3, align: TextAlign.center, bold: true),
-        _Cell('الكمية', flex: 2, align: TextAlign.center, bold: true),
-        _Cell('الصنف', flex: 4, bold: true),
-      ]),
-      const _Block.rule(),
-      for (final line in sale.items)
-        _Block.row(<_Cell>[
-          _Cell(line.lineTotal.toStringAsFixed(2), flex: 3, align: TextAlign.left),
-          _Cell(line.unitPrice.toStringAsFixed(2), flex: 3, align: TextAlign.center),
-          _Cell(_qty(line.quantity), flex: 2, align: TextAlign.center),
-          _Cell(line.productName, flex: 4),
-        ]),
-      const _Block.rule(),
-      _Block.row(<_Cell>[
-        _Cell('إجمالي الفاتورة', flex: 8, bold: true),
-        _Cell(
-          sale.total.toStringAsFixed(2),
-          flex: 4,
-          align: TextAlign.left,
-          bold: true,
-        ),
-      ]),
-      if (receipt.hasPreviousBalance)
-        _Block.row(<_Cell>[
-          _Cell('الرصيد السابق', flex: 8),
-          _Cell(receipt.previousBalance.toStringAsFixed(2),
-              flex: 4, align: TextAlign.left),
-        ]),
-      if (receipt.hasPreviousBalance)
-        _Block.row(<_Cell>[
-          _Cell('المطلوب', flex: 8, bold: true),
-          _Cell(receipt.requiredFor(sale.total).toStringAsFixed(2),
-              flex: 4, align: TextAlign.left, bold: true),
-        ]),
-      _Block.row(<_Cell>[
-        _Cell('المدفوع', flex: 8),
-        _Cell(receipt.collected.toStringAsFixed(2), flex: 4, align: TextAlign.left),
-      ]),
-      if (receipt.hasPreviousBalance || remaining.abs() > 0.001)
-        _Block.row(<_Cell>[
-          _Cell(receipt.hasPreviousBalance ? 'الرصيد الجديد' : 'المتبقي',
-              flex: 8, bold: true),
-          _Cell(remaining.toStringAsFixed(2), flex: 4, align: TextAlign.left, bold: true),
-        ]),
-      if (receipt.hasPendingBalance)
-        _Block.text(
-          'دفعة الرصيد ${receipt.pendingBalance.toStringAsFixed(2)} لسه مش متسجلة على حساب العميل',
-          bold: true,
-          align: TextAlign.center,
-        ),
-      const _Block.rule(),
-      if (settings.receiptFooter.trim().isNotEmpty)
-        _Block.text(settings.receiptFooter, align: TextAlign.center),
-    ];
+    List<PaymentEntry>? payments,
+  }) async {
+    await _ensureFonts(fontFamily);
 
-    return _render(
-      width: settings.is58mm ? dots58 : dots80,
-      blocks: blocks,
-      fontFamily: fontFamily,
+    final int width = settings.is58mm ? dots58 : dots80;
+    final ui.PictureRecorder recorder = ui.PictureRecorder();
+    final ui.Canvas canvas = ui.Canvas(recorder);
+    final _Painter painter = _Painter(
+      canvas: canvas,
+      paperWidthDots: width,
+      settings: settings,
+      regularFamily: _regularFamily,
+      boldFamily: _boldFamily,
     );
+
+    painter.paintInvoice(
+      sale: sale,
+      companyName: companyName,
+      branchName: branchName,
+      companyPhone: companyPhone,
+      repName: repName,
+      // من غير تسوية (إعادة طباعة قديمة) بنرجع لمبلغ الفاتورة زي الأول.
+      receipt:
+          settlement ?? ReceiptSettlement.simple(collected: sale.paidAmount),
+      payments: payments,
+    );
+
+    return _toImage(recorder, width, painter.totalHeight);
   }
 
   /// The paper the settings page prints to check the printer and the Arabic.
   static Future<img.Image> testPage({
     required InvoiceSettings settings,
     String? fontFamily,
-  }) {
-    final List<_Block> blocks = <_Block>[
-      _Block.text(
-        'اختبار الطباعة',
-        bold: true,
-        scale: 1.4,
-        align: TextAlign.center,
-      ),
-      const _Block.rule(),
-      _Block.text('شركة حسابي', bold: true, scale: 1.2, align: TextAlign.center),
-      _Block.text('حجم الورق: ${settings.paperWidth}', align: TextAlign.center),
-      const _Block.rule(),
-      _Block.text(
-        'هذا نص تجريبي لاختبار الطباعة العربية',
-        align: TextAlign.center,
-      ),
-      _Block.text('الفاتورة رقم 1024 — 125.50 ج.م', align: TextAlign.center),
-      _Block.text(
-        'إذا كانت القراءة واضحة، الطباعة تعمل بنجاح.',
-        align: TextAlign.center,
-      ),
-      const _Block.rule(),
-      if (settings.receiptFooter.trim().isNotEmpty)
-        _Block.text(settings.receiptFooter, align: TextAlign.center),
-    ];
-    return _render(
-      width: settings.is58mm ? dots58 : dots80,
-      blocks: blocks,
-      fontFamily: fontFamily,
+  }) async {
+    await _ensureFonts(fontFamily);
+
+    final int width = settings.is58mm ? dots58 : dots80;
+    final ui.PictureRecorder recorder = ui.PictureRecorder();
+    final ui.Canvas canvas = ui.Canvas(recorder);
+    final _Painter painter = _Painter(
+      canvas: canvas,
+      paperWidthDots: width,
+      settings: settings,
+      regularFamily: _regularFamily,
+      boldFamily: _boldFamily,
     );
+    painter.paintTestPage();
+    return _toImage(recorder, width, painter.totalHeight);
   }
 
-  static Future<img.Image> _render({
-    required int width,
-    required List<_Block> blocks,
-    String? fontFamily,
-  }) async {
-    final _Layout layout = _Layout(width: width, fontFamily: fontFamily);
-    final double height = layout.measure(blocks);
-    final ui.PictureRecorder recorder = ui.PictureRecorder();
-    final Canvas canvas = Canvas(recorder);
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, width.toDouble(), height),
-      Paint()..color = const Color(0xFFFFFFFF),
-    );
-    layout.paint(canvas, blocks);
-
+  static Future<img.Image> _toImage(
+    ui.PictureRecorder recorder,
+    int width,
+    double height,
+  ) async {
     final ui.Picture picture = recorder.endRecording();
-    final ui.Image image = await picture.toImage(width, height.ceil());
+    final ui.Image image =
+        await picture.toImage(width, height.ceil().clamp(1, 100000));
     picture.dispose();
     final ByteData? data = await image.toByteData(
       format: ui.ImageByteFormat.png,
@@ -196,178 +150,715 @@ class ReceiptRaster {
     }
     return decoded;
   }
+}
 
-  static String _date(DateTime value) {
-    final String month = value.month.toString().padLeft(2, '0');
-    final String day = value.day.toString().padLeft(2, '0');
-    return '${value.year}/$month/$day';
+// ============================================================================
+// Painter — the same geometry Hesabi's EscPosReceiptBuilder uses, at the same
+// 576-dot reference width, so a 58 mm roll is a scaled copy and not a
+// different design.
+// ============================================================================
+
+class _Painter {
+  _Painter({
+    required this.canvas,
+    required this.paperWidthDots,
+    required this.settings,
+    required this.regularFamily,
+    required this.boldFamily,
+  }) : _scale = paperWidthDots / 576.0;
+
+  final ui.Canvas canvas;
+  final int paperWidthDots;
+  final InvoiceSettings settings;
+  final String? regularFamily;
+  final String? boldFamily;
+
+  final double _scale;
+
+  double _y = 0;
+  String _currency = '';
+
+  static const Color _black = Color(0xFF000000);
+  static const Color _grey = Color(0xFF444444);
+  static const Color _danger = Color(0xFFC62828);
+  static const Color _dividerColor = Color(0xFFAAAAAA);
+
+  double get _fontScale => settings.fontScale.clamp(0.8, 2.5);
+
+  double _font(double base) => base * _fontScale;
+
+  ({String? family, FontWeight weight}) _fontFor({bool emphasized = false}) {
+    if (emphasized) return (family: boldFamily, weight: FontWeight.w700);
+    switch (settings.fontWeight) {
+      case 'bold':
+        return (family: boldFamily, weight: FontWeight.w700);
+      case 'medium':
+        return (family: regularFamily, weight: FontWeight.w600);
+      default:
+        return (family: regularFamily, weight: FontWeight.w400);
+    }
+  }
+
+  double get _paddingTop => 12 * _scale;
+  double get _paddingBottom => 16 * _scale;
+  double get _paddingH => 14 * _scale;
+  double get _sectionGap => 8 * _scale;
+  double get _contentWidth => paperWidthDots - 2 * _paddingH;
+  double get totalHeight => _y + _paddingBottom;
+
+  void paintInvoice({
+    required SaleDetail sale,
+    required String companyName,
+    required String branchName,
+    required String companyPhone,
+    required ReceiptSettlement receipt,
+    String? repName,
+    List<PaymentEntry>? payments,
+  }) {
+    _currency = settings.showCurrencySymbol ? 'ج.م' : '';
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, paperWidthDots.toDouble(), 100000),
+      Paint()..color = const Color(0xFFFFFFFF),
+    );
+    _y = _paddingTop;
+
+    _header(
+      companyName: companyName,
+      branchName: branchName,
+      companyPhone: companyPhone,
+    );
+    _gap(_sectionGap);
+    _meta(sale, repName: repName);
+    _gap(_sectionGap);
+    _doubleDivider();
+    _gap(_sectionGap);
+    _itemsTable(sale);
+    _gap(_sectionGap);
+    _totalsBox(sale, receipt: receipt, payments: payments);
+    _gap(_sectionGap * 1.5);
+    _divider();
+    _gap(_sectionGap);
+    _footer();
+  }
+
+  void paintTestPage() {
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, paperWidthDots.toDouble(), 100000),
+      Paint()..color = const Color(0xFFFFFFFF),
+    );
+    _y = _paddingTop;
+
+    _chip('اختبار الطباعة', fontSize: _font(20));
+    _gap(_sectionGap);
+    _text('شركة حسابي', fontSize: _font(20), emphasized: true, align: TextAlign.center);
+    _gap(_sectionGap);
+    _divider();
+    _gap(_sectionGap);
+    _text('حجم الورق: ${settings.paperWidth}', fontSize: _font(16), align: TextAlign.center);
+    _gap(2 * _scale);
+    _text('هذا نص تجريبي لاختبار الطباعة العربية',
+        fontSize: _font(16), align: TextAlign.center);
+    _gap(2 * _scale);
+    _text('الفاتورة رقم 1024 — 125.50 ج.م',
+        fontSize: _font(16), align: TextAlign.center);
+    _gap(2 * _scale);
+    _text('إذا كانت القراءة واضحة، الطباعة تعمل بنجاح.',
+        fontSize: _font(16), align: TextAlign.center);
+    _gap(_sectionGap);
+    _divider();
+    _gap(_sectionGap);
+    _footer();
+  }
+
+  // ─── Header ────────────────────────────────────────────────────────────
+
+  void _header({
+    required String companyName,
+    required String branchName,
+    required String companyPhone,
+  }) {
+    _text(companyName,
+        fontSize: _font(28), emphasized: true, align: TextAlign.center);
+
+    if (companyPhone.trim().isNotEmpty) {
+      _gap(2 * _scale);
+      _text(companyPhone,
+          fontSize: _font(15), color: _grey, align: TextAlign.center);
+    }
+    if (branchName.trim().isNotEmpty) {
+      _gap(2 * _scale);
+      _text(branchName,
+          fontSize: _font(18), color: _grey, align: TextAlign.center);
+    }
+
+    _gap(_sectionGap);
+    _chip('فاتورة مبيعات', fontSize: _font(20));
+  }
+
+  // ─── Invoice data ──────────────────────────────────────────────────────
+
+  void _meta(SaleDetail sale, {String? repName}) {
+    _metaRow('رقم الفاتورة', sale.invoiceNumber ?? '—', bold: true);
+    _metaRow('التاريخ', _dayAndDate(sale.saleDate));
+    if (repName != null && repName.trim().isNotEmpty) {
+      _metaRow('المندوب', repName);
+    }
+    if (sale.customerName.trim().isNotEmpty) {
+      _metaRow('العميل', sale.customerName);
+    }
+    if (sale.customerPhone != null && sale.customerPhone!.trim().isNotEmpty) {
+      _metaRow('هاتف العميل', sale.customerPhone!);
+    }
+  }
+
+  void _metaRow(String label, String value, {bool bold = false}) {
+    final double fontSize = _font(16);
+
+    final TextPainter labelPainter = _measure('$label:',
+        fontSize: fontSize,
+        bold: true,
+        align: TextAlign.right,
+        maxWidth: double.infinity);
+    final double gap = 8 * _scale;
+    final double naturalLabelW = labelPainter.width + gap;
+    final double maxLabelW = _contentWidth * 0.6;
+    final double labelW = naturalLabelW < maxLabelW ? naturalLabelW : maxLabelW;
+    final double valueMaxW = _contentWidth - labelW;
+
+    final TextPainter valuePainter = _measure(value,
+        fontSize: fontSize,
+        bold: bold,
+        align: TextAlign.left,
+        maxWidth: valueMaxW);
+    final double rowH = labelPainter.height > valuePainter.height
+        ? labelPainter.height
+        : valuePainter.height;
+
+    labelPainter.paint(
+        canvas, Offset(_paddingH + _contentWidth - labelPainter.width, _y));
+    valuePainter.paint(canvas, Offset(_paddingH, _y));
+
+    _y += rowH + 3 * _scale;
+  }
+
+  // ─── Items ─────────────────────────────────────────────────────────────
+
+  void _itemsTable(SaleDetail sale) {
+    final double w = _contentWidth;
+    final double colNumW = 36 * _scale;
+    final double colQtyW = w * 0.20;
+    final double colPriceW = w * 0.20;
+    final double colTotalW = w * 0.24;
+    final double colNameW = w - colNumW - colQtyW - colPriceW - colTotalW;
+
+    double totalQuantity = 0;
+    for (final SaleItemLine line in sale.items) {
+      totalQuantity += line.quantity;
+    }
+
+    _row(
+      cells: <_Cell>[
+        _Cell('م', width: colNumW, bold: true, align: TextAlign.center),
+        _Cell('الصنف', width: colNameW, bold: true, align: TextAlign.right),
+        _Cell('الكمية', width: colQtyW, bold: true, align: TextAlign.center),
+        _Cell('السعر', width: colPriceW, bold: true, align: TextAlign.center),
+        _Cell('الإجمالي',
+            width: colTotalW, bold: true, align: TextAlign.center),
+      ],
+      fontSize: _font(15),
+      topPad: 8 * _scale,
+      bottomPad: 8 * _scale,
+    );
+
+    for (int i = 0; i < sale.items.length; i++) {
+      final SaleItemLine line = sale.items[i];
+      _row(
+        cells: <_Cell>[
+          _Cell('${i + 1}', width: colNumW, align: TextAlign.center),
+          _Cell(line.productName, width: colNameW, align: TextAlign.right),
+          _Cell('${_qty(line.quantity)} ${line.unitName}',
+              width: colQtyW, align: TextAlign.center),
+          _Cell(_money(line.unitPrice),
+              width: colPriceW, align: TextAlign.center),
+          _Cell(_money(line.lineTotal),
+              width: colTotalW, bold: true, align: TextAlign.center),
+        ],
+        fontSize: _font(15),
+        topPad: 8 * _scale,
+        bottomPad: 8 * _scale,
+      );
+    }
+
+    _row(
+      cells: <_Cell>[
+        _Cell('', width: colNumW, align: TextAlign.center),
+        _Cell('المجموع الفرعي',
+            width: colNameW, bold: true, align: TextAlign.right),
+        _Cell(_qty(totalQuantity), width: colQtyW, align: TextAlign.center),
+        _Cell('', width: colPriceW, align: TextAlign.center),
+        _Cell(_money(sale.subtotal),
+            width: colTotalW, bold: true, align: TextAlign.center),
+      ],
+      fontSize: _font(15),
+      topPad: 8 * _scale,
+      bottomPad: 8 * _scale,
+    );
+
+    if (sale.discount.abs() > 0.005) {
+      _row(
+        cells: <_Cell>[
+          _Cell('', width: colNumW, align: TextAlign.center),
+          _Cell('الخصم',
+              width: colNameW, bold: true, align: TextAlign.right),
+          _Cell('', width: colQtyW, align: TextAlign.center),
+          _Cell('', width: colPriceW, align: TextAlign.center),
+          _Cell('- ${_money(sale.discount)}',
+              width: colTotalW, bold: true, align: TextAlign.center),
+        ],
+        fontSize: _font(15),
+        topPad: 8 * _scale,
+        bottomPad: 8 * _scale,
+      );
+    }
+
+    if (sale.taxAmount.abs() > 0.005) {
+      _row(
+        cells: <_Cell>[
+          _Cell('', width: colNumW, align: TextAlign.center),
+          _Cell('الضريبة',
+              width: colNameW, bold: true, align: TextAlign.right),
+          _Cell('', width: colQtyW, align: TextAlign.center),
+          _Cell('', width: colPriceW, align: TextAlign.center),
+          _Cell(_money(sale.taxAmount),
+              width: colTotalW, bold: true, align: TextAlign.center),
+        ],
+        fontSize: _font(15),
+        topPad: 8 * _scale,
+        bottomPad: 8 * _scale,
+      );
+    }
+  }
+
+  void _row({
+    required List<_Cell> cells,
+    required double fontSize,
+    required double topPad,
+    required double bottomPad,
+  }) {
+    final double cellInsetH = 4 * _scale;
+    final List<TextPainter> painters = <TextPainter>[];
+    double maxH = 0;
+
+    for (final _Cell cell in cells) {
+      final TextPainter painter = _measure(cell.text,
+          fontSize: fontSize,
+          bold: cell.bold,
+          align: cell.align,
+          maxWidth: cell.width - cellInsetH * 2);
+      painters.add(painter);
+      if (painter.height > maxH) maxH = painter.height;
+    }
+
+    final double rowH = maxH + topPad + bottomPad;
+    final Paint gridPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8 * _scale
+      ..color = _black;
+
+    double x = _paddingH + _contentWidth;
+    for (int i = 0; i < cells.length; i++) {
+      final _Cell cell = cells[i];
+      x -= cell.width;
+      final TextPainter painter = painters[i];
+      final double contentY = _y + topPad + (maxH - painter.height) / 2;
+      painter.paint(canvas, Offset(x + cellInsetH, contentY));
+      canvas.drawRect(Rect.fromLTWH(x, _y, cell.width, rowH), gridPaint);
+    }
+
+    canvas.drawRect(
+        Rect.fromLTWH(
+            _paddingH, _y + rowH - 0.5 * _scale, _contentWidth, 0.5 * _scale),
+        Paint()..color = const Color(0xFF888888));
+    _y += rowH;
+  }
+
+  // ─── Totals ────────────────────────────────────────────────────────────
+
+  void _totalsBox(
+    SaleDetail sale, {
+    required ReceiptSettlement receipt,
+    List<PaymentEntry>? payments,
+  }) {
+    final List<_TotalsRow> rows = <_TotalsRow>[];
+
+    final bool hasPrevious = receipt.hasPreviousBalance;
+    final double required = receipt.requiredFor(sale.total);
+    // طرح الأرقام العشرية بيسيب ذرات سالبة زي -1e-14، وبتتطبع «0.00».
+    final double rawBalance = receipt.balanceAfter(sale.total);
+    final double newBalance = rawBalance.abs() < 0.005 ? 0 : rawBalance;
+
+    rows.add(_TotalsRow.text(
+      'إجمالي الفاتورة',
+      _money(sale.total),
+      emphasized: !hasPrevious,
+    ));
+
+    if (hasPrevious) {
+      rows.add(_TotalsRow.text(
+        'الرصيد السابق',
+        _money(receipt.previousBalance.abs()),
+      ));
+      rows.add(const _TotalsRow.divider());
+      rows.add(_TotalsRow.text(
+        'المطلوب',
+        _money(required),
+        emphasized: true,
+      ));
+    }
+
+    rows.add(const _TotalsRow.divider());
+
+    // طريقة الدفع: من صفوف الدفع الحقيقية للفاتورة. لو مش متاحة بنسيب السطر
+    // بدل ما نخمّن «آجل» — إلا لو الفاتورة فعلًا آجلة (مفيش أي مبلغ مدفوع).
+    if (payments != null && payments.isNotEmpty) {
+      if (payments.length == 1) {
+        rows.add(_TotalsRow.text(
+          'طريقة الدفع',
+          PaymentEntry.label(payments.first.method),
+        ));
+      } else {
+        for (final PaymentEntry payment in payments) {
+          rows.add(_TotalsRow.text(
+            PaymentEntry.label(payment.method),
+            _money(payment.amount),
+          ));
+        }
+      }
+    } else if (payments != null && receipt.collected.abs() < 0.005) {
+      rows.add(_TotalsRow.text('طريقة الدفع', 'آجل'));
+    }
+
+    rows.add(const _TotalsRow.divider());
+    rows.add(_TotalsRow.text(
+      'المدفوع',
+      _money(receipt.collected),
+      emphasized: true,
+    ));
+
+    if (hasPrevious || newBalance.abs() > 0.005) {
+      rows.add(const _TotalsRow.divider());
+      final String label = newBalance > 0.005
+          ? 'الرصيد الجديد على العميل'
+          : (newBalance < -0.005
+              ? 'الرصيد الجديد (له عندنا)'
+              : 'الرصيد الجديد');
+      rows.add(_TotalsRow.text(
+        label,
+        _money(newBalance.abs()),
+        emphasized: true,
+      ));
+    }
+
+    _drawTotalsBox(rows);
+
+    if (receipt.hasPendingBalance) {
+      _gap(4 * _scale);
+      _text(
+        'دفعة الرصيد ${_money(receipt.pendingBalance)} لسه مش متسجلة على حساب العميل',
+        fontSize: _font(13),
+        bold: true,
+        color: _danger,
+        align: TextAlign.center,
+      );
+    }
+  }
+
+  void _drawTotalsBox(List<_TotalsRow> rows) {
+    final double boxPadH = 12 * _scale;
+    final double boxPadV = 10 * _scale;
+    final double rowGap = 5 * _scale;
+    final double dividerGap = 6 * _scale;
+
+    final List<TextPainter?> labelPainters = <TextPainter?>[];
+    final List<TextPainter?> valuePainters = <TextPainter?>[];
+    double contentH = 0;
+    int textRows = 0;
+
+    for (final _TotalsRow row in rows) {
+      if (row.isDivider) {
+        labelPainters.add(null);
+        valuePainters.add(null);
+        contentH += dividerGap;
+      } else {
+        final double fontSize = _font(row.emphasized ? 18 : 16);
+        final TextPainter lp = _measure(
+          row.label,
+          fontSize: fontSize,
+          emphasized: true,
+        );
+        final TextPainter vp = _measure(
+          row.value,
+          fontSize: fontSize,
+          emphasized: row.emphasized,
+        );
+        labelPainters.add(lp);
+        valuePainters.add(vp);
+        final double rowH = lp.height > vp.height ? lp.height : vp.height;
+        contentH += rowH + (textRows > 0 ? rowGap : 0);
+        textRows++;
+      }
+    }
+
+    final double totalBoxH = contentH + 2 * boxPadV;
+
+    canvas.drawRect(
+      Rect.fromLTWH(_paddingH, _y, _contentWidth, totalBoxH),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5 * _scale
+        ..color = _black,
+    );
+
+    double currentY = _y + boxPadV;
+    bool isFirstText = true;
+
+    for (int i = 0; i < rows.length; i++) {
+      final _TotalsRow row = rows[i];
+
+      if (row.isDivider) {
+        final double dy = currentY + dividerGap / 2;
+        canvas.drawRect(
+          Rect.fromLTWH(
+            _paddingH + 4 * _scale,
+            dy,
+            _contentWidth - 8 * _scale,
+            0.6 * _scale,
+          ),
+          Paint()..color = _dividerColor,
+        );
+        currentY += dividerGap;
+        isFirstText = true;
+        continue;
+      }
+
+      final TextPainter lp = labelPainters[i]!;
+      final TextPainter vp = valuePainters[i]!;
+      final double rowH = lp.height > vp.height ? lp.height : vp.height;
+
+      if (!isFirstText) currentY += rowGap;
+
+      lp.paint(
+        canvas,
+        Offset(_paddingH + _contentWidth - boxPadH - lp.width, currentY),
+      );
+      vp.paint(canvas, Offset(_paddingH + boxPadH, currentY));
+
+      currentY += rowH;
+      isFirstText = false;
+    }
+
+    _y += totalBoxH + 4 * _scale;
+  }
+
+  // ─── Primitives ────────────────────────────────────────────────────────
+
+  void _footer() {
+    final String footer = settings.receiptFooter.trim().isEmpty
+        ? 'شكرا لتعاملكم معنا'
+        : settings.receiptFooter.trim();
+    _text(footer,
+        fontSize: _font(15), color: _grey, align: TextAlign.center);
+  }
+
+  void _text(
+    String text, {
+    required double fontSize,
+    bool bold = false,
+    bool emphasized = false,
+    Color color = _black,
+    TextAlign align = TextAlign.right,
+  }) {
+    if (align == TextAlign.center) {
+      final TextPainter natural = _measure(text,
+          fontSize: fontSize,
+          bold: bold,
+          emphasized: emphasized,
+          color: color,
+          align: TextAlign.left,
+          maxWidth: double.infinity);
+      if (natural.width <= _contentWidth) {
+        natural.paint(canvas,
+            Offset(_paddingH + (_contentWidth - natural.width) / 2, _y));
+        _y += natural.height;
+        return;
+      }
+    }
+    final TextPainter painter = _measure(text,
+        fontSize: fontSize,
+        bold: bold,
+        emphasized: emphasized,
+        color: color,
+        align: align);
+    painter.paint(canvas, Offset(_paddingH, _y));
+    _y += painter.height;
+  }
+
+  void _chip(String text, {required double fontSize}) {
+    final TextPainter painter = _measure(text,
+        fontSize: fontSize, emphasized: true, align: TextAlign.center);
+
+    final double padH = 24 * _scale;
+    final double padV = 8 * _scale;
+    final double chipW = painter.width + padH * 2;
+    final double chipH = painter.height + padV * 2;
+    final double chipX = (_contentWidth - chipW) / 2 + _paddingH;
+
+    final RRect rrect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(chipX, _y, chipW, chipH), Radius.circular(4 * _scale));
+    canvas.drawRRect(
+        rrect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2 * _scale
+          ..color = _black);
+    painter.paint(canvas, Offset(chipX + padH, _y + padV));
+
+    _y += chipH;
+  }
+
+  void _divider() {
+    canvas.drawRect(
+        Rect.fromLTWH(_paddingH, _y, _contentWidth, 0.7 * _scale),
+        Paint()..color = const Color(0xFF666666));
+    _y += 1 * _scale;
+  }
+
+  void _doubleDivider() {
+    _divider();
+    _gap(2 * _scale);
+    _divider();
+  }
+
+  void _gap(double pixels) {
+    _y += pixels;
+  }
+
+  TextPainter _measure(
+    String text, {
+    required double fontSize,
+    bool bold = false,
+    bool emphasized = false,
+    Color color = _black,
+    TextAlign align = TextAlign.right,
+    double? maxWidth,
+  }) {
+    final ({String? family, FontWeight weight}) style =
+        _fontFor(emphasized: bold || emphasized);
+
+    final TextPainter painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: fontSize * _scale,
+          color: color,
+          fontFamily: style.family,
+          fontWeight: style.weight,
+          height: 1.15,
+        ),
+      ),
+      textDirection: TextDirection.rtl,
+      textAlign: align,
+    );
+    painter.layout(maxWidth: maxWidth ?? _contentWidth);
+    return painter;
+  }
+
+  // ─── Numbers and dates ─────────────────────────────────────────────────
+
+  /// `1,250.50` with the currency label when the company prints one. Whole
+  /// amounts drop the `.00`, exactly as Hesabi's receipts do.
+  String _money(double value) {
+    final double abs = value.abs();
+    final String absFixed = abs.toStringAsFixed(2);
+    final bool negative = value < 0 && absFixed != '0.00';
+
+    final String body;
+    if (abs == abs.roundToDouble()) {
+      body = _thousands(abs.toInt().toString());
+    } else {
+      final int dot = absFixed.indexOf('.');
+      body =
+          '${_thousands(absFixed.substring(0, dot))}${absFixed.substring(dot)}';
+    }
+    final String text = '${negative ? '-' : ''}$body';
+    return _currency.isEmpty ? text : '$text $_currency';
+  }
+
+  static String _thousands(String digits) {
+    final StringBuffer buffer = StringBuffer();
+    for (int i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+      buffer.write(digits[i]);
+    }
+    return buffer.toString();
   }
 
   static String _qty(double value) {
-    if (value == value.roundToDouble()) return value.toStringAsFixed(0);
+    if (value == value.roundToDouble()) return value.toInt().toString();
     return value.toStringAsFixed(2);
+  }
+
+  static const List<String> _days = <String>[
+    'الاثنين',
+    'الثلاثاء',
+    'الأربعاء',
+    'الخميس',
+    'الجمعة',
+    'السبت',
+    'الأحد',
+  ];
+
+  static String _dayAndDate(DateTime value) {
+    final DateTime local = value.toLocal();
+    final String day = _days[(local.weekday - 1).clamp(0, 6)];
+    final String y = local.year.toString().padLeft(4, '0');
+    final String m = local.month.toString().padLeft(2, '0');
+    final String d = local.day.toString().padLeft(2, '0');
+    final int h24 = local.hour;
+    final int h12 = h24 == 0 ? 12 : (h24 > 12 ? h24 - 12 : h24);
+    final String ampm = h24 >= 12 ? 'م' : 'ص';
+    final String hh = h12.toString().padLeft(2, '0');
+    final String mm = local.minute.toString().padLeft(2, '0');
+    return '$day، $y/$m/$d — $hh:$mm $ampm';
   }
 }
 
 class _Cell {
   const _Cell(
     this.text, {
-    this.flex = 1,
-    this.align = TextAlign.right,
+    required this.width,
     this.bold = false,
+    this.align = TextAlign.right,
   });
 
   final String text;
-  final int flex;
-  final TextAlign align;
-  final bool bold;
-}
-
-class _Block {
-  const _Block.text(
-    String this.text, {
-    this.align = TextAlign.right,
-    this.bold = false,
-    this.scale = 1,
-  }) : cells = null;
-
-  const _Block.row(List<_Cell> this.cells)
-      : text = null,
-        align = TextAlign.right,
-        bold = false,
-        scale = 1;
-
-  const _Block.rule()
-      : text = null,
-        cells = null,
-        align = TextAlign.right,
-        bold = false,
-        scale = 1;
-
-  final String? text;
-  final List<_Cell>? cells;
-  final TextAlign align;
-  final bool bold;
-  final double scale;
-
-  bool get isRule => text == null && cells == null;
-}
-
-class _PaintedCell {
-  const _PaintedCell(this.painter, this.width);
-
-  final TextPainter painter;
   final double width;
+  final bool bold;
+  final TextAlign align;
 }
 
-class _Layout {
-  _Layout({required this.width, this.fontFamily});
+class _TotalsRow {
+  const _TotalsRow.text(this.label, this.value, {this.emphasized = false})
+      : isDivider = false;
 
-  final int width;
-  final String? fontFamily;
+  const _TotalsRow.divider()
+      : label = '',
+        value = '',
+        emphasized = false,
+        isDivider = true;
 
-  static const double _padding = 6;
-  static const double _gap = 5;
-  static const double _cellPad = 3;
-
-  double get _contentWidth => width - _padding * 2;
-
-  double get _base => width >= 500 ? 30 : 22;
-
-  TextPainter _painter(
-    String text, {
-    required double fontSize,
-    required bool bold,
-    required TextAlign align,
-    required double maxWidth,
-  }) {
-    final TextPainter painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: const Color(0xFF000000),
-          fontFamily: fontFamily,
-          fontSize: fontSize,
-          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-          height: 1.25,
-        ),
-      ),
-      textAlign: align,
-      textDirection: TextDirection.rtl,
-      maxLines: 2,
-      ellipsis: '…',
-    )..layout(maxWidth: maxWidth);
-    return painter;
-  }
-
-  List<_PaintedCell> _cells(List<_Cell> cells) {
-    final int flexSum = cells.fold<int>(0, (int sum, _Cell c) => sum + c.flex);
-    return <_PaintedCell>[
-      for (final _Cell cell in cells)
-        _PaintedCell(
-          _painter(
-            cell.text,
-            fontSize: _base,
-            bold: cell.bold,
-            align: cell.align,
-            maxWidth: _contentWidth * cell.flex / flexSum - _cellPad * 2,
-          ),
-          _contentWidth * cell.flex / flexSum,
-        ),
-    ];
-  }
-
-  double measure(List<_Block> blocks) {
-    double y = _padding;
-    for (final _Block block in blocks) {
-      if (block.isRule) {
-        y += 1 + _gap * 2;
-      } else if (block.cells != null) {
-        final List<_PaintedCell> cells = _cells(block.cells!);
-        y += cells.map((_PaintedCell c) => c.painter.height).reduce(max) + _gap;
-      } else {
-        y += _painter(
-              block.text!,
-              fontSize: _base * block.scale,
-              bold: block.bold,
-              align: block.align,
-              maxWidth: _contentWidth,
-            ).height +
-            _gap;
-      }
-    }
-    return y + _padding;
-  }
-
-  void paint(Canvas canvas, List<_Block> blocks) {
-    final Paint ink = Paint()..color = const Color(0xFF000000);
-    double y = _padding;
-    for (final _Block block in blocks) {
-      if (block.isRule) {
-        canvas.drawRect(
-          Rect.fromLTWH(_padding, y + _gap, _contentWidth, 1),
-          ink,
-        );
-        y += 1 + _gap * 2;
-      } else if (block.cells != null) {
-        final List<_PaintedCell> cells = _cells(block.cells!);
-        double x = width - _padding;
-        for (final _PaintedCell cell in cells) {
-          x -= cell.width;
-          cell.painter.paint(canvas, Offset(x + _cellPad, y));
-        }
-        y += cells.map((_PaintedCell c) => c.painter.height).reduce(max) + _gap;
-      } else {
-        final TextPainter painter = _painter(
-          block.text!,
-          fontSize: _base * block.scale,
-          bold: block.bold,
-          align: block.align,
-          maxWidth: _contentWidth,
-        );
-        painter.paint(canvas, Offset(_padding, y));
-        y += painter.height + _gap;
-      }
-    }
-  }
+  final String label;
+  final String value;
+  final bool emphasized;
+  final bool isDivider;
 }

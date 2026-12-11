@@ -44,6 +44,22 @@ class BluetoothPrinterService {
     await prefs.setString(_prefKeyName, name);
   }
 
+  /// The printer the rep printed to last time, ready to connect to.
+  ///
+  /// Null when nothing is saved yet. The saved address is enough to connect:
+  /// the printer does not have to be discovered first, which is what made
+  /// every print wait six seconds and then ask again.
+  static Future<PrinterDevice?> savedDevice() async {
+    final String? address = await getSavedPrinterAddress();
+    if (address == null || address.trim().isEmpty) return null;
+    final String? name = await getSavedPrinterName();
+    final String cleanName = (name ?? '').trim();
+    return PrinterDevice(
+      name: cleanName.isEmpty ? 'Printer' : cleanName,
+      address: address,
+    );
+  }
+
   // ⬇️⬇️ إعدادات حجم الخط والوزن
   static Future<double> getFontSize() async {
     final prefs = await SharedPreferences.getInstance();
@@ -70,13 +86,16 @@ class BluetoothPrinterService {
       final address = device.address;
       if (address == null || address.isEmpty) return false;
 
-      final connected = await PrinterManager.instance.connect(
-        type: PrinterType.bluetooth,
-        model: BluetoothPrinterInput(
-          name: device.name ?? 'Printer',
-          address: address,
-        ),
-      );
+      final connected = await PrinterManager.instance
+          .connect(
+            type: PrinterType.bluetooth,
+            model: BluetoothPrinterInput(
+              name: device.name ?? 'Printer',
+              address: address,
+            ),
+          )
+          // طابعة محفوظة بس مطفية أو بعيدة ما تسيبش المندوب مستني للأبد.
+          .timeout(const Duration(seconds: 12), onTimeout: () => false);
       return connected;
     } catch (_) {
       return false;

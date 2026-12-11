@@ -38,6 +38,7 @@ class InvoicePrinter {
         settings: settings,
         repName: repName,
         settlement: settlement,
+        payments: payments,
       );
     }
     return _printViaPdf(

@@ -442,6 +442,14 @@ class _PosPageState extends State<PosPage> {
       final ReceiptSettlement receipt = settlement ??
           ReceiptSettlement.simple(collected: saleDetail.paidAmount);
 
+      // صفوف الدفع الحقيقية للفاتورة، عشان سطر «طريقة الدفع» يطلع زي حسابي.
+      // البيعة اللي لسه في الطابور مالهاش صفوف على السيرفر، فبنسيبه فاضي.
+      List<PaymentEntry>? payments;
+      if (localDetail == null) {
+        payments = await _salesRepo.listSalePayments(saleId);
+      }
+      if (!mounted) return;
+
       await InvoicePrinter.print(
         context: context,
         sale: saleDetail,
@@ -452,7 +460,7 @@ class _PosPageState extends State<PosPage> {
         repName: _repName,
         settlement: receipt,
         customerAddress: null, // يمكن إضافته لاحقاً
-        payments: null, // يمكن إضافته لاحقاً إذا احتجنا تفصيل الدفع
+        payments: payments,
       );
     } catch (e) {
       if (!mounted) return;

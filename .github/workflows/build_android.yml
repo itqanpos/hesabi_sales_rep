@@ -296,6 +296,40 @@ jobs:
       - name: Analyze (post-fix)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: Point Gradle at a Maven Central mirror
+        # repo.maven.apache.org rate-limits shared CI IPs (HTTP 429) and the
+        # build dies before any of our code compiles. Google hosts a mirror of
+        # Maven Central that is not rate-limited the same way, so it goes first
+        # and Maven Central stays as the fallback. This is a Gradle init
+        # script, so the generated android/ files are not touched.
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle <<'GRADLE'
+          // Google's mirror of Maven Central, first in every repository list.
+          // The defaults (google(), mavenCentral(), gradlePluginPortal()) stay
+          // behind it, so a missing artifact still resolves normally.
+          def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories.maven {
+              name = 'GoogleMavenCentralMirror'
+              url = mirrorUrl
+            }
+          }
+
+          gradle.beforeProject { project ->
+            project.buildscript.repositories.maven {
+              name = 'GoogleMavenCentralMirror'
+              url = mirrorUrl
+            }
+            project.repositories.maven {
+              name = 'GoogleMavenCentralMirror'
+              url = mirrorUrl
+            }
+          }
+          GRADLE
+          echo "Gradle init script written ($(wc -l < ~/.gradle/init.gradle) lines)."
+
       - name: Cache Gradle dependencies
         # Every run recreates android/ and then downloads the same Kotlin and
         # AGP artifacts from Maven Central. Those downloads are what get

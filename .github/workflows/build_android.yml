@@ -310,10 +310,18 @@ jobs:
           // behind it, so a missing artifact still resolves normally.
           def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
 
+          // Adding any repository to pluginManagement drops Gradle's implicit
+          // default, so the standard repositories are listed after the mirror
+          // explicitly: the mirror first, the usual sources as the fallback.
           beforeSettings { settings ->
-            settings.pluginManagement.repositories.maven {
-              name = 'GoogleMavenCentralMirror'
-              url = mirrorUrl
+            settings.pluginManagement.repositories {
+              maven {
+                name = 'GoogleMavenCentralMirror'
+                url = mirrorUrl
+              }
+              gradlePluginPortal()
+              mavenCentral()
+              google()
             }
           }
 

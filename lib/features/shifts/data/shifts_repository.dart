@@ -2,6 +2,7 @@
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/local/snapshot_cache.dart';
 import '../domain/shift_models.dart';
 
 class ShiftsException implements Exception {
@@ -21,38 +22,75 @@ class ShiftsRepository {
 
   final SupabaseClient _client;
 
-  Future<Shift?> currentOpenShift({
+  /// الوردية المفتوحة، من السيرفر أو من نسخة الجهاز لو النت قاطع.
+  ///
+  /// «مفيش وردية» إجابة، فبتتخزن زي أي إجابة: الجهاز لازم يفرّق بين «مفيش
+  /// وردية» و«مش عارف».
+  Future<CachedResult<Shift?>> currentOpenShift({
     required String companyId,
     required String userId,
   }) async {
-    final dynamic rows = await _client
-        .from('shifts')
-        .select()
-        .eq('company_id', companyId)
-        .eq('user_id', userId)
-        .eq('status', 'open')
-        .order('opened_at', ascending: false)
-        .limit(1);
-    if ((rows as List).isEmpty) return null;
-    return Shift.fromMap((rows.first as Map).cast<String, dynamic>());
+    final SnapshotCache cache = await LocalSnapshots.instance();
+    final CachedResult<Object?> result = await loadJsonCached(
+      cache: cache,
+      key: _openShiftKey(companyId, userId),
+      what: 'الوردية المفتوحة',
+      fetch: () async {
+        final dynamic rows = await _client
+            .from('shifts')
+            .select()
+            .eq('company_id', companyId)
+            .eq('user_id', userId)
+            .eq('status', 'open')
+            .order('opened_at', ascending: false)
+            .limit(1);
+        if ((rows as List).isEmpty) return null;
+        return (rows.first as Map).cast<String, dynamic>();
+      },
+    );
+
+    final Object? raw = result.data;
+    return CachedResult<Shift?>(
+      data: raw is Map ? Shift.fromMap(raw.cast<String, dynamic>()) : null,
+      savedAt: result.savedAt,
+      fromCache: result.fromCache,
+    );
   }
 
-  Future<List<Shift>> recentShifts({
+  /// آخر الورديات، من السيرفر أو من نسخة الجهاز.
+  Future<CachedResult<List<Shift>>> recentShifts({
     required String companyId,
     required String userId,
     int limit = 20,
   }) async {
-    final dynamic rows = await _client
-        .from('shifts')
-        .select()
-        .eq('company_id', companyId)
-        .eq('user_id', userId)
-        .order('opened_at', ascending: false)
-        .limit(limit);
-    return (rows as List)
-        .map((dynamic e) => Shift.fromMap((e as Map).cast<String, dynamic>()))
-        .toList(growable: false);
+    final SnapshotCache cache = await LocalSnapshots.instance();
+    final CachedResult<Object?> result = await loadJsonCached(
+      cache: cache,
+      key: 'shift.recent.$companyId.$userId.$limit',
+      what: 'آخر الورديات',
+      fetch: () => _client
+          .from('shifts')
+          .select()
+          .eq('company_id', companyId)
+          .eq('user_id', userId)
+          .order('opened_at', ascending: false)
+          .limit(limit),
+    );
+
+    final Object? raw = result.data;
+    return CachedResult<List<Shift>>(
+      data: <Shift>[
+        if (raw is List)
+          for (final Object? row in raw)
+            if (row is Map) Shift.fromMap(row.cast<String, dynamic>()),
+      ],
+      savedAt: result.savedAt,
+      fromCache: result.fromCache,
+    );
   }
+
+  static String _openShiftKey(String companyId, String userId) =>
+      'shift.open.$companyId.$userId';
 
   Future<Shift> openShift({
     required String companyId,
@@ -91,13 +129,21 @@ class ShiftsRepository {
         .select()
         .single();
 
-    return Shift.fromMap((inserted as Map).cast<String, dynamic>());
+    final Map<String, dynamic> row = (inserted as Map).cast<String, dynamic>();
+    // الجهاز يعرف إن الوردية بقت مفتوحة، حتى لو النت قطع بعد كده.
+    final SnapshotCache cache = await LocalSnapshots.instance();
+    await cache.write(_openShiftKey(companyId, userId), row);
+    await cache.clear('shift.recent.$companyId.$userId.20');
+
+    return Shift.fromMap(row);
   }
 
   Future<Shift> closeShift({
     required String shiftId,
     required double countedCash,
     String? notes,
+    String? companyId,
+    String? userId,
   }) async {
     if (countedCash < 0) {
       throw const ShiftsException('المعدود لا يكون سالباً.');
@@ -111,7 +157,17 @@ class ShiftsRepository {
       },
     );
     if (res is Map) {
-      return Shift.fromMap(res.cast<String, dynamic>());
+      final Map<String, dynamic> row = res.cast<String, dynamic>();
+      // مفيش وردية مفتوحة بعد القفل — نسخة الجهاز لازم تقول كده على طول،
+      // وإلا الشاشة تفضل تعرض وردية مقفولة كأنها مفتوحة.
+      final String? company = companyId ?? row['company_id'] as String?;
+      final String? user = userId ?? row['user_id'] as String?;
+      if (company != null && user != null) {
+        final SnapshotCache cache = await LocalSnapshots.instance();
+        await cache.write(_openShiftKey(company, user), null);
+        await cache.clear('shift.recent.$company.$user.20');
+      }
+      return Shift.fromMap(row);
     }
     throw const ShiftsException('تعذّر قفل الوردية.');
   }

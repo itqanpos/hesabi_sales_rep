@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:hesabi_sales_rep/core/local/snapshot_cache.dart';
 import 'package:hesabi_sales_rep/features/shifts/data/shifts_repository.dart';
 import 'package:hesabi_sales_rep/features/shifts/domain/shift_models.dart';
 import 'package:hesabi_sales_rep/features/shifts/presentation/pages/shifts_page.dart';
@@ -29,7 +30,7 @@ class _FailingRepo extends ShiftsRepository {
   _FailingRepo() : super(_client());
 
   @override
-  Future<Shift?> currentOpenShift({
+  Future<CachedResult<Shift?>> currentOpenShift({
     required String companyId,
     required String userId,
   }) async {
@@ -37,7 +38,7 @@ class _FailingRepo extends ShiftsRepository {
   }
 
   @override
-  Future<List<Shift>> recentShifts({
+  Future<CachedResult<List<Shift>>> recentShifts({
     required String companyId,
     required String userId,
     int limit = 20,
@@ -51,19 +52,27 @@ class _EmptyRepo extends ShiftsRepository {
   _EmptyRepo() : super(_client());
 
   @override
-  Future<Shift?> currentOpenShift({
+  Future<CachedResult<Shift?>> currentOpenShift({
     required String companyId,
     required String userId,
   }) async =>
-      null;
+      CachedResult<Shift?>(
+        data: null,
+        savedAt: DateTime(2026, 12, 11, 9),
+        fromCache: false,
+      );
 
   @override
-  Future<List<Shift>> recentShifts({
+  Future<CachedResult<List<Shift>>> recentShifts({
     required String companyId,
     required String userId,
     int limit = 20,
   }) async =>
-      const <Shift>[];
+      CachedResult<List<Shift>>(
+        data: const <Shift>[],
+        savedAt: DateTime(2026, 12, 11, 9),
+        fromCache: false,
+      );
 }
 
 Widget _page(ShiftsRepository repo) => MaterialApp(

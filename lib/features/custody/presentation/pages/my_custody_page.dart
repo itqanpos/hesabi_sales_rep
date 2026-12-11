@@ -5,12 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/local/snapshot_cache.dart';
 import '../../../../core/network/offline_queue.dart';
 import '../../../shifts/domain/shift_models.dart';
 import '../../../shifts/presentation/shift_providers.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
 import '../../data/custody_repository.dart' show translateCustodyError;
 import '../../domain/entities/custody_dashboard.dart';
+import '../../domain/entities/stock_item.dart';
+import '../../domain/entities/stock_request.dart';
 import '../../domain/entities/custody_ledger_entry.dart';
 import '../providers/custody_providers.dart';
 import '../widgets/create_stock_request_dialog.dart';
@@ -38,10 +41,16 @@ class MyCustodyPage extends ConsumerWidget {
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => _ErrorView(message: translateCustodyError(e), onRetry: () => ref.invalidate(ownCustodyDashboardProvider(companyId))),
-        data: (d) {
+        data: (CachedResult<CustodyDashboard?> result) {
+          final CustodyDashboard? d = result.data;
           if (d == null) return const _EmptyState(icon: Icons.info_outline, title: 'للمندوبين فقط', message: 'حسابك ليس حساب مندوب نشط.');
           if (!d.isProvisioned) return _EmptyState(icon: Icons.inventory_2_outlined, title: 'لا توجد عهدة مفعّلة', message: 'لم تُفعَّل عهدتك. تواصل مع الإدارة.', onRetry: () => ref.invalidate(ownCustodyDashboardProvider(companyId)));
-          return _View(dashboard: d, companyId: companyId);
+          return _View(
+            dashboard: d,
+            companyId: companyId,
+            savedAt: result.savedAt,
+            fromCache: result.fromCache,
+          );
         },
       ),
     );
@@ -51,7 +60,17 @@ class MyCustodyPage extends ConsumerWidget {
 class _View extends ConsumerWidget {
   final CustodyDashboard dashboard;
   final String companyId;
-  const _View({required this.dashboard, required this.companyId});
+
+  /// آخر تحديث، ولو البيانات جاية من نسخة الجهاز الشاشة بتقول كده.
+  final DateTime? savedAt;
+  final bool fromCache;
+
+  const _View({
+    required this.dashboard,
+    required this.companyId,
+    this.savedAt,
+    this.fromCache = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -66,6 +85,10 @@ class _View extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(12),
         children: [
+          if (fromCache) ...<Widget>[
+            _CustodySnapshotNote(savedAt: savedAt),
+            const SizedBox(height: 8),
+          ],
           _CashCard(balance: dashboard.cashBalance),
           const SizedBox(height: 12),
           _DrawerSection(companyId: companyId),
@@ -133,7 +156,8 @@ class _OwnProductsList extends ConsumerWidget {
     return async.when(
       loading: () => const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
       error: (e, _) => Text(translateCustodyError(e)),
-      data: (items) {
+      data: (CachedResult<List<WarehouseStockItem>> result) {
+        final items = result.data;
         if (items.isEmpty) return const _EmptyState(icon: Icons.inventory_2_outlined, title: 'لا توجد منتجات', message: 'لم تُسلَّم لك أي بضاعة بعد.', compact: true);
         return Column(children: items.map((i) => Card(
           margin: const EdgeInsets.only(bottom: 6),
@@ -159,7 +183,8 @@ class _MyStockRequestsList extends ConsumerWidget {
     return async.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Text(translateCustodyError(e)),
-      data: (reqs) {
+      data: (CachedResult<List<StockRequest>> result) {
+        final reqs = result.data;
         if (reqs.isEmpty) return const Text('لا توجد طلبات سابقة', style: TextStyle(color: Colors.grey));
         return Column(
           children: reqs.map((r) {
@@ -188,7 +213,8 @@ class _OwnLedgerList extends ConsumerWidget {
     return async.when(
       loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
       error: (e, _) => Text(translateCustodyError(e)),
-      data: (entries) {
+      data: (CachedResult<List<CustodyLedgerEntry>> result) {
+        final entries = result.data;
         if (entries.isEmpty) return const _EmptyState(icon: Icons.receipt_long_outlined, title: 'لا توجد حركات', message: 'لم تُسجَّل أي حركة بعد.', compact: true);
         return ListView.separated(
           physics: const NeverScrollableScrollPhysics(),
@@ -255,7 +281,8 @@ class _DrawerSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<Shift?> async = ref.watch(currentShiftProvider(companyId));
+    final AsyncValue<CachedResult<Shift?>> async =
+        ref.watch(currentShiftProvider(companyId));
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -294,9 +321,9 @@ class _DrawerSection extends ConsumerWidget {
               style: TextStyle(
                   fontSize: 12, color: Theme.of(context).colorScheme.error),
             ),
-            data: (Shift? shift) => shift == null
+            data: (CachedResult<Shift?> result) => result.data == null
                 ? _closedState(context, ref)
-                : _openState(context, ref, shift),
+                : _openState(context, ref, result.data!),
           ),
         ],
       ),
@@ -373,5 +400,47 @@ class _DrawerSection extends ConsumerWidget {
     ref.invalidate(currentShiftProvider(companyId));
     ref.invalidate(ownCustodyDashboardProvider(companyId));
     ref.invalidate(ownCustodyLedgerProvider(companyId));
+  }
+}
+
+/// «دي نسخة الجهاز» — المندوب لازم يعرف إن الأرقام دي من آخر تحديث، مش
+/// لحظة القراءة.
+class _CustodySnapshotNote extends StatelessWidget {
+  const _CustodySnapshotNote({required this.savedAt});
+
+  final DateTime? savedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final DateTime? at = savedAt;
+    final String when = at == null
+        ? 'آخر تحديث غير معروف'
+        : 'آخر تحديث ${at.day.toString().padLeft(2, '0')}/'
+            '${at.month.toString().padLeft(2, '0')} الساعة '
+            '${at.hour.toString().padLeft(2, '0')}:'
+            '${at.minute.toString().padLeft(2, '0')}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFDBA74)),
+      ),
+      child: Row(children: <Widget>[
+        const Icon(Icons.cloud_off, size: 16, color: Color(0xFFB45309)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'مفيش اتصال — دي نسخة الجهاز ($when).',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFFB45309),
+            ),
+          ),
+        ),
+      ]),
+    );
   }
 }

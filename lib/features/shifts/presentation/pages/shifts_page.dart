@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/local/snapshot_cache.dart';
 import '../../../../core/network/offline_queue.dart';
 import '../../data/shifts_repository.dart';
 import '../../domain/shift_models.dart';
@@ -48,6 +49,11 @@ class _ShiftsPageState extends State<ShiftsPage> {
   Shift? _current;
   List<Shift> _history = const <Shift>[];
 
+  /// آخر مرة الشاشة عرفت فيها حاجة من السيرفر. لو البيانات من نسخة الجهاز،
+  /// الشاشة بتقول من إمتى.
+  DateTime? _asOf;
+  bool _fromCache = false;
+
   @override
   void initState() {
     super.initState();
@@ -78,11 +84,16 @@ class _ShiftsPageState extends State<ShiftsPage> {
     // وفشل واحد فيهم ما ينفعش يجاوب مكان التاني.
     String? currentError;
     Shift? current;
+    DateTime? asOf;
+    bool fromCache = false;
     try {
-      current = await _repo.currentOpenShift(
+      final CachedResult<Shift?> result = await _repo.currentOpenShift(
         companyId: widget.companyId,
         userId: userId,
       );
+      current = result.data;
+      asOf = result.savedAt;
+      fromCache = result.fromCache;
     } on Object catch (error) {
       currentError = '$error';
     }
@@ -90,10 +101,13 @@ class _ShiftsPageState extends State<ShiftsPage> {
     String? historyError;
     List<Shift> history = const <Shift>[];
     try {
-      history = await _repo.recentShifts(
+      final CachedResult<List<Shift>> result = await _repo.recentShifts(
         companyId: widget.companyId,
         userId: userId,
       );
+      history = result.data;
+      asOf ??= result.savedAt;
+      fromCache = fromCache || result.fromCache;
     } on Object catch (error) {
       historyError = '$error';
     }
@@ -103,6 +117,8 @@ class _ShiftsPageState extends State<ShiftsPage> {
       _loading = false;
       _currentError = currentError;
       _historyError = historyError;
+      _asOf = asOf;
+      _fromCache = fromCache;
       if (currentError == null) _current = current;
       if (historyError == null) _history = history;
     });
@@ -146,6 +162,10 @@ class _ShiftsPageState extends State<ShiftsPage> {
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: <Widget>[
+                  if (_fromCache) ...<Widget>[
+                    _SnapshotNote(savedAt: _asOf),
+                    const SizedBox(height: 12),
+                  ],
                   if (_currentError != null)
                     _StatusErrorCard(
                       title: 'تعذّر تحميل حالة الوردية',
@@ -156,7 +176,9 @@ class _ShiftsPageState extends State<ShiftsPage> {
                       onRetry: _load,
                     )
                   else
-                    _currentShiftCard(),
+                    // «مفيش وردية» من نسخة الجهاز مش يقين: الوردية ممكن تكون
+                    // اتفتحت على جهاز تاني، فالبطاقة بتقول إنها غير مؤكدة.
+                    _currentShiftCard(stale: _fromCache && _current == null),
                   if (_currentError != null && _current != null) ...<Widget>[
                     const SizedBox(height: 12),
                     _currentShiftCard(stale: true),
@@ -386,3 +408,47 @@ String _dateLabel(DateTime d) =>
 
 String _timeLabel(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// الشاشة شغالة من نسخة الجهاز: بتقول من إمتى عشان المندوب يقرر يثق فيها ولا
+/// يستنى النت.
+class _SnapshotNote extends StatelessWidget {
+  const _SnapshotNote({required this.savedAt});
+
+  final DateTime? savedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final DateTime? at = savedAt;
+    final String when = at == null
+        ? 'آخر تحديث غير معروف'
+        : 'آخر تحديث ${_two(at.day)}/${_two(at.month)} الساعة '
+            '${_two(at.hour)}:${_two(at.minute)}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFDBA74)),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.cloud_off, size: 16, color: Color(0xFFB45309)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'مفيش اتصال — دي نسخة الجهاز ($when).',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFB45309),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _two(int value) => value.toString().padLeft(2, '0');
+}

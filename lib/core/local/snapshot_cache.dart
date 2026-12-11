@@ -82,21 +82,33 @@ class SnapshotCache {
 
   /// Stores [value] as the current copy of [key].
   ///
-  /// A value that cannot be encoded is not an error: the screen still gets its
-  /// data, it just does not get an offline copy of it.
-  Future<void> write(String key, Object? value) async {
+  /// A value that cannot be encoded or written is not an error for the screen
+  /// — it still gets its data, it just does not get an offline copy of it.
+  /// The returned bool says whether the copy is really on the device, so a
+  /// warm-up can tell the difference between «saved» and «looked saved».
+  Future<bool> write(String key, Object? value) async {
     try {
       final String encoded = jsonEncode(<String, Object?>{
         'saved_at': DateTime.now().toUtc().toIso8601String(),
         'value': value,
       });
-      await _prefs.setString(_storageKey(key), encoded);
+      final bool stored = await _prefs.setString(_storageKey(key), encoded);
+      if (!stored) {
+        AppLogger.error(
+          'SnapshotCache: the device refused to store "$key" '
+          '(${encoded.length} chars).',
+          StateError('setString returned false'),
+          StackTrace.current,
+        );
+      }
+      return stored;
     } on Object catch (error, stackTrace) {
       AppLogger.error(
         'SnapshotCache: could not store "$key".',
         error,
         stackTrace,
       );
+      return false;
     }
   }
 

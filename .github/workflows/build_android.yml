@@ -296,6 +296,68 @@ jobs:
       - name: Analyze (post-fix)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: Point Gradle at a Maven Central mirror
+        # repo.maven.apache.org rate-limits shared CI IPs (HTTP 429) and the
+        # build dies before any of our code compiles. Google hosts a mirror of
+        # Maven Central that is not rate-limited the same way, so it goes first
+        # and Maven Central stays as the fallback. This is a Gradle init
+        # script, so the generated android/ files are not touched.
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle <<'GRADLE'
+          // Google's mirror of Maven Central, first in every repository list.
+          // The defaults (google(), mavenCentral(), gradlePluginPortal()) stay
+          // behind it, so a missing artifact still resolves normally.
+          def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+          // Adding any repository to pluginManagement drops Gradle's implicit
+          // default, so the standard repositories are listed after the mirror
+          // explicitly: the mirror first, the usual sources as the fallback.
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              maven {
+                name = 'GoogleMavenCentralMirror'
+                url = mirrorUrl
+              }
+              gradlePluginPortal()
+              mavenCentral()
+              google()
+            }
+          }
+
+          // Project-level repositories only for the main build: an included
+          // build (the Flutter plugin loader) can be configured to refuse
+          // project repositories, and adding one there fails the build.
+          gradle.beforeProject { project ->
+            if (project.gradle.parent != null) return
+            project.buildscript.repositories.maven {
+              name = 'GoogleMavenCentralMirror'
+              url = mirrorUrl
+            }
+            project.repositories.maven {
+              name = 'GoogleMavenCentralMirror'
+              url = mirrorUrl
+            }
+          }
+          GRADLE
+          echo "Gradle init script written ($(wc -l < ~/.gradle/init.gradle) lines)."
+
+      - name: Cache Gradle dependencies
+        # Every run recreates android/ and then downloads the same Kotlin and
+        # AGP artifacts from Maven Central. Those downloads are what get
+        # rate-limited (429), so keep them between runs: fewer requests to
+        # Maven, and a faster build. The key follows pubspec (the dependency
+        # set); a miss still restores the previous cache and fetches only the
+        # difference.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Read the app version
         run: |
           # The version the user reads on screen is a short, fixed number ("1.0").
@@ -313,12 +375,39 @@ jobs:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          flutter build apk --release \
-            --build-name=${{ env.VERSION_NAME }} \
-            --build-number=${{ github.run_number }} \
-            --target-platform=android-arm64,android-arm \
-            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
-            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+          set -o pipefail
+
+          # Maven Central answers 429 (Too Many Requests) when several builds
+          # pull the same Kotlin artifacts at the same time, and Gradle's own
+          # retry waits 100ms, which is far too short to outlast a rate limit.
+          # Retry here instead, with a real wait, and only for that failure: a
+          # compile error or a test failure must still fail on the first try.
+          # The Gradle cache above is the real fix; this is the second layer.
+          build() {
+            flutter build apk --release \
+              --build-name=${{ env.VERSION_NAME }} \
+              --build-number=${{ github.run_number }} \
+              --target-platform=android-arm64,android-arm \
+              --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+              --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+          }
+
+          for attempt in 1 2 3 4; do
+            if build 2>&1 | tee build.log; then
+              exit 0
+            fi
+            if ! grep -qE 'status code 429|Too Many Requests|Could not GET .+\.pom' build.log; then
+              echo "The build failed for a reason other than the Maven rate limit; not retrying."
+              exit 1
+            fi
+            if [ "$attempt" = "4" ]; then
+              echo "::error::Maven Central kept answering 429 after four attempts."
+              exit 1
+            fi
+            delay=$((60 * (2 ** (attempt - 1))))
+            echo "Maven Central rate limit hit (attempt $attempt of 4); retrying in ${delay}s."
+            sleep "$delay"
+          done
 
       - name: Collect APK
         run: |

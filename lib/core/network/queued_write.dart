@@ -81,6 +81,8 @@ abstract final class QueuedWrite {
         return 'create_rep_visit';
       case PendingOperationType.stockRequest:
         return 'create_stock_request';
+      case PendingOperationType.shiftOpen:
+        throw StateError('فتح الوردية بيتبعت كصف في جدول، مش RPC.');
       case PendingOperationType.offlineCustomerPayment:
         return 'create_offline_customer_payment';
     }

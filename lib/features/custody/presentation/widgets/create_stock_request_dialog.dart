@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/local/snapshot_cache.dart';
 
 import '../../data/custody_repository.dart' show translateCustodyError;
 import '../../domain/entities/stock_item.dart';
@@ -57,7 +58,8 @@ class _CreateStockRequestDialogState extends ConsumerState<CreateStockRequestDia
         child: async.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Text(translateCustodyError(e)),
-          data: (items) {
+          data: (CachedResult<List<WarehouseStockItem>> result) {
+            final items = result.data;
             if (items.isEmpty) return const Center(child: Text('لا توجد بضاعة متاحة حالياً'));
             return Column(
               children: [

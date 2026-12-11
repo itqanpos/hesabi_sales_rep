@@ -29,7 +29,8 @@ Future<bool> ensureShiftOpen(
 
   Shift? shift;
   try {
-    shift = await repo.currentOpenShift(companyId: companyId, userId: user.id);
+    shift = (await repo.currentOpenShift(companyId: companyId, userId: user.id))
+        .data;
   } on Object catch (error) {
     if (context.mounted) {
       _snack(context, 'تعذّر قراءة الوردية: $error', isError: true);
@@ -383,6 +384,8 @@ class _CloseShiftSheetState extends State<_CloseShiftSheet> {
       final Shift closed = await _repo.closeShift(
         shiftId: widget.shift.id,
         countedCash: counted,
+        companyId: widget.shift.companyId,
+        userId: widget.shift.userId,
         notes: _notesCtrl.text.trim().isEmpty
             ? null
             : _notesCtrl.text.trim(),

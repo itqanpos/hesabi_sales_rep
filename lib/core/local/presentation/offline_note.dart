@@ -1,0 +1,50 @@
+// lib/core/local/presentation/offline_note.dart
+
+import 'package:flutter/material.dart';
+
+/// «مفيش اتصال — دي نسخة الجهاز (آخر تحديث …)».
+///
+/// الشاشة اللي بتقرا من نسخة الجهاز لازم تقول كده، عشان المندوب يفرّق بين
+/// رقم حالته دلوقتي ورقم من آخر مرة كان فيها نت.
+class OfflineSnapshotNote extends StatelessWidget {
+  const OfflineSnapshotNote({super.key, required this.savedAt, this.margin});
+
+  final DateTime? savedAt;
+  final EdgeInsetsGeometry? margin;
+
+  static String label(DateTime? savedAt) {
+    if (savedAt == null) return 'آخر تحديث غير معروف';
+    final String day = savedAt.day.toString().padLeft(2, '0');
+    final String month = savedAt.month.toString().padLeft(2, '0');
+    final String hour = savedAt.hour.toString().padLeft(2, '0');
+    final String minute = savedAt.minute.toString().padLeft(2, '0');
+    return 'آخر تحديث $day/$month الساعة $hour:$minute';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: margin ?? const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFDBA74)),
+      ),
+      child: Row(children: <Widget>[
+        const Icon(Icons.cloud_off, size: 16, color: Color(0xFFB45309)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'مفيش اتصال — دي نسخة الجهاز (${label(savedAt)}).',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFFB45309),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/local/master_data_warmup.dart';
 import '../notifications/presentation/widgets/notifications_bell.dart';
 
 // ============================================================
@@ -132,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
         if (mounted) setState(() => _loading = false);
         _loadKpis();
+        _warmOfflineData();
       } else {
         _isRep = false;
         _repId = null;
@@ -266,6 +270,18 @@ class _HomeScreenState extends State<HomeScreen> {
   // ═════════════════════════════════════════════════════════════
   //    Actions
   // ═════════════════════════════════════════════════════════════
+  /// بيحمّل الأصناف والعملاء على الجهاز في الخلفية أول ما المندوب يدخل.
+  /// من غير كده الكاش بيتملى أول ما يفتح نقطة البيع بس — ولو فتحها أول مرة
+  /// وهو مش على النت، مش هيلاقي حاجة يبيعها.
+  void _warmOfflineData() {
+    final String? companyId = _selectedCompanyId;
+    final String? branchId = _repBranchId;
+    if (companyId == null || branchId == null) return;
+    unawaited(
+      MasterDataWarmup.warmSession(companyId: companyId, branchId: branchId),
+    );
+  }
+
   void _openPos() {
     if (_repBranchId == null) {
       _showMessage('لم يتم ربط حسابك بفرع. تواصل مع المدير.');

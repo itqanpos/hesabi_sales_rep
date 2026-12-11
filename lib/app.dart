@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/local/connection_status.dart';
+import 'core/local/master_data_warmup.dart';
 import 'core/network/offline_queue.dart';
 import 'core/network/operation_queue.dart';
 import 'core/routing/app_router.dart';
@@ -46,6 +47,9 @@ class _HesabiSalesRepAppState extends State<HesabiSalesRepApp> {
       if (delivered > 0) ConnectionStatus.instance.markReachable();
     }
     await BalancePaymentQueue.instance.flush();
+    // الماستر داتا اللي البيع محتاجها: بتتحضّر عند الفتح والرجوع للتطبيق،
+    // وبتتحدّث بس لو النسخة المحفوظة بقت قديمة.
+    unawaited(MasterDataWarmup.runForLastSession());
   }
 
   @override

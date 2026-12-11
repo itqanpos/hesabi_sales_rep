@@ -7,6 +7,8 @@ import '../../../core/network/operation_processor.dart';
 import '../../../core/network/operation_queue.dart';
 import '../../../core/network/pending_operation.dart';
 import '../../sales/domain/sales_models.dart';
+import '../../sales/data/local_invoices_repository.dart';
+import '../../sales/domain/local_invoice.dart';
 import '../domain/pos_models.dart';
 import 'balance_payment_queue.dart';
 
@@ -19,6 +21,7 @@ class SaleCreationResult {
     this.balancePaidAmount = 0,
     this.isPending = false,
     this.localDetail,
+    this.localRef,
   });
 
   /// The server's sale id, or — when [isPending] — the client uuid the sale
@@ -46,6 +49,9 @@ class SaleCreationResult {
   /// The receipt built from the cart, for a sale that is still queued. The
   /// server cannot return it, because the sale does not exist there yet.
   final SaleDetail? localDetail;
+
+  /// المرجع اللي الفاتورة اتطبع بيه على الجهاز قبل المزامنة (مثال: م-12).
+  final String? localRef;
 
   bool get hasPendingBalance => balancePendingAmount > 0;
 }
@@ -153,7 +159,7 @@ class PosRepository {
     required List<PaymentEntry> payments,
     required double discount,
     String? notes,
-    SaleDetail Function(String clientUuid)? buildLocalDetail,
+    SaleDetail Function(String clientUuid, String localRef)? buildLocalDetail,
   }) async {
     if (lines.isEmpty) throw Exception('السلة فارغة');
 
@@ -178,6 +184,11 @@ class PosRepository {
     // One id for the whole operation: the sale RPC and the balance payment
     // share it, so a retry of either one cannot duplicate anything.
     final String clientUuid = const Uuid().v4();
+
+    // مرجع الفاتورة على الجهاز. بيتطبع على الورق لحد ما السيرفر يدّي الفاتورة
+    // رقمها الرسمي بعد المزامنة.
+    final LocalInvoices invoices = await LocalInvoices.instance();
+    final String localRef = await invoices.nextRef(companyId);
 
     // ─── إنشاء الفاتورة ───
     final Map<String, Object?> saleParams = <String, Object?>{
@@ -223,6 +234,22 @@ class PosRepository {
       isPending = true;
     }
 
+    // ─── الفاتورة على الجهاز ───
+    // بتتسجل سواء البيعة وصلت على طول أو استنت في الطابور، عشان تتعاد
+    // طباعتها في الحالتين.
+    final SaleDetail? localDetail = buildLocalDetail?.call(clientUuid, localRef);
+    if (localDetail != null) {
+      await invoices.save(
+        LocalInvoice.fromDetail(
+          localDetail,
+          companyId: companyId,
+          localRef: localRef,
+          isPending: isPending,
+          saleId: isPending ? null : saleId,
+        ),
+      );
+    }
+
     // ─── تسجيل الزيادة على رصيد العميل ───
     // لو الخادم رفضها، بتتحفظ على الجهاز وبتتحاول تاني — مش بتضيع ومش
     // بنقول للكاشير إن كل حاجة اتسجلت.
@@ -245,7 +272,8 @@ class PosRepository {
       collectedAmount: totalPaid,
       balancePaidAmount: appliedToBalance,
       isPending: isPending,
-      localDetail: isPending ? buildLocalDetail?.call(clientUuid) : null,
+      localDetail: isPending ? localDetail : null,
+      localRef: localRef,
     );
   }
 }

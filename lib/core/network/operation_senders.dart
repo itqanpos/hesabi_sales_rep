@@ -54,13 +54,13 @@ class SupabaseOperationSender implements PendingOperationSender {
   }
 
   @override
-  Future<void> send(PendingOperation operation) async {
+  Future<Object?> send(PendingOperation operation) async {
     final String rpc = rpcFor(operation.type);
     final Map<String, dynamic> params =
         operation.payload.map((k, v) => MapEntry(k, v));
 
     try {
-      await _client.rpc(rpc, params: params);
+      return await _client.rpc(rpc, params: params);
     } on PostgrestException catch (error) {
       // 23505 = unique violation. For an idempotent path this means the
       // operation already landed on a previous attempt, which is success.
@@ -69,7 +69,7 @@ class SupabaseOperationSender implements PendingOperationSender {
           'OfflineQueue: ${operation.type.name} already applied '
           '(${operation.clientUuid}).',
         );
-        return;
+        return null;
       }
       rethrow;
     }

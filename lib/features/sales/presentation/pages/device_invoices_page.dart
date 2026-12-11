@@ -137,10 +137,11 @@ class _DeviceInvoicesPageState extends State<DeviceInvoicesPage> {
       final String? saleId = invoice.saleId;
       if (saleId == null) continue;
       try {
-        final SaleDetail? detail = await repo.getSaleDetail(
+        final SaleDetail? detail = (await repo.getSaleDetail(
           saleId: saleId,
           companyId: widget.companyId,
-        );
+        ))
+            .data;
         final String? number = detail?.invoiceNumber;
         if (number == null || number.isEmpty) continue;
         await store.setInvoiceNumber(invoice.clientUuid, number);

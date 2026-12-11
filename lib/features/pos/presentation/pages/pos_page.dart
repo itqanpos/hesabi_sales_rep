@@ -428,10 +428,11 @@ class _PosPageState extends State<PosPage> {
       // بيعة لسه في الطابور: السيرفر ماعندهاش، فبنطبع الإيصال المبني من
       // السلة بدل ما نحاول نجيبها ونفشل.
       final saleDetail = localDetail ??
-          await _salesRepo.getSaleDetail(
+          (await _salesRepo.getSaleDetail(
             saleId: saleId,
             companyId: widget.companyId,
-          );
+          ))
+              .data;
       if (!mounted) return;
       if (saleDetail == null) {
         _snack('تعذر تحميل الفاتورة للطباعة');
@@ -472,10 +473,11 @@ class _PosPageState extends State<PosPage> {
       {SaleDetail? localDetail, ReceiptSettlement? settlement}) async {
     try {
       final saleDetail = localDetail ??
-          await _salesRepo.getSaleDetail(
+          (await _salesRepo.getSaleDetail(
             saleId: saleId,
             companyId: widget.companyId,
-          );
+          ))
+              .data;
       if (!mounted) return;
       if (saleDetail == null) {
         _snack('تعذر تحميل الفاتورة للمشاركة');

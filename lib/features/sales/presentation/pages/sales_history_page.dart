@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/local/presentation/offline_note.dart';
+import '../../../../core/local/snapshot_cache.dart';
 import '../../../returns/data/returns_repository.dart';
 import '../../../returns/domain/return_models.dart';
 import '../../../returns/presentation/widgets/new_return_sheet.dart';
@@ -54,6 +56,10 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
   final _searchFocus = FocusNode();
 
   List<SaleSummary> _sales = [];
+
+  /// آخر تحديث، ولو البيانات من نسخة الجهاز الشاشة بتقول.
+  DateTime? _savedAt;
+  bool _fromCache = false;
   bool _loading = true;
   String? _error;
   String _searchQuery = '';
@@ -99,14 +105,19 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
     _loadDeviceCount();
     try {
       final (from, to) = _dateRange;
-      final sales = await _repo.listSales(
+      final CachedResult<List<SaleSummary>> loaded = await _repo.listSales(
         companyId: widget.companyId,
         salesRepId: widget.salesRepId,
         fromDate: from, toDate: to,
         search: _searchQuery.isEmpty ? null : _searchQuery,
       );
       if (!mounted) return;
-      setState(() { _sales = sales; _loading = false; });
+      setState(() {
+        _sales = loaded.data;
+        _savedAt = loaded.savedAt;
+        _fromCache = loaded.fromCache;
+        _loading = false;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() { _error = userMessage(e); _loading = false; });
@@ -167,6 +178,7 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
         _buildSearch(),
         _buildFilter(),
         _buildKpiStrip(),
+        if (_fromCache) OfflineSnapshotNote(savedAt: _savedAt),
         _buildDeviceBar(),
         Expanded(child: _buildList()),
       ]),
@@ -518,6 +530,10 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
   String? _error;
   List<PaymentEntry>? _payments;
 
+  /// آخر تحديث، ولو الفاتورة من نسخة الجهاز الشاشة بتقول.
+  DateTime? _savedAt;
+  bool _fromCache = false;
+
   // بيانات الشركة (للطباعة)
   String _companyName = 'شركة';
   String _branchName = 'الفرع الرئيسي';
@@ -581,11 +597,18 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; _payments = null; });
     try {
-      final sale = await widget.repository.getSaleDetail(
+      final CachedResult<SaleDetail?> loaded =
+          await widget.repository.getSaleDetail(
         saleId: widget.saleId, companyId: widget.companyId,
       );
+      final SaleDetail? sale = loaded.data;
       if (!mounted) return;
-      setState(() { _sale = sale; _loading = false; });
+      setState(() {
+        _sale = sale;
+        _savedAt = loaded.savedAt;
+        _fromCache = loaded.fromCache;
+        _loading = false;
+      });
       if (sale != null) {
         _loadTotals(sale);
       }
@@ -720,6 +743,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        if (_fromCache) OfflineSnapshotNote(savedAt: _savedAt),
         _Card(child: Column(children: [
           Row(children: [
             Container(

@@ -173,15 +173,15 @@ class _PosPageState extends State<PosPage> {
       final client = Supabase.instance.client;
       final userId = client.auth.currentUser?.id;
 
-      final productsFuture =
-          _repo.loadProducts(widget.companyId, widget.branchId);
-      final customersFuture = _repo.loadCustomers(widget.companyId);
-      final settingsFuture =
-          InvoiceSettingsRepository(client).loadEffective(widget.companyId);
-
-      final CachedResult<List<PosProduct>> products = await productsFuture;
-      final CachedResult<List<PosCustomer>> customers = await customersFuture;
-      _invoiceSettings = await settingsFuture;
+      // واحدة ورا التانية عن قصد: لو الأولى فشلت (جهاز عمره ما نزل بيانات
+      // ومفيش نت)، أي مستقبل تاني بدأ في نفس الوقت بيبقى خطؤه غير مُعالَج
+      // ومش بيوصل للشاشة. التلاتة نداءات سريعة، والتأخير مش محسوس.
+      final CachedResult<List<PosProduct>> products =
+          await _repo.loadProducts(widget.companyId, widget.branchId);
+      final CachedResult<List<PosCustomer>> customers =
+          await _repo.loadCustomers(widget.companyId);
+      _invoiceSettings =
+          await InvoiceSettingsRepository(client).loadEffective(widget.companyId);
 
       if (userId != null) {
         final CachedResult<CompanyHeader> header = await _repo.loadCompanyHeader(

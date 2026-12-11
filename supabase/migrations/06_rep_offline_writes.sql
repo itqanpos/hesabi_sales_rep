@@ -184,6 +184,10 @@ $$;
 -- فيه صف بنفس client_uuid؟ لو أيوه بيرجّع معرّفه (نفس نتيجة الإرسال الأول)،
 -- ولو لأ بينادي الأصلية زي ما هي.
 --
+-- الأغلفة security definer زي باقي دوال المندوب في الداتابيز، وعشان كده
+-- بيفحصوا العضوية بنفسهم. لو الدالة الأصلية security invoker (نادر هنا)،
+-- غيّر السطر لـsecurity invoker في الغلاف عشان RLS تفضل شغالة زي ما كانت.
+--
 -- التوقيعات تحت من نداءات التطبيق نفسه. لو الملف وقف برسالة «التوقيع مختلف»،
 -- الاستعلام 1.ب بيطلّع التوقيع الحقيقي، ويتعدل السطر هنا وبس.
 
@@ -231,6 +235,19 @@ declare
   v_existing uuid;
   v_id uuid;
 begin
+  -- نفس فحص العضوية اللي الدوال التانية بتعمله: الغلاف security definer
+  -- عشان يقدر يبص على الصف الموجود حتى لو RLS مخبية عن المستخدم، فمينفعش
+  -- يبقى باب خلفي.
+  if not exists (
+    select 1 from public.company_members
+    where company_id = p_company_id
+      and user_id = auth.uid()
+      and is_active = true
+  ) then
+    raise exception 'Permission denied: not a member of company %', p_company_id
+      using errcode = '42501';
+  end if;
+
   if p_client_uuid is not null then
     select id into v_existing
     from public.customers
@@ -309,6 +326,16 @@ declare
   v_existing uuid;
   v_id uuid;
 begin
+  if not exists (
+    select 1 from public.company_members
+    where company_id = p_company_id
+      and user_id = auth.uid()
+      and is_active = true
+  ) then
+    raise exception 'Permission denied: not a member of company %', p_company_id
+      using errcode = '42501';
+  end if;
+
   if p_client_uuid is not null then
     select id into v_existing
     from public.sales_rep_visits

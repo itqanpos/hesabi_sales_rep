@@ -296,6 +296,22 @@ jobs:
       - name: Analyze (post-fix)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: Cache Gradle dependencies
+        # Every run recreates android/ and then downloads the same Kotlin and
+        # AGP artifacts from Maven Central. Those downloads are what get
+        # rate-limited (429), so keep them between runs: fewer requests to
+        # Maven, and a faster build. The key follows pubspec (the dependency
+        # set); a miss still restores the previous cache and fetches only the
+        # difference.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Read the app version
         run: |
           # The version the user reads on screen is a short, fixed number ("1.0").
@@ -320,6 +336,7 @@ jobs:
           # retry waits 100ms, which is far too short to outlast a rate limit.
           # Retry here instead, with a real wait, and only for that failure: a
           # compile error or a test failure must still fail on the first try.
+          # The Gradle cache above is the real fix; this is the second layer.
           build() {
             flutter build apk --release \
               --build-name=${{ env.VERSION_NAME }} \
@@ -329,7 +346,7 @@ jobs:
               --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
           }
 
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4; do
             if build 2>&1 | tee build.log; then
               exit 0
             fi
@@ -337,12 +354,12 @@ jobs:
               echo "The build failed for a reason other than the Maven rate limit; not retrying."
               exit 1
             fi
-            if [ "$attempt" = "3" ]; then
-              echo "::error::Maven Central kept answering 429 after three attempts."
+            if [ "$attempt" = "4" ]; then
+              echo "::error::Maven Central kept answering 429 after four attempts."
               exit 1
             fi
-            delay=$((attempt * 60))
-            echo "Maven Central rate limit hit (attempt $attempt of 3); retrying in ${delay}s."
+            delay=$((60 * (2 ** (attempt - 1))))
+            echo "Maven Central rate limit hit (attempt $attempt of 4); retrying in ${delay}s."
             sleep "$delay"
           done
 

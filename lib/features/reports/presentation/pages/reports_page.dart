@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/local/presentation/offline_note.dart';
+import '../../../../core/local/snapshot_cache.dart';
 import '../../data/reports_repository.dart';
 import '../../domain/report_models.dart';
 import '../../../../core/errors/user_message.dart';
@@ -31,6 +33,10 @@ class _ReportsPageState extends State<ReportsPage>
   bool _loading = true;
   String? _error;
   RepReport? _report;
+
+  /// آخر تحديث، ولو البيانات من نسخة الجهاز الشاشة بتقول.
+  DateTime? _savedAt;
+  bool _fromCache = false;
 
   @override
   void initState() {
@@ -75,7 +81,7 @@ class _ReportsPageState extends State<ReportsPage>
     });
     try {
       final (from, to) = _range();
-      final rep = await _repo.loadReport(
+      final CachedResult<RepReport?> loaded = await _repo.loadReport(
         companyId: widget.companyId,
         salesRepId: widget.salesRepId,
         from: from,
@@ -83,7 +89,9 @@ class _ReportsPageState extends State<ReportsPage>
       );
       if (!mounted) return;
       setState(() {
-        _report = rep;
+        _report = loaded.data;
+        _savedAt = loaded.savedAt;
+        _fromCache = loaded.fromCache;
         _loading = false;
       });
     } catch (e) {
@@ -103,6 +111,7 @@ class _ReportsPageState extends State<ReportsPage>
         backgroundColor: _C.bg,
         body: Column(
           children: [
+            if (_fromCache) OfflineSnapshotNote(savedAt: _savedAt),
             _buildHeader(),
             _buildPeriodChips(),
             _buildTabBar(),

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_pos_printer_platform_image_3/flutter_pos_printer_platform_image_3.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../../core/printing/company_logo.dart';
+import '../../../pos/domain/pos_models.dart' show PaymentEntry;
 import '../../data/invoice_settings_repository.dart';
 import '../../domain/receipt_settlement.dart';
 import '../../domain/sales_models.dart';
@@ -15,8 +17,14 @@ class DirectInvoicePrinter {
   static const _C_danger = Color(0xFFC62828);
   static const _C_success = Color(0xFF2E7D32);
 
-  /// Print invoice via bluetooth thermal printer.
+  /// Print invoice via the rep's bluetooth thermal printer.
   /// Uses `settings.paperWidth` to choose 58mm or 80mm.
+  ///
+  /// The rep picks a printer once. It is saved, and every print after that
+  /// goes straight to it: no picker, no six-second discovery. The picker only
+  /// comes back when nothing is saved yet or the saved printer is off or out
+  /// of range — and then the printer picked becomes the saved one. Changing it
+  /// is in الإعدادات → طابعة البلوتوث.
   static Future<void> print({
     required BuildContext context,
     required SaleDetail sale,
@@ -26,35 +34,56 @@ class DirectInvoicePrinter {
     required InvoiceSettings settings,
     String? repName,
     ReceiptSettlement? settlement,
+    List<PaymentEntry>? payments,
   }) async {
     _showLoading(context);
 
     try {
-      final printers = await BluetoothPrinterService.discoverPrinters();
-
-      if (printers.isEmpty) {
-        throw const PrintFailure(
-          'لا توجد طابعات بلوتوث مقترنة. اذهب لإعدادات البلوتوث واقترن بالطابعة أولاً.',
-        );
+      // الطابعة المحفوظة: اتصال مباشر، من غير بحث ومن غير سؤال.
+      final PrinterDevice? saved = await BluetoothPrinterService.savedDevice();
+      PrinterDevice? printer;
+      if (saved != null && await BluetoothPrinterService.connect(saved)) {
+        printer = saved;
       }
 
-      if (!context.mounted) return;
-      Navigator.of(context).pop();
+      if (printer == null) {
+        // أول طباعة، أو الطابعة المحفوظة مش متاحة دلوقتي.
+        final List<PrinterDevice> printers =
+            await BluetoothPrinterService.discoverPrinters();
 
-      final selected = await showModalBottomSheet<PrinterDevice>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (_) => _PrinterSelectSheet(printers: printers),
-      );
-      if (selected == null) return;
+        if (printers.isEmpty) {
+          throw PrintFailure(
+            saved == null
+                ? 'لا توجد طابعات بلوتوث مقترنة. اذهب لإعدادات البلوتوث واقترن بالطابعة أولاً.'
+                : 'الطابعة المحفوظة (${saved.name}) مش متاحة، ومفيش طابعات مقترنة تانية. اتأكد إنها مشغّلة وقريبة.',
+          );
+        }
 
-      if (!context.mounted) return;
-      _showLoading(context);
+        if (!context.mounted) return;
+        Navigator.of(context).pop();
 
-      final connected = await BluetoothPrinterService.connect(selected);
-      if (!connected) {
-        throw const PrintFailure('تعذّر الاتصال بالطابعة. اتأكد إنها مشغّلة وقريبة.');
+        final PrinterDevice? selected =
+            await showModalBottomSheet<PrinterDevice>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => _PrinterSelectSheet(
+            printers: printers,
+            savedAddress: saved?.address,
+          ),
+        );
+        if (selected == null) return;
+
+        if (!context.mounted) return;
+        _showLoading(context);
+
+        final bool connected = await BluetoothPrinterService.connect(selected);
+        if (!connected) {
+          throw const PrintFailure(
+            'تعذّر الاتصال بالطابعة. اتأكد إنها مشغّلة وقريبة.',
+          );
+        }
+        printer = selected;
       }
 
       final List<int> bytes = await _buildRasterBytes(
@@ -66,6 +95,9 @@ class DirectInvoicePrinter {
           companyPhone: companyPhone,
           repName: repName,
           settlement: settlement,
+          payments: payments,
+          // نفس الشعار اللي في الـPDF، فوق اسم الشركة زي حسابي.
+          logoBytes: await CompanyLogo.load(settings.logoUrl),
         ),
         is58mm: settings.is58mm,
       );
@@ -82,10 +114,10 @@ class DirectInvoicePrinter {
       if (!context.mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ تم إرسال الفاتورة للطابعة'),
+        SnackBar(
+          content: Text('✅ تمت الطباعة على ${printer.name}'),
           backgroundColor: _C_success,
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 2),
         ),
       );
     } catch (error, stackTrace) {
@@ -215,7 +247,15 @@ class DirectInvoicePrinter {
 
 class _PrinterSelectSheet extends StatefulWidget {
   final List<PrinterDevice> printers;
-  const _PrinterSelectSheet({required this.printers});
+
+  /// The printer saved from last time, so the sheet can mark it even when it
+  /// did not answer.
+  final String? savedAddress;
+
+  const _PrinterSelectSheet({
+    required this.printers,
+    this.savedAddress,
+  });
 
   @override
   State<_PrinterSelectSheet> createState() => _PrinterSelectSheetState();
@@ -275,6 +315,8 @@ class _PrinterSelectSheetState extends State<_PrinterSelectSheet> {
                   final d = widget.printers[i];
                   final displayName = d.name ?? 'طابعة غير معروفة';
                   final displayAddress = d.address ?? 'بدون عنوان';
+                  final bool isSaved =
+                      d.address != null && d.address == widget.savedAddress;
                   return ListTile(
                     leading: const Icon(Icons.print_outlined,
                         color: Color(0xFF00897B)),
@@ -282,7 +324,15 @@ class _PrinterSelectSheetState extends State<_PrinterSelectSheet> {
                       displayName,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text(displayAddress),
+                    subtitle: Text(
+                      isSaved
+                          ? '$displayAddress — الطابعة المحفوظة'
+                          : displayAddress,
+                    ),
+                    trailing: isSaved
+                        ? const Icon(Icons.check_circle,
+                            color: Color(0xFF2E7D32))
+                        : null,
                     onTap: () async {
                       if (d.address == null) return;
                       await BluetoothPrinterService.savePrinter(

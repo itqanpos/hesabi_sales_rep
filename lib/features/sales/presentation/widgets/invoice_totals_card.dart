@@ -91,7 +91,11 @@ class InvoiceTotalsCard extends StatelessWidget {
             if (hasSnapshot) ...<Widget>[
               _divider(),
               _row(
-                newBalance < -0.005 ? 'الرصيد الجديد (له عندنا)' : 'الرصيد الجديد',
+                newBalance < -0.005
+                    ? 'الرصيد الجديد (له عندنا)'
+                    : (newBalance > 0.005
+                        ? 'الرصيد الجديد على العميل'
+                        : 'الرصيد الجديد'),
                 newBalance.abs(),
                 emphasized: true,
                 color: newBalance > 0.005 ? _P.danger : _P.success,

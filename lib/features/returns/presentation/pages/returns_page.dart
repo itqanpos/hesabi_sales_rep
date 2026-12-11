@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/local/presentation/offline_note.dart';
+import '../../../../core/local/snapshot_cache.dart';
 import '../../data/returns_repository.dart';
 import '../../domain/return_models.dart';
 import '../widgets/new_return_sheet.dart';
@@ -30,6 +32,10 @@ class _ReturnsPageState extends State<ReturnsPage> {
   bool _loading = true;
   String? _error;
   List<ReturnEntry> _entries = const [];
+
+  /// آخر تحديث، ولو البيانات من نسخة الجهاز الشاشة بتقول.
+  DateTime? _savedAt;
+  bool _fromCache = false;
 
   @override
   void initState() {
@@ -59,7 +65,7 @@ class _ReturnsPageState extends State<ReturnsPage> {
     });
     try {
       final (from, to) = _range();
-      final entries = await _repo.listReturns(
+      final CachedResult<List<ReturnEntry>> loaded = await _repo.listReturns(
         companyId: widget.companyId,
         salesRepId: widget.salesRepId,
         from: from,
@@ -67,7 +73,9 @@ class _ReturnsPageState extends State<ReturnsPage> {
       );
       if (!mounted) return;
       setState(() {
-        _entries = entries;
+        _entries = loaded.data;
+        _savedAt = loaded.savedAt;
+        _fromCache = loaded.fromCache;
         _loading = false;
       });
     } catch (e) {
@@ -119,6 +127,7 @@ class _ReturnsPageState extends State<ReturnsPage> {
                 _load();
               },
             ),
+            if (_fromCache) OfflineSnapshotNote(savedAt: _savedAt),
             Expanded(child: _buildBody()),
           ],
         ),

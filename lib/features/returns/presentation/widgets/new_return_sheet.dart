@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/local/snapshot_cache.dart';
 import '../../data/returns_repository.dart';
 import '../../domain/return_models.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
@@ -185,13 +186,14 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
       _sales = const [];
     });
     try {
-      final list = await widget.repo.getReturnableSales(
+      final CachedResult<List<ReturnableSale>> loaded =
+          await widget.repo.getReturnableSales(
         companyId: widget.companyId,
         customerId: _customer!.id,
       );
       if (!mounted) return;
       setState(() {
-        _sales = list;
+        _sales = loaded.data;
         _loadingSales = false;
       });
     } catch (e) {
@@ -209,13 +211,14 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
       _returnQty.clear();
     });
     try {
-      final items = await widget.repo.getReturnableSaleItems(
+      final CachedResult<List<ReturnableSaleItem>> loaded =
+          await widget.repo.getReturnableSaleItems(
         companyId: widget.companyId,
         saleId: s.id,
       );
       if (!mounted) return;
       setState(() {
-        _saleItems = items;
+        _saleItems = loaded.data;
         _loadingItems = false;
       });
     } catch (e) {

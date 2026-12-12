@@ -83,6 +83,27 @@ class NotificationsRepository {
   /// عدد الإشعارات اللي المستخدم لسه ما قراهاش.
   ///
   /// أي فشل بيرجّع صفر: الجرس مايفشّلش الشاشة اللي شايله.
+  /// رابط التحميل المباشر للإصدار اللي صف الإشعار بيشاور عليه
+  /// (`entity_id` هو صف `app_releases`).
+  ///
+  /// الرابط مش منسوخ في الإشعار: بيتقرأ من الإصدار وقت الطلب، فلو اتصلّح
+  /// الرابط بيوصل لكل الناس من غير ما نعدّل إشعارات اتسلّمت خلاص.
+  ///
+  /// بيرجع null لو الإصدار مالوش رابط أو لو الصف مش مقروء.
+  Future<String?> appReleaseDownloadUrl(String releaseId) async {
+    try {
+      final Map<String, dynamic>? row = await _db
+          .from('app_releases')
+          .select('download_url')
+          .eq('id', releaseId)
+          .maybeSingle();
+      final String url = ((row?['download_url'] as String?) ?? '').trim();
+      return url.isEmpty ? null : url;
+    } on PostgrestException catch (_) {
+      return null;
+    }
+  }
+
   Future<int> unreadCount(String companyId) async {
     try {
       final dynamic res = await _db.rpc(

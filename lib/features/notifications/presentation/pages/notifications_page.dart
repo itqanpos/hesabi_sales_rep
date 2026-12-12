@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/notifications_repository.dart';
@@ -58,6 +59,10 @@ class NotificationsPage extends ConsumerWidget {
                         _NotificationTile(
                       notification: notifications[index],
                       onTap: () => _open(context, ref, notifications[index]),
+                      onDownload: notifications[index].type == 'app_update'
+                          ? () => _downloadRelease(
+                                context, ref, notifications[index])
+                          : null,
                     ),
                   );
                 },
@@ -101,6 +106,45 @@ class NotificationsPage extends ConsumerWidget {
     }
   }
 
+  /// يفتح رابط التحميل المباشر لإشعار تحديث. الرابط بيتقرأ من صف الإصدار
+  /// وقت الطلب، فلو الإصدار مالوش رابط بنقول للمستخدم يتواصل مع الدعم بدل
+  /// ما الزرار يعمل حاجة غير مفهومة.
+  Future<void> _downloadRelease(
+    BuildContext context,
+    WidgetRef ref,
+    AppNotification notification,
+  ) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final String? releaseId = notification.entityId;
+    String? url;
+    if (releaseId != null && releaseId.isNotEmpty) {
+      url = await ref
+          .read(notificationsRepositoryProvider)
+          .appReleaseDownloadUrl(releaseId);
+    }
+    if (!context.mounted) return;
+    if (url == null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('رابط التحميل مش متاح. تواصل مع الدعم.'),
+          ),
+        );
+      return;
+    }
+    final Uri? uri = Uri.tryParse(url);
+    final bool opened = uri != null &&
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('تعذّر فتح الرابط: $url')),
+        );
+    }
+  }
+
   /// بيعلّم الإشعار مقروء ثم يفتح الشاشة اللي بيشاور عليها، لو فيه.
   Future<void> _open(
     BuildContext context,
@@ -133,10 +177,17 @@ class NotificationsPage extends ConsumerWidget {
 }
 
 class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({required this.notification, required this.onTap});
+  const _NotificationTile({
+    required this.notification,
+    required this.onTap,
+    this.onDownload,
+  });
 
   final AppNotification notification;
   final VoidCallback onTap;
+
+  /// لإشعارات `app_update`: يفتح رابط التحميل المباشر للإصدار.
+  final VoidCallback? onDownload;
 
   @override
   Widget build(BuildContext context) {
@@ -172,6 +223,15 @@ class _NotificationTile extends StatelessWidget {
               style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
             ),
           ),
+          if (onDownload != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: OutlinedButton.icon(
+                onPressed: onDownload,
+                icon: const Icon(Icons.download_outlined, size: 18),
+                label: const Text('تحميل مباشر'),
+              ),
+            ),
         ],
       ),
       trailing: unread ? Icon(Icons.circle, size: 10, color: color) : null,

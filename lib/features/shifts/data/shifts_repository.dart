@@ -115,6 +115,16 @@ class ShiftsRepository {
       throw const ShiftsException('الرصيد الافتتاحي لا يكون سالباً.');
     }
 
+    // وردية من غير `user_id` بتفلت من الفهرس الفريد `(company_id, user_id)`
+    // اللي بيحمي «وردية واحدة مفتوحة»، فيبقى ممكن درجين مفتوحين لنفس
+    // الكاشير. مسار المزامنة ممكن يشتغل بصلاحية service_role، والـdefault
+    // على العمود (`auth.uid()`) بيرجع null في الحالة دي.
+    if (userId.trim().isEmpty) {
+      throw const ShiftsException(
+        'مش قادرين نحدد المستخدم اللي بيفتح الوردية. سجّل دخول من جديد.',
+      );
+    }
+
     final String? memberId = await _memberIdCached(companyId, userId);
     if (memberId == null) {
       throw const ShiftsException(

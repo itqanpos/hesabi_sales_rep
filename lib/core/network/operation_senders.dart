@@ -95,7 +95,7 @@ class SupabaseOperationSender implements PendingOperationSender {
   /// وبنرجّع معرّفها.
   Future<void> _sendShiftOpen(PendingOperation operation) async {
     final Object? userId = operation.payload['user_id'];
-    if (userId is! String) {
+    if (userId is! String || userId.trim().isEmpty) {
       throw StateError('طلب فتح وردية من غير user_id.');
     }
 

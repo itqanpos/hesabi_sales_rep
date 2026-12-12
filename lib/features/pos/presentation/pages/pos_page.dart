@@ -444,10 +444,13 @@ class _PosPageState extends State<PosPage> {
           ReceiptSettlement.simple(collected: saleDetail.paidAmount);
 
       // صفوف الدفع الحقيقية للفاتورة، عشان سطر «طريقة الدفع» يطلع زي حسابي.
-      // البيعة اللي لسه في الطابور مالهاش صفوف على السيرفر، فبنسيبه فاضي.
+      // بنحاول دايمًا: البيعة اللي كانت في الطابور واتزامنت بقى ليها صفوف،
+      // ولو لسه مالهاش (أو السيرفر رفض) بنكمل من غير صفوف.
       List<PaymentEntry>? payments;
-      if (localDetail == null) {
+      try {
         payments = await _salesRepo.listSalePayments(saleId);
+      } catch (_) {
+        payments = null;
       }
       if (!mounted) return;
 
@@ -487,6 +490,16 @@ class _PosPageState extends State<PosPage> {
       final ReceiptSettlement receipt = settlement ??
           ReceiptSettlement.simple(collected: saleDetail.paidAmount);
 
+      // نفس صفوف الدفع اللي بتطبع، عشان الـPDF اللي بيتشارك يوري طريقة الدفع
+      // الحقيقية بدل «نقدي» الثابت.
+      List<PaymentEntry>? payments;
+      try {
+        payments = await _salesRepo.listSalePayments(saleId);
+      } catch (_) {
+        payments = null;
+      }
+      if (!mounted) return;
+
       await InvoicePrinter.share(
         context: context,
         sale: saleDetail,
@@ -496,6 +509,7 @@ class _PosPageState extends State<PosPage> {
         settings: _invoiceSettings,
         repName: _repName,
         settlement: receipt,
+        payments: payments,
       );
     } catch (e) {
       if (!mounted) return;

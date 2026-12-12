@@ -48,6 +48,11 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isManager = false;
   bool _isRep = false;
 
+  /// الحساب عضو في الشركة بس مش مربوط بمندوب نشط، ومش مدير. الشاشة كانت
+  /// بتعرض أصفار كأنها بيانات (مبيعات 0، عملاء 0) وتخفي الأزرار، فالمستخدم
+  /// مايعرفش إن المشكلة في ربط الحساب مش في الشغل نفسه.
+  bool _notLinkedToRep = false;
+
   // ─── KPIs ───
   double _todaySales = 0;
   double _todayCollections = 0;
@@ -129,6 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if ((reps as List).isNotEmpty) {
         _isRep = true;
+        _notLinkedToRep = false;
         _repId = reps.first['id'] as String;
         _repBranchId = reps.first['branch_id'] as String?;
         _repType = reps.first['rep_type'] as String?;
@@ -138,6 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _warmOfflineData();
       } else {
         _isRep = false;
+        _notLinkedToRep = !_isManager;
         _repId = null;
         _repBranchId = null;
         _repType = null;
@@ -467,6 +474,45 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
+    if (_notLinkedToRep) {
+      return Scaffold(
+        backgroundColor: _C.bg,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.person_off_outlined, size: 56, color: _C.warning),
+                const SizedBox(height: 16),
+                const Text(
+                  'الحساب ده مش مربوط بمندوب',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'أنت عضو في الشركة، بس مفيش مندوب مرتبط بحسابك، فمفيش مبيعات ولا عملاء تخصك هنا. '
+                  'اطلب من مدير الشركة يربط حسابك من «إدارة المندوبين»، وبعدها اعمل تحديث.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, height: 1.6),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: _bootstrap,
+                  child: const Text('تحديث'),
+                ),
+                TextButton(
+                  onPressed: _logout,
+                  child: const Text('تسجيل الخروج'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: _C.bg,
       body: RefreshIndicator(
@@ -485,9 +531,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                   _buildQuickActions(),
                   const SizedBox(height: 20),
-                  _buildSectionTitle('نظرة سريعة'),
-                  const SizedBox(height: 10),
-                  _buildKpiGrid(),
+                  if (_isRep) ...[
+                    _buildSectionTitle('نظرة سريعة'),
+                    const SizedBox(height: 10),
+                    _buildKpiGrid(),
+                  ],
                   if (_isRep && _monthlyTarget > 0) ...[
                     const SizedBox(height: 16),
                     _buildTargetCard(),

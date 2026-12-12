@@ -134,8 +134,23 @@ class NotificationsPage extends ConsumerWidget {
       return;
     }
     final Uri? uri = Uri.tryParse(url);
-    final bool opened = uri != null &&
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+    // `externalApplication` مش مدعوم على كل منصة (الويب بيحبه platformDefault)،
+    // فبنجرب الأول وبعدين نحاول بالوضع الافتراضي قبل ما نقول إن الرابط فشل.
+    bool opened = false;
+    if (uri != null) {
+      try {
+        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } on Object {
+        opened = false;
+      }
+      if (!opened) {
+        try {
+          opened = await launchUrl(uri, mode: LaunchMode.platformDefault);
+        } on Object {
+          opened = false;
+        }
+      }
+    }
     if (!opened) {
       messenger
         ..hideCurrentSnackBar()

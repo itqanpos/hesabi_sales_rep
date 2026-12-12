@@ -212,9 +212,29 @@ class PosRepository {
       },
     };
 
+    final OperationQueue queue = await OfflineQueue.instance();
+
+    // نفس السلة محفوظة في الطابور خلاص؟ (محاولة سابقة فشلت بسبب الشبكة،
+    // والكاشير دوس تاني.) مش بنبعت بيعة تانية: بنرجّع اللي في الطابور
+    // بنفس رقمه. كده البيع ميتكررش، ومفيش عمليتين لنفس الفاتورة يضربوا
+    // تعارض على السيرفر.
+    for (final PendingOperation queued
+        in queue.forCompanyAndType(companyId, PendingOperationType.sale)) {
+      if (queued.status == PendingOperationStatus.failed) continue;
+      if (_sameSalePayload(queued.payload, saleParams)) {
+        return SaleCreationResult(
+          saleId: queued.clientUuid,
+          balancePendingAmount: 0,
+          collectedAmount: totalPaid,
+          balancePaidAmount: 0,
+          isPending: true,
+          localDetail: buildLocalDetail?.call(queued.clientUuid, localRef),
+        );
+      }
+    }
+
     // كتابة قبل الإرسال: الفاتورة بتتحفظ على الجهاز الأول. لو التطبيق مات
     // والإرسال في الطريق، الفاتورة موجودة لما يفتح تاني.
-    final OperationQueue queue = await OfflineQueue.instance();
     final PendingOperation operation = PendingOperation(
       clientUuid: clientUuid,
       type: PendingOperationType.sale,
@@ -289,4 +309,36 @@ class PosRepository {
       localRef: localRef,
     );
   }
+}
+
+/// True when two sale payloads describe the same cart: same customer, same
+/// discount, same money, same lines. Used to recognise a retried save instead
+/// of sending the sale twice.
+bool _sameSalePayload(Map<String, Object?> a, Map<String, Object?> b) {
+  final Object? pa = a['p_payload'];
+  final Object? pb = b['p_payload'];
+  if (pa is! Map || pb is! Map) return false;
+  return _deepEquals(pa, pb);
+}
+
+/// Structural equality that treats numbers by value (1 == 1.0), because a
+/// payload that went to disk and came back may hold `0` where it held `0.0`.
+bool _deepEquals(Object? a, Object? b) {
+  if (a is num && b is num) return a == b;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final Object? key in a.keys) {
+      if (!b.containsKey(key)) return false;
+      if (!_deepEquals(a[key], b[key])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (!_deepEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
 }

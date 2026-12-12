@@ -115,6 +115,16 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     });
   }
 
+  /// «إتمام البيع» بيتقفل لحد ما الدفعة تبقى مكتملة: مبلغ مكتوب في «دفع»،
+  /// أو عميل مختار في «آجل». الزر المفتوح على طول كان بيخلّي الكاشير يدوس
+  /// قبل ما يكتب المبلغ وياخد رسالة خطأ.
+  bool get _canSubmit {
+    if (_saving || widget.cart.isEmpty) return false;
+    if (_isCredit) return widget.cart.hasCustomer;
+    if (_settlementTotal <= 0) return true;
+    return _totalPaid > 0;
+  }
+
   Future<void> _submit() async {
     if (widget.cart.isEmpty) return;
     if (!_isCredit && _payments.isEmpty) return;
@@ -399,7 +409,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 SizedBox(
                   height: 56,
                   child: ElevatedButton.icon(
-                    onPressed: _saving ? null : _submit,
+                    onPressed: _canSubmit ? _submit : null,
                     icon: _saving
                         ? const SizedBox(
                             width: 20,

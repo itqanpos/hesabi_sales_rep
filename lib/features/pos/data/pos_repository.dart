@@ -70,13 +70,21 @@ class PosRepository {
 
   /// مفتاح نسخة الجهاز من الأصناف. بيتكتب في نفس المكان اللي بيتقري منه،
   /// والتحميل المسبق بيتأكد بيه إن النسخة اتحفظت فعلًا.
+  /// v2: the catalogue now comes from the rep's own custody
+  /// (`get_rep_pos_catalogue`). The key is bumped so a device does not keep
+  /// serving the branch-wide catalogue it cached before the change.
   static String catalogueKey(String companyId, String branchId) =>
-      'pos.catalogue.$companyId.$branchId';
+      'pos.catalogue.v2.$companyId.$branchId';
 
   /// مفتاح نسخة الجهاز من العملاء.
   static String customersKey(String companyId) => 'pos.customers.$companyId';
 
   /// The catalogue the POS sells from.
+  ///
+  /// For a rep with custody this is his custody stock, not the branch: the
+  /// products he does not carry are not in the list at all, because a sale of
+  /// one of them would drive the custody balance negative instead of being
+  /// refused.
   ///
   /// Read through the device's copy: with no network the rep still gets the
   /// last catalogue that was loaded, and [CachedResult.fromCache] says so, so
@@ -88,7 +96,10 @@ class PosRepository {
       cache: cache,
       key: catalogueKey(companyId, branchId),
       what: 'الأصناف',
-      fetch: () => _client.rpc('get_pos_catalogue', params: {
+      // Custody-aware: a rep with custody gets only the products in his own
+      // custody warehouse; a rep without one gets the branch catalogue, which
+      // is what the server decides. See migration 202612130053.
+      fetch: () => _client.rpc('get_rep_pos_catalogue', params: {
         'p_company_id': companyId,
         'p_branch_id': branchId,
       }),

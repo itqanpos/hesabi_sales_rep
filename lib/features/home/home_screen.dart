@@ -75,8 +75,23 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _bootstrap() async {
     try {
       final client = Supabase.instance.client;
-      final user = client.auth.currentUser;
-      if (user == null) return;
+      // الجلسة ممكن تكون لسه بتترجع من التخزين في أول لحظة بعد فتح التطبيق.
+      // `currentUser` بيرجع null وقتها، وكان الكود بيخرج بالسكوت من غير ما
+      // يوقف التحميل ولا يقول أي حاجة — فالشاشة تفضل على حالتها الأولى.
+      User? user = client.auth.currentUser;
+      if (user == null) {
+        final AuthResponse response = await client.auth.refreshSession();
+        user = response.user ?? client.auth.currentUser;
+      }
+      if (user == null) {
+        if (mounted) {
+          setState(() {
+            _error = 'تعذّر قراءة الجلسة. سجّل الدخول من جديد.';
+            _loading = false;
+          });
+        }
+        return;
+      }
 
       _userName =
           user.userMetadata?['full_name'] as String? ?? user.email ?? '';

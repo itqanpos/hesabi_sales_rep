@@ -233,7 +233,7 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
           failed ? Icons.error_outline : Icons.schedule,
           color: color,
         ),
-        title: Text(_typeLabel(operation.type)),
+        title: Text(_rowTitle(operation)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -314,6 +314,21 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
       if (sum > 0) return sum;
     }
     return null;
+  }
+
+  /// A failed queued sale must name the invoice it belongs to: the rep sees
+  /// the error on this screen hours after the fact, and "فاتورة بيع" alone
+  /// does not tell him which one to fix.
+  String _rowTitle(PendingOperation operation) {
+    final Object? invoice = operation.payload['invoice_number'];
+    final String label = _typeLabel(operation.type);
+    if (invoice is String && invoice.trim().isNotEmpty) {
+      return '$label · $invoice';
+    }
+    final String short = operation.clientUuid.length > 8
+        ? operation.clientUuid.substring(0, 8)
+        : operation.clientUuid;
+    return '$label · $short';
   }
 
   static String _typeLabel(PendingOperationType type) {

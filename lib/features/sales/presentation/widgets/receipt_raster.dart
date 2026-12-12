@@ -717,12 +717,21 @@ class _Painter {
 
   // ─── Primitives ────────────────────────────────────────────────────────
 
+  /// Printed under the company's own footer line.
+  static const String _systemCredit = 'بواسطة شركة إتقان — نظام حسابي';
+
   void _footer() {
-    final String footer = settings.receiptFooter.trim().isEmpty
-        ? 'شكرا لتعاملكم معنا'
-        : settings.receiptFooter.trim();
-    _text(footer,
-        fontSize: _font(15), color: _grey, align: TextAlign.center);
+    final String footer = settings.receiptFooter.trim();
+    if (footer.isNotEmpty) {
+      _text(footer,
+          fontSize: _font(15), color: _grey, align: TextAlign.center);
+    }
+    _text(_systemCredit,
+        fontSize: _font(12), color: _grey, align: TextAlign.center);
+    // Paper to cut without slicing the last line.
+    for (int i = 0; i < 3; i++) {
+      _text(' ', fontSize: _font(14), color: _grey, align: TextAlign.center);
+    }
   }
 
   void _text(

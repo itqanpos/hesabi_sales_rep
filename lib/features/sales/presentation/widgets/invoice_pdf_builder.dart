@@ -68,7 +68,10 @@ class PdfInvoiceBuilder {
 
     // ارتفاع ديناميكي
     final lineCount = sale.items.length;
-    final baseMm = 180.0 + (lineCount * 14.0) + (payments != null ? payments.length * 5 : 0);
+    // +25mm of blank paper under the footer so the slip can be cut or torn
+    // without clipping the last line.
+    final baseMm =
+        205.0 + (lineCount * 14.0) + (payments != null ? payments.length * 5 : 0);
     final pageFormat = PdfPageFormat(
       settings.paperWidthMm * PdfPageFormat.mm,
       baseMm * PdfPageFormat.mm,
@@ -341,12 +344,12 @@ class PdfInvoiceBuilder {
         children: [
           _row('إجمالي الفاتورة', _money(sale.total, settings), settings: settings, bold: false),
 
-          if (prevBal != 0) ...[
-            _miniDivider(),
-            _row('الرصيد السابق', _money(prevBal, settings), settings: settings, bold: false),
-            _miniDivider(),
-            _row('المطلوب', _money(totalRequired, settings), settings: settings, bold: true),
-          ],
+          // Printed even when it is zero: the paper has to carry the same
+          // lines as the حسابي template, and a missing row reads as a bug.
+          _miniDivider(),
+          _row('الرصيد السابق', _money(prevBal, settings), settings: settings, bold: false),
+          _miniDivider(),
+          _row('المطلوب', _money(totalRequired, settings), settings: settings, bold: true),
 
           if (payments != null && payments.isNotEmpty) ...[
             _miniDivider(),
@@ -417,9 +420,25 @@ class PdfInvoiceBuilder {
     );
   }
 
+  /// Printed under the company's own footer line: which program made the
+  /// paper.
+  static const String systemCredit = 'بواسطة شركة إتقان — نظام حسابي';
+
   static pw.Widget _buildFooter(InvoiceSettings settings) {
-    return pw.Center(
-      child: pw.Text(settings.receiptFooter, style: _style(baseSize: 8, settings: settings, forceBold: true), textAlign: pw.TextAlign.center),
+    final String message = settings.receiptFooter.trim();
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.center,
+      children: <pw.Widget>[
+        if (message.isNotEmpty) ...[
+          pw.Text(message, style: _style(baseSize: 8, settings: settings, forceBold: true), textAlign: pw.TextAlign.center),
+          pw.SizedBox(height: 3),
+        ],
+        pw.Text(
+          systemCredit,
+          style: _style(baseSize: 6, settings: settings).copyWith(color: PdfColors.grey600),
+          textAlign: pw.TextAlign.center,
+        ),
+      ],
     );
   }
 

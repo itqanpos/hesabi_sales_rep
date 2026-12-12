@@ -841,13 +841,18 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildKpiGrid() {
     if (_kpisLoading) return _buildSkeletonGrid();
 
-    return GridView.count(
-      crossAxisCount: 2,
+    // Height is fixed, not a ratio of the width: on a wide screen (web or
+    // Windows) a 2-column grid gave each card ~460px of height, so the value
+    // sat below the fold and the card looked empty.
+    return GridView(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 1.35,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        mainAxisExtent: 132,
+      ),
       children: [
         _buildKpiCard(
           title: 'مبيعات اليوم',

@@ -144,7 +144,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _warmOfflineData();
       } else {
         _isRep = false;
-        _notLinkedToRep = !_isManager;
+        // أي حساب مش مربوط بمندوب يشوف الشرح — مدير أو غيره. قبل كده كان
+        // المدير بيشوف شاشة فاضية تمامًا من غير أي تفسير.
+        _notLinkedToRep = true;
         _repId = null;
         _repBranchId = null;
         _repType = null;
@@ -492,8 +494,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'أنت عضو في الشركة، بس مفيش مندوب مرتبط بحسابك، فمفيش مبيعات ولا عملاء تخصك هنا. '
-                  'اطلب من مدير الشركة يربط حسابك من «إدارة المندوبين»، وبعدها اعمل تحديث.',
+                  'تطبيق المندوب بيشتغل بحساب مندوب: مبيعات، تحصيلات، وعملاء بتوعه. '
+                  'الحساب اللي فاتح بيه مش مربوط بمندوب في الشركة دي، فمفيش أرقام تخصه هنا.\n\n'
+                  'لو أنت المدير: عيّن نفسك مندوب من «إدارة المندوبين» ثم اضغط تحديث. '
+                  'ولو أنت مندوب: اطلب من مدير الشركة يربط حسابك.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, height: 1.6),
                 ),

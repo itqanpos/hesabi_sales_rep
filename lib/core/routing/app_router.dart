@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/auth/login_screen.dart';
 import '../network/presentation/pending_operations_page.dart';
+import '../session/rep_context.dart';
 import '../../features/admin/rep_management_screen.dart';
 import '../../features/collections/presentation/pages/collections_page.dart';
 import '../../features/custody/presentation/pages/my_custody_page.dart'; // ⬅️ جديد
@@ -42,16 +43,10 @@ final appRouter = GoRouter(
     // الإشعارات: محتاجة companyId، فبنتجيبها من extra زي /custody.
     GoRoute(
       path: '/notifications',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        final companyId = data?['companyId'] as String?;
-        if (companyId == null) {
-          return const Scaffold(
-            body: Center(child: Text('خطأ في البيانات')),
-          );
-        }
-        return NotificationsPage(companyId: companyId);
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, _) => NotificationsPage(companyId: ctx.companyId),
+      ),
     ),
 
     GoRoute(
@@ -62,29 +57,19 @@ final appRouter = GoRouter(
     // ⬇️ جديد — عهدة المندوب
     GoRoute(
       path: '/custody',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(
-            body: Center(child: Text('خطأ في البيانات')),
-          );
-        }
-        return MyCustodyPage(companyId: data['companyId'] as String);
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, _) => MyCustodyPage(companyId: ctx.companyId),
+      ),
     ),
 
     // ⬇️ جديد — وردية المندوب وخزنته
     GoRoute(
       path: '/shifts',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(
-            body: Center(child: Text('خطأ في البيانات')),
-          );
-        }
-        return ShiftsPage(companyId: data['companyId'] as String);
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, _) => ShiftsPage(companyId: ctx.companyId),
+      ),
     ),
 
     GoRoute(
@@ -94,59 +79,57 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/pos',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(body: Center(child: Text('خطأ في البيانات')));
-        }
-        return PosPage(
-          companyId: data['companyId'] as String,
-          branchId: data['branchId'] as String,
-        );
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, extra) => PosPage(
+          companyId: ctx.companyId,
+          branchId: ctx.branchId ?? '',
+        ),
+      ),
     ),
     GoRoute(
       path: '/sales',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(body: Center(child: Text('خطأ في البيانات')));
-        }
-        return SalesHistoryPage(
-          companyId: data['companyId'] as String,
-          salesRepId: data['salesRepId'] as String,
-        );
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, _) => SalesHistoryPage(
+          companyId: ctx.companyId,
+          salesRepId: ctx.salesRepId!,
+        ),
+      ),
     ),
     GoRoute(
       path: '/collections',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(body: Center(child: Text('خطأ في البيانات')));
-        }
-        return CollectionsPage(
-          companyId: data['companyId'] as String,
-          salesRepId: data['salesRepId'] as String,
-        );
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, _) => CollectionsPage(
+          companyId: ctx.companyId,
+          salesRepId: ctx.salesRepId!,
+        ),
+      ),
     ),
     GoRoute(
       path: '/customers',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(body: Center(child: Text('خطأ في البيانات')));
-        }
-        return CustomersPage(companyId: data['companyId'] as String);
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, _) => CustomersPage(companyId: ctx.companyId),
+      ),
     ),
     GoRoute(
       path: '/customer-statement',
       builder: (context, state) {
         final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(body: Center(child: Text('خطأ في البيانات')));
+        if (data == null || data['customerId'] == null) {
+          return const Scaffold(
+            body: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'افتح كشف الحساب من شاشة العملاء — الكشف محتاج عميل محدد.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          );
         }
         return CustomerStatementPage(
           companyId: data['companyId'] as String,
@@ -160,55 +143,43 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/returns',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(body: Center(child: Text('خطأ في البيانات')));
-        }
-        return ReturnsPage(
-          companyId: data['companyId'] as String,
-          salesRepId: data['salesRepId'] as String,
-        );
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, _) => ReturnsPage(
+          companyId: ctx.companyId,
+          salesRepId: ctx.salesRepId!,
+        ),
+      ),
     ),
     GoRoute(
       path: '/reports',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(body: Center(child: Text('خطأ في البيانات')));
-        }
-        return ReportsPage(
-          companyId: data['companyId'] as String,
-          salesRepId: data['salesRepId'] as String,
-        );
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, _) => ReportsPage(
+          companyId: ctx.companyId,
+          salesRepId: ctx.salesRepId!,
+        ),
+      ),
     ),
     GoRoute(
       path: '/visits',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(body: Center(child: Text('خطأ في البيانات')));
-        }
-        return VisitsPage(
-          companyId: data['companyId'] as String,
-          salesRepId: data['salesRepId'] as String,
-        );
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, _) => VisitsPage(
+          companyId: ctx.companyId,
+          salesRepId: ctx.salesRepId!,
+        ),
+      ),
     ),
     GoRoute(
       path: '/targets',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        if (data == null) {
-          return const Scaffold(body: Center(child: Text('خطأ في البيانات')));
-        }
-        return TargetsPage(
-          companyId: data['companyId'] as String,
-          salesRepId: data['salesRepId'] as String,
-        );
-      },
+      builder: (context, state) => RepContextPage(
+        extra: state.extra as Map<String, dynamic>?,
+        builder: (ctx, _) => TargetsPage(
+          companyId: ctx.companyId,
+          salesRepId: ctx.salesRepId!,
+        ),
+      ),
     ),
   ],
 );

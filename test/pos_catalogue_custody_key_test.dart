@@ -1,34 +1,66 @@
 // test/pos_catalogue_custody_key_test.dart
 //
-// شاشة البيع عند المندوب بقت تقرا كتالوج عهدته (`get_rep_pos_catalogue`) مش
-// كتالوج الفرع. النسخة المحفوظة على الجهاز لازم تتبدل مع التغيير، وإلا جهاز
-// فيه نسخة قديمة هيفضل يعرض أصناف الفرع كلها — وده بالظبط اللي بيخلي المندوب
-// يبيع صنف مش في عهدته.
+// النسخة المحفوظة على الجهاز من كتالوج البيع لازم تكون مربوطة بالمستخدم، مش
+// بالشركة والفرع بس. جهاز بيستخدمه أكتر من مندوب كان بياخد كتالوج زميله من
+// الكاش لما الشبكة تقع، فمندوب عهدته فاضية يشوف أصناف مش في عهدته.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:hesabi_sales_rep/core/local/snapshot_cache.dart';
 import 'package:hesabi_sales_rep/features/pos/data/pos_repository.dart';
 
 void main() {
-  test('the catalogue cache key changed with the custody catalogue', () {
-    final String key = PosRepository.catalogueKey('company-1', 'branch-1');
-
-    expect(
-      key,
-      contains('v2'),
-      reason: 'a device holding the branch catalogue must not reuse it',
+  test('the cache key carries the user, not just the company and branch', () {
+    final String key = PosRepository.catalogueKey(
+      'company-1',
+      'branch-1',
+      userId: 'rep-a',
     );
+
     expect(key, contains('company-1'));
     expect(key, contains('branch-1'));
+    expect(key, contains('rep-a'));
   });
 
-  test('the key is stable for the same company and branch', () {
+  test('two reps on the same device do not share a catalogue copy', () {
     expect(
-      PosRepository.catalogueKey('c', 'b'),
-      PosRepository.catalogueKey('c', 'b'),
+      PosRepository.catalogueKey('c', 'b', userId: 'rep-a'),
+      isNot(PosRepository.catalogueKey('c', 'b', userId: 'rep-b')),
     );
+  });
+
+  test('the key version moved past the branch-catalogue copies', () {
     expect(
-      PosRepository.catalogueKey('c', 'b'),
-      isNot(PosRepository.catalogueKey('c', 'b2')),
+      PosRepository.catalogueKey('c', 'b', userId: 'rep-a'),
+      contains('v3'),
+      reason: 'v2 keys held branch catalogues and one shared rep copy',
+    );
+  });
+
+  test('a successful empty catalogue replaces the stored copy', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final SnapshotCache cache = await LocalSnapshots.instance();
+    const String key = 'pos.catalogue.test';
+    await cache.write(key, <Object>[
+      <String, Object?>{'product_id': 'old'},
+    ]);
+
+    final CachedResult<Object?> result = await loadJsonCached(
+      cache: cache,
+      key: key,
+      what: 'الأصناف',
+      fetch: () async => <Object>[],
+    );
+
+    expect(result.fromCache, isFalse);
+    expect(result.data, isEmpty);
+
+    final StoredSnapshot? stored = await cache.read(key);
+    expect(
+      stored?.value,
+      isEmpty,
+      reason: 'السيرفر قال فاضي: النسخة القديمة لازم تتمسح مش تفضل',
     );
   });
 }

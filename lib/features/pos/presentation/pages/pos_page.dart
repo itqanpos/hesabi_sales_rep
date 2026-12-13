@@ -72,6 +72,9 @@ class _PosPageState extends State<PosPage> {
   /// when the copy is the device's, so the banner can date it.
   DateTime? _dataSavedAt;
   String _searchQuery = '';
+
+  /// مصدر الكتالوج لما ييجي فاضية: 'custody' ولا 'branch' ولا null (مش معروف).
+  String? _catalogueSource;
   String? _focusLineKey;
 
   RealtimeChannel? _customersChannel;
@@ -205,10 +208,18 @@ class _PosPageState extends State<PosPage> {
       _lastLoad = DateTime.now();
 
       if (!mounted) return;
+      // كتالوج فاضي: بنسأل السيرفر مصدره إيه، عشان نقول للمندوب «عهدتك
+      // فاضية» بدل شاشة فاضية من غير تفسير. النداء best-effort.
+      final String? source = products.data.isEmpty
+          ? await _repo.catalogueSource(widget.companyId)
+          : null;
+      if (!mounted) return;
+
       setState(() {
         _allProducts = products.data;
         _customers = customers.data;
         _dataSavedAt = products.fromCache ? products.savedAt : null;
+        _catalogueSource = source;
         _loading = false;
       });
     } catch (e) {
@@ -703,6 +714,8 @@ class _PosPageState extends State<PosPage> {
                 final List<PosProduct> visible = _filteredProducts;
                 return Column(
                   children: [
+                    if (_allProducts.isEmpty && !isSearching)
+                      _emptyCatalogueNotice(),
                     if (visible.isNotEmpty) ...[
                       _sectionLabel(
                           text: isSearching ? 'نتائج البحث' : 'أصناف عهدتك',
@@ -752,6 +765,49 @@ class _PosPageState extends State<PosPage> {
                 onDiscountChanged: _onDiscountChanged,
                 onClearTap: _onClearCart,
                 onPayTap: _openPayment,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// رسالة الشاشة لما الكتالوج ييجي فاضي.
+  ///
+  /// عهدة موجودة وفاضية حاجة تانية خالص عن «مفيش أصناف»: الأولى المندوب
+  /// محتاج يكلّم الإدارة، والتانية ممكن تكون الفرع نفسه فاضي.
+  Widget _emptyCatalogueNotice() {
+    final bool custodyEmpty = _catalogueSource == 'custody';
+    final String text = custodyEmpty
+        ? 'عهدتك فاضية — كلّم الإدارة.'
+        : 'مفيش أصناف متاحة دلوقتي. حدّث الأصناف وجرّب تاني.';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(
+        color: custodyEmpty
+            ? _C.danger.withAlpha(18)
+            : _C.bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: custodyEmpty ? _C.danger : _C.border),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            custodyEmpty ? Icons.inventory_2_outlined : Icons.info_outline,
+            color: custodyEmpty ? _C.danger : _C.textSecondary,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: custodyEmpty ? _C.danger : _C.textSecondary,
               ),
             ),
           ),

@@ -73,8 +73,21 @@ class PosRepository {
   /// v2: the catalogue now comes from the rep's own custody
   /// (`get_rep_pos_catalogue`). The key is bumped so a device does not keep
   /// serving the branch-wide catalogue it cached before the change.
-  static String catalogueKey(String companyId, String branchId) =>
-      'pos.catalogue.v2.$companyId.$branchId';
+  /// مفتاح نسخة الجهاز من الأصناف.
+  ///
+  /// v3: المفتاح بقى فيه المستخدم. قبل كده كان (شركة + فرع) بس، فجهاز
+  /// بيستخدمه أكتر من مندوب كان بياخد كتالوج زميله من الكاش لما الشبكة تقع —
+  /// يعني مندوب عهدته فاضية يشوف أصناف مش في عهدته. دلوقتي كل مستخدم ليه
+  /// نسخته.
+  static String catalogueKey(
+    String companyId,
+    String branchId, {
+    String userId = 'unknown',
+  }) =>
+      'pos.catalogue.v3.$companyId.$branchId.$userId';
+
+  /// هوية المستخدم الحالي، جزء من مفتاح الكاش.
+  String get userId => _client.auth.currentUser?.id ?? 'unknown';
 
   /// مفتاح نسخة الجهاز من العملاء.
   static String customersKey(String companyId) => 'pos.customers.$companyId';
@@ -94,7 +107,7 @@ class PosRepository {
     final SnapshotCache cache = await LocalSnapshots.instance();
     final CachedResult<Object?> result = await loadJsonCached(
       cache: cache,
-      key: catalogueKey(companyId, branchId),
+      key: catalogueKey(companyId, branchId, userId: userId),
       what: 'الأصناف',
       // Custody-aware: a rep with custody gets only the products in his own
       // custody warehouse; a rep without one gets the branch catalogue, which
@@ -113,6 +126,24 @@ class PosRepository {
       savedAt: result.savedAt,
       fromCache: result.fromCache,
     );
+  }
+
+  /// مصدر كتالوج البيع للشهر الحالي: 'custody' (عهدة المندوب) أو 'branch'.
+  ///
+  /// بيتنادى بس لما الأصناف تيجي فاضية، لأن العمود اللي بيرجع مع الصفوف
+  /// مفيش صف يحمله في الحالة دي. best-effort: لو فشل النداء بنرجع null
+  /// والشاشة بتقول «مفيش أصناف» من غير ما تدّعي إن العهدة فاضية.
+  Future<String?> catalogueSource(String companyId) async {
+    try {
+      final dynamic result = await _client
+          .rpc('rep_pos_catalogue_source', params: <String, dynamic>{
+            'p_company_id': companyId,
+          })
+          .timeout(const Duration(seconds: 5));
+      return result is String ? result : null;
+    } on Object {
+      return null;
+    }
   }
 
   /// The customers the rep can attach to an invoice, with their balances.

@@ -14,11 +14,18 @@ class PosProduct {
   final double stockQty;
   final List<PosProductUnit> extraUnits;
 
+  /// مصدر الصف من السيرفر: 'custody' (عهدة المندوب) أو 'branch' (كتالوج
+  /// الفرع، بيرجع لمندوب من غير عهدة) أو null لو النسخة على الجهاز قديمة
+  /// ومفيهاش العمود. الشاشة بتستناه عشان ما تعرضش كتالوج الفرع تحت اسم
+  /// «أصناف عهدتك».
+  final String? catalogueSource;
+
   const PosProduct({
     required this.id, required this.name, required this.defaultUnitId,
     required this.defaultUnitName, required this.defaultPrice,
     this.minPrice, this.maxPrice, this.barcode, this.sku,
     required this.stockQty, required this.extraUnits,
+    this.catalogueSource,
   });
 
   factory PosProduct.fromJson(Map<String, dynamic> j) => PosProduct(
@@ -35,6 +42,7 @@ class PosProduct {
     extraUnits: (j['extra_units'] as List<dynamic>?)
             ?.map((e) => PosProductUnit.fromJson(e as Map<String, dynamic>))
             .toList() ?? const [],
+    catalogueSource: j['catalogue_source'] as String?,
   );
 
   List<PosProductUnit> get allUnits => [

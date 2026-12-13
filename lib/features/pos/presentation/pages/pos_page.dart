@@ -73,7 +73,8 @@ class _PosPageState extends State<PosPage> {
   DateTime? _dataSavedAt;
   String _searchQuery = '';
 
-  /// مصدر الكتالوج لما ييجي فاضية: 'custody' ولا 'branch' ولا null (مش معروف).
+  /// مصدر الكتالوج اللي على الشاشة: 'custody' (عهدة المندوب) أو 'branch'
+  /// (كتالوج الفرع) أو 'no_custody' (مندوب من غير عهدة) أو null (مش معروف).
   String? _catalogueSource;
   String? _focusLineKey;
 
@@ -85,6 +86,7 @@ class _PosPageState extends State<PosPage> {
   static DateTime? _lastLoad;
   static List<PosProduct>? _cachedProducts;
   static List<PosCustomer>? _cachedCustomers;
+  static String? _cachedSource;
 
   @override
   void initState() {
@@ -166,6 +168,7 @@ class _PosPageState extends State<PosPage> {
       setState(() {
         _allProducts = _cachedProducts!;
         _customers = _cachedCustomers!;
+        _catalogueSource = _cachedSource;
         _loading = false;
       });
       return;
@@ -208,12 +211,18 @@ class _PosPageState extends State<PosPage> {
       _lastLoad = DateTime.now();
 
       if (!mounted) return;
-      // كتالوج فاضي: بنسأل السيرفر مصدره إيه، عشان نقول للمندوب «عهدتك
-      // فاضية» بدل شاشة فاضية من غير تفسير. النداء best-effort.
-      final String? source = products.data.isEmpty
-          ? await _repo.catalogueSource(widget.companyId)
-          : null;
+      // مصدر الكتالوج: كل صف بيرجع من السيرفر ومعاه `catalogue_source`.
+      // القائمة الفاضية مفيش صف يحمل العمود، فبنسأل الدالة اللي بترجّعه من
+      // غير صفوف، عشان الشاشة تفرّق بين «عهدتك فاضية» و«مفيش عهدة» و«مفيش
+      // أصناف» بدل شاشة فاضية من غير تفسير. النداء best-effort.
+      final String? rowSource = products.data.isEmpty
+          ? null
+          : products.data.first.catalogueSource;
+      final String? source =
+          rowSource ?? await _repo.catalogueSource(widget.companyId);
       if (!mounted) return;
+
+      _cachedSource = source;
 
       setState(() {
         _allProducts = products.data;
@@ -233,8 +242,14 @@ class _PosPageState extends State<PosPage> {
 
   /// الأصناف المعروضة: كل عهدة المندوب لما البحث فاضي، ونتائج المطابقة
   /// لما يكتب. الفاضي قبل كده كان بيعرض قائمة فاضية والمندوب مش شايف كتالوج.
-  List<PosProduct> get _filteredProducts =>
-      visibleProducts(_searchQuery, _allProducts);
+  ///
+  /// كتالوج الفرع (مندوب من غير عهدة) مبيتعرضش هنا خالص: القسم اسمه «أصناف
+  /// عهدتك»، وأرقامه لازم تكون أرقام العهدة.
+  List<PosProduct> get _filteredProducts => custodyCatalogueProducts(
+        query: _searchQuery,
+        all: _allProducts,
+        source: _catalogueSource,
+      );
 
   // ⬇️ إضافة المنتج + تفريغ البحث + التركيز على الكمية
   Future<void> _addProduct(PosProduct product) async {
@@ -712,10 +727,10 @@ class _PosPageState extends State<PosPage> {
               valueListenable: _cart,
               builder: (_, cart, __) {
                 final List<PosProduct> visible = _filteredProducts;
+                final String? notice = _catalogueNoticeText;
                 return Column(
                   children: [
-                    if (_allProducts.isEmpty && !isSearching)
-                      _emptyCatalogueNotice(),
+                    if (notice != null) _catalogueNotice(notice),
                     if (visible.isNotEmpty) ...[
                       _sectionLabel(
                           text: isSearching ? 'نتائج البحث' : 'أصناف عهدتك',
@@ -773,31 +788,45 @@ class _PosPageState extends State<PosPage> {
     );
   }
 
-  /// رسالة الشاشة لما الكتالوج ييجي فاضي.
+  /// رسالة فوق قسم الأصناف، أو null لو مفيش حاجة تتقال.
   ///
-  /// عهدة موجودة وفاضية حاجة تانية خالص عن «مفيش أصناف»: الأولى المندوب
-  /// محتاج يكلّم الإدارة، والتانية ممكن تكون الفرع نفسه فاضي.
-  Widget _emptyCatalogueNotice() {
-    final bool custodyEmpty = _catalogueSource == 'custody';
-    final String text = custodyEmpty
+  /// تلات حالات مختلفة، وكل واحدة ليها تصرّف مختلف:
+  /// - الكتالوج جاي من الفرع (مندوب من غير عهدة): مفيش أصناف تتعرض خالص.
+  /// - العهدة موجودة وفاضية: المندوب محتاج يكلّم الإدارة.
+  /// - مفيش كتالوج ولا مصدر معروف: مشكلة تحميل، إعادة المحاولة بتحلها.
+  String? get _catalogueNoticeText {
+    if (catalogueSourceIsNotCustody(_catalogueSource)) {
+      return 'مفيش عهدة مفعّلة على حسابك، فمفيش أصناف للبيع. كلّم الإدارة.';
+    }
+    if (_allProducts.isNotEmpty) return null;
+    if (_searchQuery.trim().isNotEmpty) return null;
+    return _catalogueSource == 'custody'
         ? 'عهدتك فاضية — كلّم الإدارة.'
         : 'مفيش أصناف متاحة دلوقتي. حدّث الأصناف وجرّب تاني.';
+  }
+
+  /// الرسالة دي بتحمل تحذير لما المشكلة في العهدة نفسها، ومجرد معلومة لما
+  /// تكون مشكلة تحميل.
+  bool get _catalogueNoticeIsWarning =>
+      catalogueSourceIsNotCustody(_catalogueSource) ||
+      _catalogueSource == 'custody';
+
+  Widget _catalogueNotice(String text) {
+    final bool warning = _catalogueNoticeIsWarning;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
-        color: custodyEmpty
-            ? _C.danger.withAlpha(18)
-            : _C.bg,
+        color: warning ? _C.danger.withAlpha(18) : _C.bg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: custodyEmpty ? _C.danger : _C.border),
+        border: Border.all(color: warning ? _C.danger : _C.border),
       ),
       child: Row(
         children: <Widget>[
           Icon(
-            custodyEmpty ? Icons.inventory_2_outlined : Icons.info_outline,
-            color: custodyEmpty ? _C.danger : _C.textSecondary,
+            warning ? Icons.inventory_2_outlined : Icons.info_outline,
+            color: warning ? _C.danger : _C.textSecondary,
             size: 20,
           ),
           const SizedBox(width: 10),
@@ -807,7 +836,7 @@ class _PosPageState extends State<PosPage> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: custodyEmpty ? _C.danger : _C.textSecondary,
+                color: warning ? _C.danger : _C.textSecondary,
               ),
             ),
           ),

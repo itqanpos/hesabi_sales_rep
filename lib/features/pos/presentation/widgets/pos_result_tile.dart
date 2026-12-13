@@ -16,12 +16,15 @@ class PosResultTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final inStock = product.hasStock;
     final qty = product.stockQty.toInt();
-    // شارة المخزون: 22 متاح / نفد / 6 متبقي
-    final (Color badgeBg, Color badgeFg, String badgeText) = !inStock
-        ? (_C.dangerLight, _C.danger, 'نفد')
-        : qty <= 10
-            ? (_C.warningLight, _C.warning, '$qty متبقي')
-            : (_C.successLight, _C.success, '$qty متاح');
+    // شارة الرصيد: «عهدة 22» / «نفد». الرقم ده رصيد عهدة المندوب، مش رصيد
+    // الفرع — الشارة القديمة كانت بتقول «متاح» والرقم رصيد الفرع.
+    final bool low = qty <= 10;
+    final Color badgeBg = !inStock
+        ? _C.dangerLight
+        : (low ? _C.warningLight : _C.successLight);
+    final Color badgeFg =
+        !inStock ? _C.danger : (low ? _C.warning : _C.success);
+    final String badgeText = inStock ? 'عهدة $qty' : 'نفد';
 
     return InkWell(
       onTap: inStock ? onTap : null,

@@ -81,9 +81,11 @@ void main() {
       userMessage(const PostgrestException(message: 'permission denied', code: '42501')),
       contains('صلاحية'),
     );
+    // 23xxx (غير التكرار) بقى بيقول للمندوب يعمل إيه بدل «البيانات مش
+    // متوافقة»: رفض العهدة هو أهم حالة من العيلة دي.
     expect(
       userMessage(const PostgrestException(message: 'null value', code: '23502')),
-      contains('مش متوافقة'),
+      contains('عهدتك'),
     );
     expect(
       userMessage(const PostgrestException(message: 'boom', code: '500')),

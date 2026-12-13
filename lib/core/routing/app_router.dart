@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/auth/login_screen.dart';
 import '../network/presentation/pending_operations_page.dart';
 import '../session/rep_context.dart';
+import '../telemetry/telemetry.dart';
 import '../../features/admin/rep_management_screen.dart';
 import '../../features/collections/presentation/pages/collections_page.dart';
 import '../../features/custody/presentation/pages/my_custody_page.dart'; // ⬅️ جديد
@@ -23,8 +24,13 @@ import '../../features/shifts/presentation/pages/shifts_page.dart';
 import '../../features/targets/presentation/pages/targets_page.dart';
 import '../../features/visits/presentation/pages/visits_page.dart';
 
+/// بيربط الشاشة الحالية (سياق أي خطأ) وزمن فتحها بالراوتر.
+/// main بيربطه بعد الإنشاء لأنه بيقرا المسار من الراوتر نفسه.
+final TelemetryRouteObserver telemetryRouteObserver = TelemetryRouteObserver();
+
 final appRouter = GoRouter(
   initialLocation: '/login',
+  observers: <NavigatorObserver>[telemetryRouteObserver],
   redirect: (context, state) {
     final session = Supabase.instance.client.auth.currentSession;
     final loggingIn = state.matchedLocation == '/login';

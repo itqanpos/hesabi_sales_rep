@@ -19,6 +19,7 @@ import '../../domain/cart_catalogue_guard.dart';
 import '../../domain/pos_models.dart';
 import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../state/pos_cart_state.dart';
+import '../widgets/catalogue_issues_dialog.dart';
 import '../widgets/pos_actions_sheet.dart';
 import '../widgets/pos_bottom_panel.dart';
 import '../widgets/pos_cart_list.dart';
@@ -296,7 +297,7 @@ class _PosPageState extends State<PosPage> {
         catalogue: _allProducts,
       );
       if (issues.isNotEmpty) {
-        await _showCatalogueIssues(issues);
+        await CatalogueIssuesDialog.show(context, issues);
         return;
       }
     }
@@ -330,33 +331,6 @@ class _PosPageState extends State<PosPage> {
         settlement: settlement,
       );
     }
-  }
-
-  /// بيوقف الدفع ويوري المندوب السطور اللي مش هتتحوّل لفاتورة.
-  Future<void> _showCatalogueIssues(List<CartCatalogueIssue> issues) async {
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('مش هينفع نكمل الفاتورة'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            for (final CartCatalogueIssue issue in issues)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text('• ${issue.message}'),
-              ),
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('تمام'),
-          ),
-        ],
-      ),
-    );
   }
 
   /// آخر سبب رفض من السيرفر لدفعة الرصيد المستنية، لو فيه دفعة.

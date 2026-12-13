@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/config/app_config.dart';
+import 'core/routing/app_router.dart';
 import 'core/telemetry/telemetry.dart';
 import 'core/network/offline_queue.dart';
 import 'features/pos/data/balance_payment_queue.dart';
@@ -40,6 +41,9 @@ Future<void> main() async {
       return Telemetry.registerDevice();
     }
   }));
+
+  // الربط بعد الإنشاء: المراقب بيقرا المسار الحالي من الراوتر وقت التنقّل.
+  telemetryRouteObserver.attachRouter(appRouter);
 
   runApp(const ProviderScope(child: HesabiSalesRepApp()));
 }

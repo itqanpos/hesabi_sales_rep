@@ -24,10 +24,13 @@ import '../../features/shifts/presentation/pages/shifts_page.dart';
 import '../../features/targets/presentation/pages/targets_page.dart';
 import '../../features/visits/presentation/pages/visits_page.dart';
 
+/// بيربط الشاشة الحالية (سياق أي خطأ) وزمن فتحها بالراوتر.
+/// main بيربطه بعد الإنشاء لأنه بيقرا المسار من الراوتر نفسه.
+final TelemetryRouteObserver telemetryRouteObserver = TelemetryRouteObserver();
+
 final appRouter = GoRouter(
   initialLocation: '/login',
-  // بيسجّل الشاشة الحالية (سياق أي خطأ) وزمن فتحها.
-  observers: <NavigatorObserver>[TelemetryRouteObserver()],
+  observers: <NavigatorObserver>[telemetryRouteObserver],
   redirect: (context, state) {
     final session = Supabase.instance.client.auth.currentSession;
     final loggingIn = state.matchedLocation == '/login';

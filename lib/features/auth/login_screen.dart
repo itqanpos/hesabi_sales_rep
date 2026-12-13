@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/errors/user_message.dart';
+import '../../core/security/login_failure_log.dart';
 
 class _C {
   static const primary = Color(0xFF00897B);
@@ -70,6 +71,12 @@ class _LoginScreenState extends State<LoginScreen> {
       unawaited(Telemetry.registerDevice());
       if (mounted) context.go('/home');
     } on AuthException catch (e) {
+      // محاولة فاشلة بالإيميل/الباسورد: بتتسجل للمراجعة الأمنية من غير ما
+      // نستنى الرد، ورسالة الخطأ بتوصل زي ما هي.
+      logLoginFailure(
+        email: _resolveEmail(_identifierCtrl.text),
+        reason: loginFailureReasonFor(e),
+      );
       if (mounted) setState(() => _error = loginErrorMessage(e));
     } catch (e) {
       if (mounted) setState(() => _error = userMessage(e));

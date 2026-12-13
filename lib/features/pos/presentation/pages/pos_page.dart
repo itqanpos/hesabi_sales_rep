@@ -258,7 +258,10 @@ class _PosPageState extends State<PosPage> {
 
   // ⬇️ إضافة المنتج + تفريغ البحث + التركيز على الكمية
   Future<void> _addProduct(PosProduct product) async {
-    final unit = await PosUnitSelectorSheet.show(context, product);
+    // وحدة بيع واحدة: مفيش حاجة نسأل عنها، فبيتضاف على طول. المنتج اللي ليه
+    // أكتر من وحدة بيفضل يفتح الشيت زي ما هو.
+    final PosProductUnit? unit =
+        product.singleUnit ?? await PosUnitSelectorSheet.show(context, product);
     if (unit == null) return;
 
     final lineKey = '${product.id}::${unit.unitId}';

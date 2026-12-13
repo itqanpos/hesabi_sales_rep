@@ -15,6 +15,7 @@ import '../../../sales/data/sales_history_repository.dart';
 import '../../../sales/presentation/widgets/invoice_printer.dart';
 import '../../data/balance_payment_queue.dart';
 import '../../data/pos_repository.dart';
+import '../../domain/cart_catalogue_guard.dart';
 import '../../domain/pos_models.dart';
 import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../state/pos_cart_state.dart';
@@ -285,6 +286,21 @@ class _PosPageState extends State<PosPage> {
   Future<void> _openPayment() async {
     final cartBeforeClear = _cart.state;
 
+    // الكتالوج بقى عهدة المندوب. صنف مش في عهدته أو كمية أكبر من المتاح
+    // بتتمنع هنا قبل ما الفلوس تتقبض، مش وقت المزامنة: الفاتورة كانت بتترفض
+    // على السيرفر بعد ما المندوب يكون قبض في الميدان ورجع بدون مبيعات.
+    // كتالوج فاضي معناه إن مفيش حاجة اتحمّلت على الجهاز، فمفيش سطور أصلًا.
+    if (_allProducts.isNotEmpty) {
+      final List<CartCatalogueIssue> issues = cartCatalogueIssues(
+        lines: cartBeforeClear.lines,
+        catalogue: _allProducts,
+      );
+      if (issues.isNotEmpty) {
+        await _showCatalogueIssues(issues);
+        return;
+      }
+    }
+
     final SaleCreationResult? result = await PosPaymentSheet.show(
       context,
       companyId: widget.companyId,
@@ -314,6 +330,33 @@ class _PosPageState extends State<PosPage> {
         settlement: settlement,
       );
     }
+  }
+
+  /// بيوقف الدفع ويوري المندوب السطور اللي مش هتتحوّل لفاتورة.
+  Future<void> _showCatalogueIssues(List<CartCatalogueIssue> issues) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('مش هينفع نكمل الفاتورة'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (final CartCatalogueIssue issue in issues)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('• ${issue.message}'),
+              ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('تمام'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// آخر سبب رفض من السيرفر لدفعة الرصيد المستنية، لو فيه دفعة.

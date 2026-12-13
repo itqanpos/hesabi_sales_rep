@@ -240,16 +240,21 @@ class _PosPageState extends State<PosPage> {
     }
   }
 
-  /// الأصناف المعروضة: كل عهدة المندوب لما البحث فاضي، ونتائج المطابقة
-  /// لما يكتب. الفاضي قبل كده كان بيعرض قائمة فاضية والمندوب مش شايف كتالوج.
+  /// نتائج البحث في عهدة المندوب. القسم بيفتح فاضي: مفيش أصناف قبل ما
+  /// المندوب يكتب حرف أو يمسح باركود (طلب محمد بعد ما شاف النسخة المنشورة).
   ///
   /// كتالوج الفرع (مندوب من غير عهدة) مبيتعرضش هنا خالص: القسم اسمه «أصناف
   /// عهدتك»، وأرقامه لازم تكون أرقام العهدة.
-  List<PosProduct> get _filteredProducts => custodyCatalogueProducts(
+  List<PosProduct> get _filteredProducts => custodySearchResults(
         query: _searchQuery,
         all: _allProducts,
         source: _catalogueSource,
       );
+
+  /// فيه أصناف تتفرّج عليها أصلاً؟ (عهدة، ومش فاضية، ومصدرها معروف)
+  bool get _hasSearchableCatalogue =>
+      _allProducts.isNotEmpty &&
+      !catalogueSourceIsNotCustody(_catalogueSource);
 
   // ⬇️ إضافة المنتج + تفريغ البحث + التركيز على الكمية
   Future<void> _addProduct(PosProduct product) async {
@@ -728,16 +733,18 @@ class _PosPageState extends State<PosPage> {
               builder: (_, cart, __) {
                 final List<PosProduct> visible = _filteredProducts;
                 final String? notice = _catalogueNoticeText;
+                final bool catalogueHidden =
+                    catalogueSourceIsNotCustody(_catalogueSource);
                 return Column(
                   children: [
                     if (notice != null) _catalogueNotice(notice),
-                    if (visible.isNotEmpty) ...[
+                    // الأصناف بتظهر بس بعد إدخال: بحث أو باركود. قبل كده
+                    // السطر التلميحي، والسلة بتاخد باقي الشاشة.
+                    if (isSearching && !catalogueHidden) ...[
                       _sectionLabel(
-                          text: isSearching ? 'نتائج البحث' : 'أصناف عهدتك',
-                          icon: isSearching
-                              ? Icons.search
-                              : Icons.inventory_2_outlined,
-                          accent: isSearching),
+                          text: 'نتائج البحث',
+                          icon: Icons.search,
+                          accent: true),
                       Flexible(
                         flex: 2,
                         child: PosResultsList(
@@ -746,7 +753,8 @@ class _PosPageState extends State<PosPage> {
                         ),
                       ),
                       _thinDivider(),
-                    ],
+                    ] else if (!isSearching && _hasSearchableCatalogue)
+                      _searchHint(),
                     _sectionLabel(
                         text: 'السلة',
                         icon: Icons.shopping_cart_outlined),
@@ -844,6 +852,25 @@ class _PosPageState extends State<PosPage> {
       ),
     );
   }
+
+  /// سطر مكان قائمة الأصناف قبل ما المندوب يكتب حرف أو يمسح باركود.
+  ///
+  /// مش نفس تلميح خانة البحث («ابحث بالاسم أو الكود أو امسح الباركود») عشان
+  /// ما يبقاش فيه سطرين متكررين فوق بعض.
+  Widget _searchHint() => const Padding(
+        padding: EdgeInsets.fromLTRB(16, 18, 16, 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Icon(Icons.search, size: 16, color: _C.textSecondary),
+            SizedBox(width: 8),
+            Text(
+              'أصناف عهدتك هتظهر هنا لما تبحث',
+              style: TextStyle(fontSize: 12.5, color: _C.textSecondary),
+            ),
+          ],
+        ),
+      );
 
   Widget _sectionLabel({
     required String text,

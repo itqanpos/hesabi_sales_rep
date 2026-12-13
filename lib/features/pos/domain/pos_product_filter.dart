@@ -31,15 +31,20 @@ List<PosProduct> visibleProducts(String query, List<PosProduct> all) {
 bool catalogueSourceIsNotCustody(String? source) =>
     source == 'branch' || source == 'no_custody';
 
-/// الأصناف اللي تتعرض فعلاً في قسم «أصناف عهدتك».
+/// نتائج البحث في عهدة المندوب.
 ///
-/// بترجع فاضية لما الكتالوج جاي من الفرع: القسم اسمه عهدة، والرصيد اللي
+/// قسم الأصناف بيفتح فاضي: من غير كلمة بحث بترجع فاضية، والمندوب بيشوف
+/// أصنافه لما يكتب حرف أو يمسح باركود بس (طلب محمد بعد ما شاف النسخة
+/// المنشورة).
+///
+/// وبترجع فاضية كمان لما الكتالوج جاي من الفرع: القسم اسمه عهدة، والرصيد اللي
 /// بيتعرض جنب كل صنف لازم يكون رصيد العهدة، مش رصيد مخزن الفرع.
-List<PosProduct> custodyCatalogueProducts({
+List<PosProduct> custodySearchResults({
   required String query,
   required List<PosProduct> all,
   required String? source,
 }) {
   if (catalogueSourceIsNotCustody(source)) return const <PosProduct>[];
+  if (query.trim().isEmpty) return const <PosProduct>[];
   return visibleProducts(query, all);
 }

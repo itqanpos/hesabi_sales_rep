@@ -70,7 +70,7 @@ class _LoginScreenState extends State<LoginScreen> {
       unawaited(Telemetry.registerDevice());
       if (mounted) context.go('/home');
     } on AuthException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = loginErrorMessage(e));
     } catch (e) {
       if (mounted) setState(() => _error = userMessage(e));
     } finally {

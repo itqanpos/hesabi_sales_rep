@@ -53,6 +53,13 @@ jobs:
             echo "⚠️ logo.png not found - using default icon"
           fi
 
+      # flutter_launcher_icons writes the maskable pair as an exact copy of the
+      # plain icons, so an Android home-screen install would crop the artwork
+      # with the launcher mask. The repository keeps maskable icons that already
+      # have the artwork inside the maskable safe zone, so put them back.
+      - name: Restore maskable icons
+        run: git checkout -- web/icons/Icon-maskable-192.png web/icons/Icon-maskable-512.png
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 

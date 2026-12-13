@@ -8,7 +8,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: "pages"
+  # مجموعة لكل فرع: run على فرع مش بيرغي الـpending بتاع main
+  # (كانت "pages" واحدة، فأي بناء ويب على فرع كان بيلغي deploy الـmain).
+  group: "pages-${{ github.ref }}"
   cancel-in-progress: false
 
 permissions:

@@ -103,6 +103,12 @@ final appRouter = GoRouter(
         ),
       ),
     ),
+    // بعض اللينكات القديمة بتفتح /invoices، وشاشة الفواتير في التطبيق هي
+    // /sales (فيها فواتير الجهاز). المسار ده بيوصّلها هناك بدل Page Not Found.
+    GoRoute(
+      path: '/invoices',
+      redirect: (_, __) => '/sales',
+    ),
     GoRoute(
       path: '/collections',
       builder: (context, state) => RepContextPage(

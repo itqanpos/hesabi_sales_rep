@@ -16,6 +16,7 @@ import '../../../sales/presentation/widgets/invoice_printer.dart';
 import '../../data/balance_payment_queue.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/cart_catalogue_guard.dart';
+import '../../domain/pos_product_filter.dart';
 import '../../domain/pos_models.dart';
 import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../state/pos_cart_state.dart';
@@ -219,15 +220,10 @@ class _PosPageState extends State<PosPage> {
     }
   }
 
-  List<PosProduct> get _filteredProducts {
-    if (_searchQuery.trim().isEmpty) return const [];
-    final q = _searchQuery.trim().toLowerCase();
-    return _allProducts.where((p) {
-      return p.name.toLowerCase().contains(q) ||
-          (p.barcode ?? '').toLowerCase().contains(q) ||
-          (p.sku ?? '').toLowerCase().contains(q);
-    }).toList();
-  }
+  /// الأصناف المعروضة: كل عهدة المندوب لما البحث فاضي، ونتائج المطابقة
+  /// لما يكتب. الفاضي قبل كده كان بيعرض قائمة فاضية والمندوب مش شايف كتالوج.
+  List<PosProduct> get _filteredProducts =>
+      visibleProducts(_searchQuery, _allProducts);
 
   // ⬇️ إضافة المنتج + تفريغ البحث + التركيز على الكمية
   Future<void> _addProduct(PosProduct product) async {
@@ -704,54 +700,44 @@ class _PosPageState extends State<PosPage> {
             child: ValueListenableBuilder<PosCartState>(
               valueListenable: _cart,
               builder: (_, cart, __) {
-                if (isSearching) {
-                  final filtered = _filteredProducts;
-                  return Column(
-                    children: [
+                final List<PosProduct> visible = _filteredProducts;
+                return Column(
+                  children: [
+                    if (visible.isNotEmpty) ...[
                       _sectionLabel(
-                          text: 'نتائج البحث',
-                          icon: Icons.search,
-                          accent: true),
+                          text: isSearching ? 'نتائج البحث' : 'أصناف عهدتك',
+                          icon: isSearching
+                              ? Icons.search
+                              : Icons.inventory_2_outlined,
+                          accent: isSearching),
                       Flexible(
                         flex: 2,
                         child: PosResultsList(
-                          products: filtered,
+                          products: visible,
                           onProductTap: _addProduct,
                         ),
                       ),
                       _thinDivider(),
-                      _sectionLabel(
-                          text: 'السلة',
-                          icon: Icons.shopping_cart_outlined),
-                      Flexible(
-                        flex: 3,
-                        child: PosCartList(
-                          lines: cart.lines,
-                          focusLineKey: _focusLineKey,
-                          onFocusConsumed: () {
-                            if (_focusLineKey != null) {
-                              setState(() => _focusLineKey = null);
-                            }
-                          },
-                          onQuantityChanged: _onQuantityChanged,
-                          onPriceChanged: _onPriceChanged,
-                          onRemove: _onRemoveLine,
-                        ),
-                      ),
                     ],
-                  );
-                }
-                return PosCartList(
-                  lines: cart.lines,
-                  focusLineKey: _focusLineKey,
-                  onFocusConsumed: () {
-                    if (_focusLineKey != null) {
-                      setState(() => _focusLineKey = null);
-                    }
-                  },
-                  onQuantityChanged: _onQuantityChanged,
-                  onPriceChanged: _onPriceChanged,
-                  onRemove: _onRemoveLine,
+                    _sectionLabel(
+                        text: 'السلة',
+                        icon: Icons.shopping_cart_outlined),
+                    Flexible(
+                      flex: 3,
+                      child: PosCartList(
+                        lines: cart.lines,
+                        focusLineKey: _focusLineKey,
+                        onFocusConsumed: () {
+                          if (_focusLineKey != null) {
+                            setState(() => _focusLineKey = null);
+                          }
+                        },
+                        onQuantityChanged: _onQuantityChanged,
+                        onPriceChanged: _onPriceChanged,
+                        onRemove: _onRemoveLine,
+                      ),
+                    ),
+                  ],
                 );
               },
             ),

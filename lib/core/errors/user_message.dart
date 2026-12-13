@@ -24,16 +24,21 @@ String userMessage(Object error) {
   if (error is AuthException) return 'لازم تسجل دخول من جديد.';
 
   if (error is PostgrestException) {
+    final String? code = error.code;
+
+    // رفض قيد على القاعدة (غير التكرار) بيترجم قبل تمرير نص السيرفر، لأن
+    // رسالة العهدة فيها اسم صنف عربي فكانت بتعدّي كأنها رسالة تجارية جاهزة
+    // وتوصل للمندوب إنجليزي.
+    if (code != null && code.startsWith('23') && code != '23505') {
+      return _integrityMessage(error);
+    }
+
     final String? business = _businessMessage(error);
     if (business != null) return business;
 
-    final String? code = error.code;
     if (code == '23505') return 'مسجل قبل كده.';
     if (code != null && code.startsWith('42501')) {
       return 'مالكش صلاحية للحركة دي.';
-    }
-    if (code != null && code.startsWith('23')) {
-      return 'البيانات مش متوافقة مع اللي على السيرفر. حدّث وجرّب تاني.';
     }
     if (code == null || code.isEmpty || code.startsWith('5')) {
       return 'السيرفر مش رادّ دلوقتي. جرّب تاني بعد شوية.';
@@ -46,6 +51,34 @@ String userMessage(Object error) {
 
   return 'حصل خطأ غير متوقع. جرّب تاني.';
 }
+
+/// رفض قيد على القاعدة.
+///
+/// أهم حالة عندنا: `apply_stock_movement` بترفض البيعة لما رصيد العهدة ما
+/// يكفيش، ورسالتها إنجليزي فيها المتاح والمطلوب. قبل كده كانت بتوصل
+/// «البيانات مش متوافقة مع اللي على السيرفر»، ودي مش بتقول للمندوب يعمل إيه.
+/// دلوقتي بنحوّلها لجملة فيها الأرقام اللي القاعدة رجعتها.
+String _integrityMessage(PostgrestException error) {
+  final String serverText =
+      '${error.message} ${error.details ?? ''} ${error.hint ?? ''}';
+
+  final String? available =
+      _firstMatch(serverText, r'available\s+([0-9]+(?:\.[0-9]+)?)');
+  final String? attempted =
+      _firstMatch(serverText, r'attempted\s+([0-9]+(?:\.[0-9]+)?)');
+  final String? product = _firstMatch(serverText, r'"([^"]{2,60})"');
+
+  if (available != null && attempted != null) {
+    final String prefix = product == null ? '' : '«$product»: ';
+    return '$prefixالرصيد في عهدتك مش كفاية: المتاح $available والمطلوب '
+        '$attempted. قلّل الكمية أو كلّم الإدارة.';
+  }
+
+  return 'الصنف مش متاح في عهدتك أو رصيده خلص. حدّث الأصناف وجرّب تاني.';
+}
+
+String? _firstMatch(String text, String pattern) =>
+    RegExp(pattern).firstMatch(text)?.group(1);
 
 /// رسالة [action] اللي فشلت + السبب: «مقدرناش نحفظ — مفيش اتصال…».
 String userMessageFor(Object error, {String? action}) {

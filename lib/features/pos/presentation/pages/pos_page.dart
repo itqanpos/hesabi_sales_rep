@@ -15,9 +15,11 @@ import '../../../sales/data/sales_history_repository.dart';
 import '../../../sales/presentation/widgets/invoice_printer.dart';
 import '../../data/balance_payment_queue.dart';
 import '../../data/pos_repository.dart';
+import '../../domain/cart_catalogue_guard.dart';
 import '../../domain/pos_models.dart';
 import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../state/pos_cart_state.dart';
+import '../widgets/catalogue_issues_dialog.dart';
 import '../widgets/pos_actions_sheet.dart';
 import '../widgets/pos_bottom_panel.dart';
 import '../widgets/pos_cart_list.dart';
@@ -284,6 +286,21 @@ class _PosPageState extends State<PosPage> {
   // ⬇️ حفظ حالة السلة قبل التفريغ لاستخدامها في الطباعة
   Future<void> _openPayment() async {
     final cartBeforeClear = _cart.state;
+
+    // الكتالوج بقى عهدة المندوب. صنف مش في عهدته أو كمية أكبر من المتاح
+    // بتتمنع هنا قبل ما الفلوس تتقبض، مش وقت المزامنة: الفاتورة كانت بتترفض
+    // على السيرفر بعد ما المندوب يكون قبض في الميدان ورجع بدون مبيعات.
+    // كتالوج فاضي معناه إن مفيش حاجة اتحمّلت على الجهاز، فمفيش سطور أصلًا.
+    if (_allProducts.isNotEmpty) {
+      final List<CartCatalogueIssue> issues = cartCatalogueIssues(
+        lines: cartBeforeClear.lines,
+        catalogue: _allProducts,
+      );
+      if (issues.isNotEmpty) {
+        await CatalogueIssuesDialog.show(context, issues);
+        return;
+      }
+    }
 
     final SaleCreationResult? result = await PosPaymentSheet.show(
       context,

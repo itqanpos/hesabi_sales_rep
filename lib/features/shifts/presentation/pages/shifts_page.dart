@@ -81,37 +81,51 @@ class _ShiftsPageState extends State<ShiftsPage> {
       });
     }
 
-    // كل قراءة بتشيل فشلها لوحدها: الوردية المفتوحة وآخر الورديات سؤالين،
-    // وفشل واحد فيهم ما ينفعش يجاوب مكان التاني.
-    String? currentError;
-    Shift? current;
-    DateTime? asOf;
-    bool fromCache = false;
-    try {
-      final CachedResult<Shift?> result = await _repo.currentOpenShift(
-        companyId: widget.companyId,
-        userId: userId,
-      );
-      current = result.data;
-      asOf = result.savedAt;
-      fromCache = result.fromCache;
-    } on Object catch (error) {
-      currentError = userMessage(error);
+    // الوردية المفتوحة وآخر الورديات سؤالين مستقلين: بنجيبهم مع بعض بدل ما
+    // نستنى واحد ورا التاني (كل نداء ~250ms على الشبكة). كل واحد بياخد فشله
+    // لوحده، ففشل واحد ما يخبّيش نتيجة التاني.
+    Future<(CachedResult<Shift?>?, String?)> loadCurrent() async {
+      try {
+        return (
+          await _repo.currentOpenShift(
+            companyId: widget.companyId,
+            userId: userId,
+          ),
+          null,
+        );
+      } on Object catch (error) {
+        return (null, userMessage(error));
+      }
     }
 
-    String? historyError;
-    List<Shift> history = const <Shift>[];
-    try {
-      final CachedResult<List<Shift>> result = await _repo.recentShifts(
-        companyId: widget.companyId,
-        userId: userId,
-      );
-      history = result.data;
-      asOf ??= result.savedAt;
-      fromCache = fromCache || result.fromCache;
-    } on Object catch (error) {
-      historyError = userMessage(error);
+    Future<(CachedResult<List<Shift>>?, String?)> loadHistory() async {
+      try {
+        return (
+          await _repo.recentShifts(
+            companyId: widget.companyId,
+            userId: userId,
+          ),
+          null,
+        );
+      } on Object catch (error) {
+        return (null, userMessage(error));
+      }
     }
+
+    final List<Object?> loaded = await Future.wait<Object?>(
+      <Future<Object?>>[loadCurrent(), loadHistory()],
+    );
+    final (CachedResult<Shift?>? currentResult, String? currentError) =
+        loaded[0] as (CachedResult<Shift?>?, String?);
+    final (CachedResult<List<Shift>>? historyResult, String? historyError) =
+        loaded[1] as (CachedResult<List<Shift>>?, String?);
+
+    final Shift? current = currentResult?.data;
+    DateTime? asOf = currentResult?.savedAt;
+    bool fromCache = currentResult?.fromCache ?? false;
+    final List<Shift> history = historyResult?.data ?? const <Shift>[];
+    asOf ??= historyResult?.savedAt;
+    fromCache = fromCache || (historyResult?.fromCache ?? false);
 
     if (!mounted) return;
     setState(() {

@@ -347,8 +347,20 @@ abstract final class Telemetry {
 ///
 /// الشاشة اللي المستخدم شايفها هي السياق اللي بيتبعت مع أي خطأ، وزن الفتح
 /// هو القياس الوحيد للأداء اللي بيتاخد من غير كود في كل شاشة.
-class TelemetryRouteObserver extends NavigatorObserver {
+class TelemetryRouteObserver extends NavigatorObserver with WidgetsBindingObserver {
   final Map<Route<dynamic>, Stopwatch> _open = <Route<dynamic>, Stopwatch>{};
+
+  /// قياس شاشة ظهرت (أول إطار) ومستني الشاشة تتقفل عشان يتبعت.
+  ///
+  /// الإرسال في لحظة الفتح كان بياخد 200–600ms على الشبكة وبيزاحم قراءة
+  /// بيانات الشاشة اللي المستخدم مستنيها، فبقى يتأجل لحد ما الشاشة تتقفل.
+  /// مفيش مؤقت هنا عن قصد: المؤقت بيفضل معلّق لو الشاشة عاشت أكتر منه
+  /// (وده اللي كان بيكسر اختبار المراقب)، ولما الشاشة تتقفل مفيش حاجة
+  /// بتتعارض مع الإرسال أصلًا.
+  final Map<Route<dynamic>, ({String name, Duration elapsed})> _ready =
+      <Route<dynamic>, ({String name, Duration elapsed})>{};
+
+  bool _lifecycleHooked = false;
 
   GoRouter? _router;
 
@@ -373,6 +385,7 @@ class TelemetryRouteObserver extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPush(route, previousRoute);
+    _hookLifecycle();
     final String? name = _nameFor(route);
     if (name == null) return;
     Telemetry.setScreen(name);
@@ -382,22 +395,61 @@ class TelemetryRouteObserver extends NavigatorObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!watch.isRunning) return;
       watch.stop();
-      Telemetry.reportPerf('screen_open', watch.elapsed, screen: name);
+      _ready[route] = (name: name, elapsed: watch.elapsed);
     });
+  }
+
+  /// بيراقب حياة التطبيق عشان قياس الشاشة المفتوحة يتبعت قبل ما الجلسة تقف.
+  void _hookLifecycle() {
+    if (_lifecycleHooked) return;
+    _lifecycleHooked = true;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// الشاشة اللي المستخدم سايبها: قياسها بيتبعت دلوقتي، ومفيش شاشة شغالة
+  /// بيتزاحم معاها.
+  void _flush(Route<dynamic> route) {
+    final ({String name, Duration elapsed})? ready = _ready.remove(route);
+    if (ready == null) return;
+    Telemetry.reportPerf('screen_open', ready.elapsed, screen: ready.name);
+  }
+
+  /// التطبيق راح للخلفية: الشاشة اللي فضلت مفتوحة قياسها بيتبعت بدل ما يضيع.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused &&
+        state != AppLifecycleState.detached) {
+      return;
+    }
+    for (final Route<dynamic> route in _ready.keys.toList()) {
+      _flush(route);
+    }
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPop(route, previousRoute);
     _open.remove(route);
+    _flush(route);
     Telemetry.setScreen(
       previousRoute == null ? null : _nameFor(previousRoute),
     );
   }
 
   @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didRemove(route, previousRoute);
+    _open.remove(route);
+    _flush(route);
+  }
+
+  @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
     super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
+    if (oldRoute != null) {
+      _open.remove(oldRoute);
+      _flush(oldRoute);
+    }
     if (newRoute != null) Telemetry.setScreen(_nameFor(newRoute));
   }
 }

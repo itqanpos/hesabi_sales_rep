@@ -183,21 +183,32 @@ class _PosPageState extends State<PosPage> {
       final client = Supabase.instance.client;
       final userId = client.auth.currentUser?.id;
 
-      // واحدة ورا التانية عن قصد: لو الأولى فشلت (جهاز عمره ما نزل بيانات
-      // ومفيش نت)، أي مستقبل تاني بدأ في نفس الوقت بيبقى خطؤه غير مُعالَج
-      // ومش بيوصل للشاشة. التلاتة نداءات سريعة، والتأخير مش محسوس.
-      final CachedResult<List<PosProduct>> products =
-          await _repo.loadProducts(widget.companyId, widget.branchId);
-      final CachedResult<List<PosCustomer>> customers =
-          await _repo.loadCustomers(widget.companyId);
-      _invoiceSettings =
-          await InvoiceSettingsRepository(client).loadEffective(widget.companyId);
+      // الأربعة مستقلين عن بعض، فبنجيبهم مع بعض بدل ما نستنى واحد ورا التاني:
+      // كل نداء بياخد ~250ms على الشبكة، وأربعة ورا بعض معناهم ثانية كاملة
+      // والشاشة لسه فاضية. `Future.wait` بيحط مستمع على كل مستقبل من الأول،
+      // فأي فشل في واحد منهم بيوصل للـcatch اللي تحت من غير خطأ غير مُعالَج.
+      final List<Object?> loaded = await Future.wait<Object?>(
+        <Future<Object?>>[
+          _repo.loadProducts(widget.companyId, widget.branchId),
+          _repo.loadCustomers(widget.companyId),
+          InvoiceSettingsRepository(client).loadEffective(widget.companyId),
+          if (userId != null)
+            _repo.loadCompanyHeader(
+              companyId: widget.companyId,
+              userId: userId,
+            ),
+        ],
+      );
 
-      if (userId != null) {
-        final CachedResult<CompanyHeader> header = await _repo.loadCompanyHeader(
-          companyId: widget.companyId,
-          userId: userId,
-        );
+      final CachedResult<List<PosProduct>> products =
+          loaded[0] as CachedResult<List<PosProduct>>;
+      final CachedResult<List<PosCustomer>> customers =
+          loaded[1] as CachedResult<List<PosCustomer>>;
+      _invoiceSettings = loaded[2] as InvoiceSettings;
+
+      if (userId != null && loaded.length > 3) {
+        final CachedResult<CompanyHeader> header =
+            loaded[3] as CachedResult<CompanyHeader>;
         _companyName = header.data.name.isEmpty ? 'شركة' : header.data.name;
         _companyPhone = header.data.phone;
         _repName =

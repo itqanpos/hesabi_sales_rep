@@ -6,6 +6,7 @@ import '../../../core/network/offline_queue.dart';
 import '../../../core/network/operation_processor.dart';
 import '../../../core/network/operation_queue.dart';
 import '../../../core/network/pending_operation.dart';
+import '../../../core/telemetry/telemetry.dart';
 import '../../sales/domain/sales_models.dart';
 import '../../sales/data/local_invoices_repository.dart';
 import '../../sales/domain/local_invoice.dart';
@@ -277,8 +278,15 @@ class PosRepository {
           await _client.rpc('create_rep_sale', params: saleParams);
       saleId = result as String;
       await queue.remove(clientUuid);
-    } on Object catch (error) {
+    } on Object catch (error, stackTrace) {
       if (!OperationProcessor.isTransientError(error)) {
+        // رفض من القاعدة: بنسجّل SQLSTATE واسم العملية عشان نعرف القيد اللي
+        // وقف البيعة من غير ما نفتح لوج Postgres. مفيش بيانات عميل.
+        Telemetry.reportSaleFailure(
+          error,
+          stackTrace,
+          operation: 'create_rep_sale',
+        );
         // الخادم رفض البيعة نفسها (مخزون مش كفاية، صلاحيات، قيد). البيعة
         // محصلتش، فمش بنحطها في الطابور — بنشيلها وبنطلّع الغلط للكاشير.
         await queue.remove(clientUuid);

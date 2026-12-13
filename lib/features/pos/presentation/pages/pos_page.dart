@@ -16,6 +16,7 @@ import '../../../sales/presentation/widgets/invoice_printer.dart';
 import '../../data/balance_payment_queue.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/cart_catalogue_guard.dart';
+import '../../domain/pos_product_filter.dart';
 import '../../domain/pos_models.dart';
 import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../state/pos_cart_state.dart';
@@ -71,6 +72,9 @@ class _PosPageState extends State<PosPage> {
   /// when the copy is the device's, so the banner can date it.
   DateTime? _dataSavedAt;
   String _searchQuery = '';
+
+  /// مصدر الكتالوج لما ييجي فاضية: 'custody' ولا 'branch' ولا null (مش معروف).
+  String? _catalogueSource;
   String? _focusLineKey;
 
   RealtimeChannel? _customersChannel;
@@ -204,10 +208,18 @@ class _PosPageState extends State<PosPage> {
       _lastLoad = DateTime.now();
 
       if (!mounted) return;
+      // كتالوج فاضي: بنسأل السيرفر مصدره إيه، عشان نقول للمندوب «عهدتك
+      // فاضية» بدل شاشة فاضية من غير تفسير. النداء best-effort.
+      final String? source = products.data.isEmpty
+          ? await _repo.catalogueSource(widget.companyId)
+          : null;
+      if (!mounted) return;
+
       setState(() {
         _allProducts = products.data;
         _customers = customers.data;
         _dataSavedAt = products.fromCache ? products.savedAt : null;
+        _catalogueSource = source;
         _loading = false;
       });
     } catch (e) {
@@ -219,15 +231,10 @@ class _PosPageState extends State<PosPage> {
     }
   }
 
-  List<PosProduct> get _filteredProducts {
-    if (_searchQuery.trim().isEmpty) return const [];
-    final q = _searchQuery.trim().toLowerCase();
-    return _allProducts.where((p) {
-      return p.name.toLowerCase().contains(q) ||
-          (p.barcode ?? '').toLowerCase().contains(q) ||
-          (p.sku ?? '').toLowerCase().contains(q);
-    }).toList();
-  }
+  /// الأصناف المعروضة: كل عهدة المندوب لما البحث فاضي، ونتائج المطابقة
+  /// لما يكتب. الفاضي قبل كده كان بيعرض قائمة فاضية والمندوب مش شايف كتالوج.
+  List<PosProduct> get _filteredProducts =>
+      visibleProducts(_searchQuery, _allProducts);
 
   // ⬇️ إضافة المنتج + تفريغ البحث + التركيز على الكمية
   Future<void> _addProduct(PosProduct product) async {
@@ -704,54 +711,46 @@ class _PosPageState extends State<PosPage> {
             child: ValueListenableBuilder<PosCartState>(
               valueListenable: _cart,
               builder: (_, cart, __) {
-                if (isSearching) {
-                  final filtered = _filteredProducts;
-                  return Column(
-                    children: [
+                final List<PosProduct> visible = _filteredProducts;
+                return Column(
+                  children: [
+                    if (_allProducts.isEmpty && !isSearching)
+                      _emptyCatalogueNotice(),
+                    if (visible.isNotEmpty) ...[
                       _sectionLabel(
-                          text: 'نتائج البحث',
-                          icon: Icons.search,
-                          accent: true),
+                          text: isSearching ? 'نتائج البحث' : 'أصناف عهدتك',
+                          icon: isSearching
+                              ? Icons.search
+                              : Icons.inventory_2_outlined,
+                          accent: isSearching),
                       Flexible(
                         flex: 2,
                         child: PosResultsList(
-                          products: filtered,
+                          products: visible,
                           onProductTap: _addProduct,
                         ),
                       ),
                       _thinDivider(),
-                      _sectionLabel(
-                          text: 'السلة',
-                          icon: Icons.shopping_cart_outlined),
-                      Flexible(
-                        flex: 3,
-                        child: PosCartList(
-                          lines: cart.lines,
-                          focusLineKey: _focusLineKey,
-                          onFocusConsumed: () {
-                            if (_focusLineKey != null) {
-                              setState(() => _focusLineKey = null);
-                            }
-                          },
-                          onQuantityChanged: _onQuantityChanged,
-                          onPriceChanged: _onPriceChanged,
-                          onRemove: _onRemoveLine,
-                        ),
-                      ),
                     ],
-                  );
-                }
-                return PosCartList(
-                  lines: cart.lines,
-                  focusLineKey: _focusLineKey,
-                  onFocusConsumed: () {
-                    if (_focusLineKey != null) {
-                      setState(() => _focusLineKey = null);
-                    }
-                  },
-                  onQuantityChanged: _onQuantityChanged,
-                  onPriceChanged: _onPriceChanged,
-                  onRemove: _onRemoveLine,
+                    _sectionLabel(
+                        text: 'السلة',
+                        icon: Icons.shopping_cart_outlined),
+                    Flexible(
+                      flex: 3,
+                      child: PosCartList(
+                        lines: cart.lines,
+                        focusLineKey: _focusLineKey,
+                        onFocusConsumed: () {
+                          if (_focusLineKey != null) {
+                            setState(() => _focusLineKey = null);
+                          }
+                        },
+                        onQuantityChanged: _onQuantityChanged,
+                        onPriceChanged: _onPriceChanged,
+                        onRemove: _onRemoveLine,
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -766,6 +765,49 @@ class _PosPageState extends State<PosPage> {
                 onDiscountChanged: _onDiscountChanged,
                 onClearTap: _onClearCart,
                 onPayTap: _openPayment,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// رسالة الشاشة لما الكتالوج ييجي فاضي.
+  ///
+  /// عهدة موجودة وفاضية حاجة تانية خالص عن «مفيش أصناف»: الأولى المندوب
+  /// محتاج يكلّم الإدارة، والتانية ممكن تكون الفرع نفسه فاضي.
+  Widget _emptyCatalogueNotice() {
+    final bool custodyEmpty = _catalogueSource == 'custody';
+    final String text = custodyEmpty
+        ? 'عهدتك فاضية — كلّم الإدارة.'
+        : 'مفيش أصناف متاحة دلوقتي. حدّث الأصناف وجرّب تاني.';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(
+        color: custodyEmpty
+            ? _C.danger.withAlpha(18)
+            : _C.bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: custodyEmpty ? _C.danger : _C.border),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            custodyEmpty ? Icons.inventory_2_outlined : Icons.info_outline,
+            color: custodyEmpty ? _C.danger : _C.textSecondary,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: custodyEmpty ? _C.danger : _C.textSecondary,
               ),
             ),
           ),

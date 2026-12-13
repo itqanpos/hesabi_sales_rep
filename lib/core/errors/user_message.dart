@@ -15,6 +15,20 @@ import '../network/operation_processor.dart';
 const String _offline = 'مفيش اتصال. البيانات المحفوظة على الجهاز شغالة، '
     'والجديد هيتزامن لما النت يرجع.';
 
+/// رسالة محاولة الدخول.
+///
+/// 5xx من خدمة المصادقة معناها السيرفر نفسه وقع (زي فشل استعلام الـschema
+/// وقت محاولة دخول حساب محظور)، مش إن بيانات المستخدم غلط. الرسالة دي عامة
+/// عن قصد: مفيش حقل بيفرّق بين الحظر وأي فشل قاعدة تاني، فمش بنقول للمستخدم
+/// «حسابك موقوف» من غير دليل.
+String loginErrorMessage(AuthException error) {
+  final int? status = int.tryParse(error.statusCode ?? '');
+  if (status != null && status >= 500) {
+    return 'مش قادرين ندخلك دلوقتي، جرّب تاني أو كلّم الإدارة.';
+  }
+  return error.message;
+}
+
 String userMessage(Object error) {
   if (error is SnapshotMissingException) {
     return 'مفيش اتصال، ومعندناش نسخة محفوظة من «${error.what}» على الجهاز. '

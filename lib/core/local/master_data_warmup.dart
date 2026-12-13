@@ -122,10 +122,20 @@ abstract final class MasterDataWarmup {
   }
 
   /// هل الأصناف والعملاء محفوظين على الجهاز وحديثين؟
-  static Future<bool> isFresh(String companyId, String branchId) async {
+  static Future<bool> isFresh(
+    String companyId,
+    String branchId, {
+    String userId = 'unknown',
+  }) async {
     final SnapshotCache cache = await LocalSnapshots.instance();
+    final String resolvedUserId =
+        userId == 'unknown' ? _currentUserId() : userId;
     final DateTime? catalogue = await cache.savedAt(
-      PosRepository.catalogueKey(companyId, branchId),
+      PosRepository.catalogueKey(
+        companyId,
+        branchId,
+        userId: resolvedUserId,
+      ),
     );
     final DateTime? customers = await cache.savedAt(
       PosRepository.customersKey(companyId),
@@ -134,6 +144,16 @@ abstract final class MasterDataWarmup {
     final DateTime now = DateTime.now();
     return now.difference(catalogue) < maxAge &&
         now.difference(customers) < maxAge;
+  }
+
+  /// هوية المستخدم الحالي لمفتاح الكاش. لو Supabase مش مهيّأة (تست أو
+  /// تشغيل من غير تهيئة) بنرجع 'unknown' زي مفتاح الكاش الافتراضي.
+  static String _currentUserId() {
+    try {
+      return Supabase.instance.client.auth.currentUser?.id ?? 'unknown';
+    } on Object {
+      return 'unknown';
+    }
   }
 
   /// بيقرا الأصناف والعملاء من السيرفر (وبيكتب نسخة الجهاز)، وبيتأكد بعدها
@@ -156,7 +176,11 @@ abstract final class MasterDataWarmup {
           await repo.loadProducts(companyId, branchId);
       catalogueCount = products.data.length;
       catalogueStored = await cache.savedAt(
-            PosRepository.catalogueKey(companyId, branchId),
+            PosRepository.catalogueKey(
+              companyId,
+              branchId,
+              userId: repo.userId,
+            ),
           ) !=
           null;
       if (!catalogueStored) {

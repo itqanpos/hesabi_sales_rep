@@ -25,7 +25,7 @@ void main() {
     _p('سكر السكر 1 كجم'),
   ];
 
-  test('an empty query shows the whole custody catalogue', () {
+  test('the raw filter matches everything on an empty query', () {
     expect(visibleProducts('', all), all);
     expect(visibleProducts('   ', all), all);
   });
@@ -45,45 +45,56 @@ void main() {
   // الباج: السيرفر بيرجّع كتالوج الفرع لمندوب من غير عهدة، والشاشة كانت
   // بتعرضه تحت «أصناف عهدتك» بشارة «متاح» — يعني أرصدة مخزن الفرع باسم العهدة.
 
-  test('a custody catalogue is shown as it came', () {
+  test('the section opens empty until the rep searches', () {
     expect(
-      custodyCatalogueProducts(query: '', all: all, source: 'custody'),
-      all,
+      custodySearchResults(query: '', all: all, source: 'custody'),
+      isEmpty,
+      reason: 'الشاشة بتفتح من غير قائمة أصناف',
     );
     expect(
-      custodyCatalogueProducts(query: 'زيت', all: all, source: 'custody')
+      custodySearchResults(query: '   ', all: all, source: 'custody'),
+      isEmpty,
+    );
+    expect(
+      custodySearchResults(query: 'زيت', all: all, source: 'custody')
           .single
           .name,
       'زيت عافية 1 لتر',
     );
+    expect(
+      custodySearchResults(query: '6221', all: all, source: 'custody')
+          .single
+          .name,
+      'زيت عافية 1 لتر',
+      reason: 'الباركود بيروح لخانة البحث، فالنتيجة تطلع بنفس الطريق',
+    );
   });
 
-  test('a branch catalogue is not shown under «أصناف عهدتك»', () {
+  test('a branch catalogue is not shown under the search', () {
     expect(
-      custodyCatalogueProducts(query: '', all: all, source: 'branch'),
+      custodySearchResults(query: 'زيت', all: all, source: 'branch'),
       isEmpty,
       reason: 'مندوب من غير عهدة بياخد كتالوج الفرع من السيرفر',
     );
     expect(
-      custodyCatalogueProducts(query: 'زيت', all: all, source: 'branch'),
+      custodySearchResults(query: '6221', all: all, source: 'branch'),
       isEmpty,
-      reason: 'البحث كمان مش بيعرض أصناف الفرع',
     );
   });
 
   test('a no_custody source behaves like branch', () {
     expect(
-      custodyCatalogueProducts(query: '', all: all, source: 'no_custody'),
+      custodySearchResults(query: 'زيت', all: all, source: 'no_custody'),
       isEmpty,
     );
   });
 
-  test('an unknown source keeps the old behaviour', () {
-    // نسخة قديمة على الجهاز من غير العمود: مش بنفضّي الشاشة على مندوب عهدته
-    // شغالة.
+  test('an unknown source still searches the rep catalogue', () {
+    // نسخة قديمة على الجهاز من غير العمود: البحث بيفضل شغال على كتالوج
+    // المندوب زي الأول.
     expect(
-      custodyCatalogueProducts(query: '', all: all, source: null),
-      all,
+      custodySearchResults(query: 'زيت', all: all, source: null).single.name,
+      'زيت عافية 1 لتر',
     );
     expect(catalogueSourceIsNotCustody(null), isFalse);
     expect(catalogueSourceIsNotCustody('custody'), isFalse);

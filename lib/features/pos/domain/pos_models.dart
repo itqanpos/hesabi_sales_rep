@@ -56,6 +56,13 @@ class PosProduct {
 
   bool get hasStock => stockQty > 0;
   bool get hasMultipleUnits => extraUnits.isNotEmpty;
+
+  /// الوحدة الوحيدة اللي المنتج بيتاع بيها، أو null لو ليه أكتر من وحدة.
+  ///
+  /// شاشة البيع بتضيف على طول بالوحدة دي بدل ما تفتح شيت «اختر وحدة البيع»
+  /// وهو حاطط اختيار واحد بس. الوحدة دي هي نفس اللي الشيت بيرجّعها لو اتفتح
+  /// (أول عنصر في [allUnits]، الوحدة الأساسية).
+  PosProductUnit? get singleUnit => hasMultipleUnits ? null : allUnits.first;
 }
 
 @immutable

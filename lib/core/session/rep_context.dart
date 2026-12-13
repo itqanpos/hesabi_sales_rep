@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../telemetry/telemetry.dart';
+
 /// الشركة والفرع اللي التطبيق شغال عليهم للمستخدم الحالي.
 ///
 /// الشاشات كانت بتاخدهم من `state.extra` وقت التنقّل بس، فأي reload أو لينك
@@ -87,6 +89,8 @@ class RepContextPage extends ConsumerWidget {
         ),
       ),
       data: (ctx) {
+        // الشركة الحالية بتبعت مع أي خطأ أو قياس عشان اللوحة تجمّعهم.
+        Telemetry.setCompanyId(ctx?.companyId);
         if (ctx == null) {
           return const Scaffold(
             body: Center(

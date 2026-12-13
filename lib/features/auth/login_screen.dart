@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import '../../core/telemetry/telemetry.dart';
 import '../../core/version/app_version_text.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -62,6 +65,9 @@ class _LoginScreenState extends State<LoginScreen> {
         email: email,
         password: _passCtrl.text,
       );
+      // تسجيل الجهاز مرة واحدة لكل جهاز بعد الدخول. best-effort: لو فشل أو
+      // النت مقطوع، الدخول بيكمّل عادي.
+      unawaited(Telemetry.registerDevice());
       if (mounted) context.go('/home');
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);

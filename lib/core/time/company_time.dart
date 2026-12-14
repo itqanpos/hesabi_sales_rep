@@ -59,6 +59,22 @@ abstract final class CompanyTime {
     return tz.TZDateTime.from(utc, _location);
   }
 
+  /// تاريخ/وقت بأرقام لاتينية وترتيب محمي من الـbidi.
+  ///
+  /// «2026/12/14» جوه سياق RTL بيتقلب لـ«٢٦/١٢/١٤»: الأرقام والشرطة
+  /// العناصر المحايدة، فبيتاخدوا اتجاه الفقرة. الحل إننا نبني النص بأرقام
+  /// لاتينية (لوكيل en) ونلفّه في LRI…PDI عشان يفضل من الشمال لليمين.
+  static String dateTimeLatin(
+    DateTime value, {
+    String pattern = 'yyyy/MM/dd',
+    bool withTime = true,
+  }) {
+    final DateTime at = of(value);
+    final String date = DateFormat(pattern, 'en').format(at);
+    final String time = withTime ? ' · ${DateFormat('h:mm a', 'en').format(at)}' : '';
+    return '\u202A$date$time\u202C';
+  }
+
   /// `DateFormat` جاهز على توقيت الشركة.
   static String format(DateTime value, String pattern, {String locale = 'ar'}) {
     return DateFormat(pattern, locale).format(of(value));

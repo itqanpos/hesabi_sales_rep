@@ -143,8 +143,10 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [
-                // علامة السالب مسموحة في الخانة: الكاشير بيكتب «-5» فما ينفعش
-                // الحرف يتشال قبل ما نشوفه ونقصّه على 1.
+                // لو الخانة فيها رقم والكاشير كتب «−» في الآخر، «1-» كانت
+                // بتترمي فتصبح «15». الفورماتور بيحوّل «1-» لـ«-» (بداية
+                // جديدة)، فالنص اللي بعدها يبقى «-5» ويتقصّ على 1.
+                _LeadingMinusFormatter(),
                 FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d{0,2}')),
               ],
               style: const TextStyle(
@@ -257,4 +259,23 @@ class _C {
   static const surfaceGray = Color(0xFFF5F5F5);
   static const border = Color(0xFFE0E0E0);
   static const textSecondary = Color(0xFF757575);
+}
+
+/// «−» وسط/آخر رقم = بداية جديدة: «1-» بتتحول لـ«-» بدل ما الحرف يتشال
+/// والنص يبقى «15».
+class _LeadingMinusFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final String text = newValue.text;
+    if (text.length > oldValue.text.length && text.endsWith('-')) {
+      return TextEditingValue(
+        text: '-',
+        selection: const TextSelection.collapsed(offset: 1),
+      );
+    }
+    return newValue;
+  }
 }

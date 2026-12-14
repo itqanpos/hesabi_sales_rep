@@ -408,7 +408,9 @@ class _SaleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // بتوقيت الشركة (CompanyTime)، مش UTC.
-    final dateFmt = DateFormat('d/M/y · h:mm a', 'ar');
+    // التاريخ بأرقام لاتينية واتجاه محمي: «2026/12/14» كانت بتطلع
+    // «٢٦/١٢/١٤» لأن الأرقام محايدة في سياق RTL.
+    String dateFmt(DateTime at) => CompanyTime.dateTimeLatin(at);
     final (Color statusBg, Color statusFg, String statusLabel) = sale.isCancelled
         ? (_C.dangerLight, _C.danger, 'ملغاة')
         : sale.isPaid
@@ -466,7 +468,7 @@ class _SaleCard extends StatelessWidget {
                       style: const TextStyle(fontSize: 12.5, color: _C.textSecondary),
                       maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text(dateFmt.format(CompanyTime.of(sale.saleDate)),
+                  Text(dateFmt(sale.saleDate),
                       style: const TextStyle(fontSize: 11, color: _C.textSecondary)),
                 ],
               )),
@@ -740,7 +742,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
     }
 
     final sale = _sale!;
-    final dateFmt = DateFormat('EEEE d MMMM yyyy — h:mm a', 'ar');
+    String dateFmt(DateTime at) => CompanyTime.dateTimeLatin(at);
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -763,7 +765,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
                     style: const TextStyle(fontWeight: FontWeight.bold,
                         fontSize: 16, color: _C.text)),
                 const SizedBox(height: 3),
-                Text(dateFmt.format(CompanyTime.of(sale.saleDate)),
+                Text(dateFmt(sale.saleDate),
                     style: const TextStyle(fontSize: 11.5, color: _C.textSecondary)),
               ],
             )),

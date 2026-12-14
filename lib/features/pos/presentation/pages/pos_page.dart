@@ -298,6 +298,10 @@ class _PosPageState extends State<PosPage> {
       unitPrice: price,
       minPrice: unit.effectiveMin(product.minPrice),
       maxPrice: unit.effectiveMax(product.maxPrice),
+      // المتاح في العهدة بالوحدة الأساسية، ومعامل الوحدة المختارة — بيهم
+      // تتحدد الحماية على كمية السطر.
+      availableStock: product.stockQty,
+      conversionFactor: unit.conversionFactor,
     );
 
     _searchCtrl.clear();
@@ -307,7 +311,26 @@ class _PosPageState extends State<PosPage> {
     });
   }
 
-  void _onQuantityChanged(int i, double q) => _cart.updateQuantity(i, q);
+  /// بيرجّع `false` لما الكمية تعدّي المتاح في العهدة، مع رسالة فيها المتاح
+  /// — الخانة في السطر بترجع لآخر قيمة مقبولة.
+  /// رقم الكمية بشكل مقروء: 22 مش 22.0.
+  static String _qtyText(double v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+
+  bool _onQuantityChanged(int i, double q) {
+    final bool ok = _cart.updateQuantity(i, q);
+    if (ok) return true;
+    final PosCartLine? line = (i >= 0 && i < _cart.value.lines.length)
+        ? _cart.value.lines[i]
+        : null;
+    final double? max = line?.maxQuantity;
+    _snack(
+      max == null
+          ? 'الكمية دي مش متاحة.'
+          : 'المتاح ${_qtyText(max)} ${line!.unitName} بس.',
+    );
+    return false;
+  }
   void _onPriceChanged(int i, double p) => _cart.updatePrice(i, p);
   void _onRemoveLine(int i) => _cart.removeLine(i);
   void _onDiscountChanged(double d) => _cart.setDiscount(d);

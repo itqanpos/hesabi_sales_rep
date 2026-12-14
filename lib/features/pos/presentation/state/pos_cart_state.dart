@@ -59,8 +59,16 @@ class PosCartController extends ValueNotifier<PosCartState> {
     required double unitPrice,
     double? minPrice,
     double? maxPrice,
+    double? availableStock,
+    double conversionFactor = 1,
   }) {
     if (quantity <= 0) return false;
+    // المقارنة بالوحدة الأساسية: الكمية بالوحدة المختارة، والمتاح بالقطعة.
+    if (availableStock != null &&
+        (quantity * (conversionFactor <= 0 ? 1 : conversionFactor)) >
+            availableStock) {
+      return false;
+    }
 
     final key = '$productId::$unitId';
     final next = <PosCartLine>[];
@@ -71,7 +79,12 @@ class PosCartController extends ValueNotifier<PosCartState> {
         next.add(line);
         continue;
       }
-      next.add(line.copyWith(quantity: line.quantity + quantity));
+      final double mergedQty = line.quantity + quantity;
+      if (availableStock != null &&
+          line.baseQuantityOf(mergedQty) > availableStock) {
+        return false;
+      }
+      next.add(line.copyWith(quantity: mergedQty));
       merged = true;
     }
 
@@ -85,6 +98,8 @@ class PosCartController extends ValueNotifier<PosCartState> {
         unitPrice: unitPrice,
         minPrice: minPrice,
         maxPrice: maxPrice,
+        availableStock: availableStock,
+        conversionFactor: conversionFactor,
       ));
     }
 
@@ -92,15 +107,22 @@ class PosCartController extends ValueNotifier<PosCartState> {
     return merged;
   }
 
-  void updateQuantity(int index, double quantity) {
-    if (index < 0 || index >= value.lines.length) return;
+  /// بيرجّع `false` لما الكمية تعدّي المتاح، عشان الخانة ترجّع الرقم القديم
+  /// وتقول للمستخدم المتاح كام.
+  bool updateQuantity(int index, double quantity) {
+    if (index < 0 || index >= value.lines.length) return false;
     final next = List<PosCartLine>.from(value.lines);
     if (quantity <= 0) {
       next.removeAt(index);
-    } else {
-      next[index] = next[index].copyWith(quantity: quantity);
+      value = value.copyWith(lines: next);
+      return true;
     }
+    final PosCartLine line = next[index];
+    final double? max = line.maxQuantity;
+    if (max != null && quantity > max) return false;
+    next[index] = line.copyWith(quantity: quantity);
     value = value.copyWith(lines: next);
+    return true;
   }
 
   void updatePrice(int index, double price) {

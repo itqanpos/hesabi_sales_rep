@@ -5,7 +5,8 @@ import 'pos_cart_line_tile.dart';
 
 class PosCartList extends StatelessWidget {
   final List<PosCartLine> lines;
-  final void Function(int index, double newQty) onQuantityChanged;
+  /// بيرجّع `false` لو الكمية اتُرفضت (أكبر من المتاح).
+  final bool Function(int index, double newQty) onQuantityChanged;
   final void Function(int index, double newPrice) onPriceChanged;
   final void Function(int index) onRemove;
 

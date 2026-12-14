@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
+import '../../../pos/presentation/pages/pos_barcode_scanner_page.dart';
 import '../../../../core/utils/arabic_count.dart';
 import '../../data/custody_repository.dart' show translateCustodyError;
 import '../../domain/entities/stock_item.dart';
@@ -146,12 +147,30 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
     }
   }
 
+  /// ماسح الباركود: النتيجة بتتحط في خانة البحث، والبحث بيطابق الباركود
+  /// فالسطر بيظهر على طول.
+  Future<void> _scanBarcode() async {
+    final String? code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute<String>(
+        builder: (_) => const PosBarcodeScannerPage(),
+      ),
+    );
+    if (code == null || code.trim().isEmpty) return;
+    if (!mounted) return;
+    setState(() {
+      _searchCtrl.text = code.trim();
+      _query = code.trim();
+    });
+  }
+
   List<WarehouseStockItem> _visible(List<WarehouseStockItem> all) {
     final String q = _query.trim().toLowerCase();
     if (q.isEmpty) return all;
     return all.where((WarehouseStockItem item) {
       return item.productName.toLowerCase().contains(q) ||
-          (item.sku ?? '').toLowerCase().contains(q);
+          (item.sku ?? '').toLowerCase().contains(q) ||
+          (item.barcode ?? '').toLowerCase().contains(q);
     }).toList();
   }
 
@@ -207,8 +226,13 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                   onChanged: (String v) => setState(() => _query = v),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'ابحث بالاسم أو امسح الباركود',
-                    prefixIcon: const Icon(Icons.qr_code_scanner, size: 20),
+                    hintText: 'ابحث بالاسم أو الكود أو امسح الباركود',
+                    // الأيقونة دي زر فعلي: بتفتح نفس ماسح شاشة البيع.
+                    prefixIcon: IconButton(
+                      icon: const Icon(Icons.qr_code_scanner, size: 20),
+                      tooltip: 'امسح الباركود',
+                      onPressed: _scanBarcode,
+                    ),
                     suffixIcon: const Icon(Icons.search, size: 20),
                     filled: true,
                     fillColor: Colors.white,

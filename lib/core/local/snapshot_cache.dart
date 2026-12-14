@@ -67,7 +67,9 @@ class SnapshotCache {
       if (savedAt is! String) return null;
       return StoredSnapshot(
         value: decoded['value'],
-        savedAt: DateTime.tryParse(savedAt)?.toLocal(),
+        // UTC زي ما اتخزن: العرض بيحوله لتوقيت الشركة بـCompanyTime،
+        // مش لتوقيت الجهاز.
+        savedAt: DateTime.tryParse(savedAt)?.toUtc(),
       );
     } on Object catch (error, stackTrace) {
       AppLogger.error(
@@ -144,7 +146,7 @@ Future<CachedResult<Object?>> loadJsonCached({
     ConnectionStatus.instance.markReachable();
     return CachedResult<Object?>(
       data: raw,
-      savedAt: DateTime.now(),
+      savedAt: DateTime.now().toUtc(),
       fromCache: false,
     );
   } on Object catch (error) {

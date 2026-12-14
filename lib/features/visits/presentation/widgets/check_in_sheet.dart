@@ -1,20 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../../../core/errors/user_message.dart';
 import '../../data/visits_repository.dart';
 import '../../domain/visit_models.dart';
-import '../../../../core/errors/user_message.dart';
+import 'visit_customer_picker.dart';
 
+/// شيت «نتيجة الزيارة».
+///
+/// الفرق عن الشيت القديم: العميل جاي جاهز من خطة النهاردة (أو بيتختار مرة
+/// واحدة)، الموقع بيتسجل تلقائي من غير زرار، والنتيجة أربعة اختيارات بدل
+/// ستة أغراض. النتيجة هي اللي بتحدد الخطوة اللي بعدها: بيع يفتح الفاتورة على
+/// نفس العميل، تحصيل يفتح التحصيل برصيده، ومش عايز/مغلق بيتحفظوا على طول.
 class CheckInSheet extends StatefulWidget {
   final String companyId;
   final String salesRepId;
   final VisitsRepository repo;
+
+  /// العميل لو الشيت اتفتح من صف في خطة النهاردة.
+  final VisitPlanEntry? planEntry;
 
   const CheckInSheet({
     super.key,
     required this.companyId,
     required this.salesRepId,
     required this.repo,
+    this.planEntry,
   });
 
   @override
@@ -23,10 +34,10 @@ class CheckInSheet extends StatefulWidget {
 
 class _CheckInSheetState extends State<CheckInSheet> {
   VisitCustomer? _customer;
-  String _purpose = 'general';
+  String? _outcome;
   final _notesCtrl = TextEditingController();
 
-  bool _locating = false;
+  bool _locating = true;
   double? _lat;
   double? _lng;
   String? _locationError;
@@ -34,32 +45,45 @@ class _CheckInSheetState extends State<CheckInSheet> {
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    final VisitPlanEntry? plan = widget.planEntry;
+    if (plan != null) {
+      _customer = VisitCustomer(
+        id: plan.customerId,
+        name: plan.customerName,
+        phone: plan.phone,
+        balance: plan.balance,
+      );
+    }
+    _captureLocation();
+  }
+
+  @override
   void dispose() {
     _notesCtrl.dispose();
     super.dispose();
   }
 
+  /// الموقع بيتسجل لوحده وقت فتح الشيت. فشل التسجيل مش بيمنع الزيارة —
+  /// بنسجل الزيارة من غير إحداثيات وبنقول للمندوب.
   Future<void> _captureLocation() async {
-    setState(() {
-      _locating = true;
-      _locationError = null;
-    });
     try {
-      final enabled = await Geolocator.isLocationServiceEnabled();
-      if (!enabled) {
-        throw 'خدمة الموقع غير مفعلة';
-      }
-      var perm = await Geolocator.checkPermission();
+      final bool enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) throw 'خدمة الموقع غير مفعلة';
+
+      LocationPermission perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) {
         perm = await Geolocator.requestPermission();
       }
       if (perm == LocationPermission.denied ||
           perm == LocationPermission.deniedForever) {
-        throw 'تم رفض صلاحية الموقع';
+        throw 'صلاحية الموقع مرفوضة';
       }
-      final pos = await Geolocator.getCurrentPosition(
+
+      final Position pos = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.medium,
-        timeLimit: const Duration(seconds: 15),
+        timeLimit: const Duration(seconds: 12),
       );
       if (!mounted) return;
       setState(() {
@@ -70,54 +94,68 @@ class _CheckInSheetState extends State<CheckInSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _locationError = userMessage(e);
+        _locationError = e is String ? e : 'الموقع مش متاح';
         _locating = false;
       });
     }
   }
 
   Future<void> _pickCustomer() async {
-    final picked = await showModalBottomSheet<VisitCustomer?>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _CustomerPicker(
-        companyId: widget.companyId,
-        repo: widget.repo,
-      ),
+    final VisitCustomer? picked = await showVisitCustomerPicker(
+      context,
+      companyId: widget.companyId,
+      repo: widget.repo,
     );
     if (picked != null) setState(() => _customer = picked);
   }
 
   Future<void> _save() async {
+    final String? outcome = _outcome;
+    if (outcome == null) {
+      _snack('اختار نتيجة الزيارة الأول', isError: true);
+      return;
+    }
+    final VisitCustomer? customer = _customer;
+    if (customer == null) {
+      _snack('اختار العميل الأول', isError: true);
+      return;
+    }
+
     setState(() => _saving = true);
     try {
-      await widget.repo.createVisit(
+      final VisitCheckInResult result = await widget.repo.createVisit(
         companyId: widget.companyId,
         salesRepId: widget.salesRepId,
-        customerId: _customer?.id,
-        purpose: _purpose,
+        customerId: customer.id,
+        customerName: customer.name,
+        customerBalance: customer.balance,
+        outcome: outcome,
         notes: _notesCtrl.text,
         latitude: _lat,
         longitude: _lng,
+        planId: widget.planEntry?.planId,
       );
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(result);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('فشل الحفظ: ${userMessage(e)}'),
-          backgroundColor: _C.danger,
-        ),
-      );
+      _snack('فشل حفظ الزيارة: ${userMessage(e)}', isError: true);
     }
+  }
+
+  void _snack(String msg, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: isError ? _C.danger : _C.primary,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final double bottom = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
@@ -131,29 +169,26 @@ class _CheckInSheetState extends State<CheckInSheet> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+              children: <Widget>[
                 _handle(),
                 _title(),
                 const Divider(height: 1, color: _C.border),
                 const SizedBox(height: 12),
-                _customerField(),
+                _customerCard(),
+                const SizedBox(height: 8),
+                _locationChip(),
                 const SizedBox(height: 12),
-                _label('الغرض من الزيارة'),
+                const Text('الزيارة نتيجتها إيه؟',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
-                _purposeChips(),
-                const SizedBox(height: 12),
-                _label('الموقع'),
-                const SizedBox(height: 6),
-                _locationBlock(),
-                const SizedBox(height: 12),
-                _label('ملاحظات (اختياري)'),
-                const SizedBox(height: 6),
+                _outcomeGrid(),
+                const SizedBox(height: 10),
                 TextField(
                   controller: _notesCtrl,
                   maxLines: 2,
-                  decoration: _inputDec('ملاحظات'),
+                  decoration: _inputDec('ملاحظات (اختياري)'),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 SizedBox(
                   height: 50,
                   child: ElevatedButton(
@@ -173,7 +208,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: Colors.white),
                           )
-                        : const Text('تسجيل الزيارة',
+                        : const Text('حفظ الزيارة',
                             style: TextStyle(
                                 fontSize: 15, fontWeight: FontWeight.w800)),
                   ),
@@ -201,11 +236,10 @@ class _CheckInSheetState extends State<CheckInSheet> {
   Widget _title() => Padding(
         padding: const EdgeInsets.fromLTRB(0, 6, 0, 10),
         child: Row(
-          children: [
+          children: <Widget>[
             const Expanded(
-              child: Text('تسجيل زيارة',
-                  style: TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w800)),
+              child: Text('نتيجة الزيارة',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             IconButton(
               onPressed: () => Navigator.of(context).maybePop(),
@@ -215,171 +249,220 @@ class _CheckInSheetState extends State<CheckInSheet> {
         ),
       );
 
-  Widget _customerField() {
-    return InkWell(
-      onTap: _pickCustomer,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: _C.primaryLight,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _C.primary.withOpacity(0.3)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.person, color: _C.primaryDark),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('العميل',
-                      style: TextStyle(
-                          fontSize: 11, color: _C.textSecondary)),
-                  Text(
-                    _customer?.name ?? 'اختر عميلاً (اختياري)',
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: _customer != null
-                            ? _C.primaryDark
-                            : _C.textSecondary),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            if (_customer != null)
-              IconButton(
-                onPressed: () => setState(() => _customer = null),
-                icon: const Icon(Icons.close, size: 18),
-              )
-            else
-              const Icon(Icons.chevron_left, color: _C.primaryDark),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _purposeChips() {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: kVisitPurposes.map((p) {
-        final selected = _purpose == p;
-        return ChoiceChip(
-          label: Text(purposeLabelOf(p),
-              style: TextStyle(
-                  fontSize: 12,
-                  color: selected ? _C.primaryDark : _C.text,
-                  fontWeight:
-                      selected ? FontWeight.w700 : FontWeight.w500)),
-          selected: selected,
-          onSelected: (_) => setState(() => _purpose = p),
-          selectedColor: _C.primaryLight,
-          side: BorderSide(color: selected ? _C.primary : _C.border),
-          backgroundColor: Colors.white,
-          visualDensity: VisualDensity.compact,
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _locationBlock() {
-    if (_lat != null && _lng != null) {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: _C.success.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: _C.success.withOpacity(0.3)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.check_circle, color: _C.success, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '${_lat!.toStringAsFixed(5)}, ${_lng!.toStringAsFixed(5)}',
-                style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _C.success),
-              ),
-            ),
-            TextButton(
-              onPressed: () => setState(() {
-                _lat = null;
-                _lng = null;
-              }),
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 24),
-              ),
-              child: const Text('إزالة',
-                  style: TextStyle(fontSize: 11, color: _C.textSecondary)),
-            ),
-          ],
-        ),
-      );
-    }
+  Widget _customerCard() {
+    final VisitCustomer? customer = _customer;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _C.surfaceGray,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _C.border),
+        color: _C.primaryLight,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _C.primary.withOpacity(0.35)),
       ),
-      child: Column(
-        children: [
-          if (_locationError != null) ...[
-            Row(
-              children: [
-                const Icon(Icons.info_outline,
-                    color: _C.warning, size: 16),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(_locationError!,
-                      style: const TextStyle(
-                          fontSize: 11, color: _C.warning)),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.person, color: _C.primaryDark),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  customer?.name ?? 'اختار العميل',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: customer == null ? _C.textSecondary : _C.primaryDark,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  customer == null
+                      ? 'الزيارة لازم تكون على عميل عشان تتحسب في متابعته'
+                      : 'عليه ${_money(customer.balance)}',
+                  style: const TextStyle(fontSize: 11, color: _C.textSecondary),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-          ],
-          Row(
-            children: [
-              const Icon(Icons.location_off,
-                  color: _C.textSecondary, size: 18),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text('الموقع غير مسجل',
-                    style: TextStyle(
-                        fontSize: 12, color: _C.textSecondary)),
-              ),
-              TextButton(
-                onPressed: _locating ? null : _captureLocation,
-                child: _locating
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: _C.primary),
-                      )
-                    : const Text('تحديد الموقع'),
-              ),
-            ],
+          ),
+          TextButton(
+            onPressed: _pickCustomer,
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 30),
+            ),
+            child: Text(
+              customer == null ? 'اختار' : 'تغيير',
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _label(String t) => Text(t,
-      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700));
+  Widget _locationChip() {
+    if (_locating) {
+      return Row(
+        children: const <Widget>[
+          SizedBox(
+            width: 12,
+            height: 12,
+            child: CircularProgressIndicator(strokeWidth: 2, color: _C.primary),
+          ),
+          SizedBox(width: 6),
+          Text('بنسجل الموقع…',
+              style: TextStyle(fontSize: 11, color: _C.textSecondary)),
+        ],
+      );
+    }
+    if (_lat != null && _lng != null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: _C.success.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: const <Widget>[
+            Icon(Icons.check_circle, size: 14, color: _C.success),
+            SizedBox(width: 5),
+            Text('الموقع اتسجل تلقائيًا',
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _C.success)),
+          ],
+        ),
+      );
+    }
+    return Row(
+      children: <Widget>[
+        const Icon(Icons.info_outline, size: 14, color: _C.warning),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(
+            _locationError ?? 'الموقع مش متاح',
+            style: const TextStyle(fontSize: 11, color: _C.warning),
+          ),
+        ),
+        TextButton(
+          onPressed: () {
+            setState(() => _locating = true);
+            _captureLocation();
+          },
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(0, 24),
+          ),
+          child: const Text('حاول تاني', style: TextStyle(fontSize: 11)),
+        ),
+      ],
+    );
+  }
+
+  Widget _outcomeGrid() {
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      childAspectRatio: 2.35,
+      children: <Widget>[
+        _outcomeTile(
+          value: kOutcomeSale,
+          label: 'بيع',
+          hint: 'تفتح الفاتورة على نفس العميل',
+          icon: Icons.receipt_long,
+          color: _C.primary,
+          tint: _C.primaryLight,
+        ),
+        _outcomeTile(
+          value: kOutcomeCollection,
+          label: 'تحصيل',
+          hint: 'تفتح التحصيل برصيده',
+          icon: Icons.payments_outlined,
+          color: _C.success,
+          tint: const Color(0xFFE8F5E9),
+        ),
+        _outcomeTile(
+          value: kOutcomeRefused,
+          label: 'مش عايز',
+          hint: 'تظهر في المتابعة',
+          icon: Icons.block,
+          color: _C.warning,
+          tint: const Color(0xFFFFF3E0),
+        ),
+        _outcomeTile(
+          value: kOutcomeClosed,
+          label: 'مغلق',
+          hint: 'المحل مقفول',
+          icon: Icons.lock_outline,
+          color: _C.textSecondary,
+          tint: _C.surfaceGray,
+        ),
+      ],
+    );
+  }
+
+  Widget _outcomeTile({
+    required String value,
+    required String label,
+    required String hint,
+    required IconData icon,
+    required Color color,
+    required Color tint,
+  }) {
+    final bool selected = _outcome == value;
+    return InkWell(
+      onTap: () => setState(() => _outcome = value),
+      borderRadius: BorderRadius.circular(13),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: tint,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(
+            color: selected ? color : _C.border,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(icon, size: 17, color: color),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
+                const Spacer(),
+                if (selected)
+                  Icon(Icons.check_circle, size: 16, color: color),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              hint,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, color: color.withOpacity(0.85)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   InputDecoration _inputDec(String hint) => InputDecoration(
         hintText: hint,
@@ -392,143 +475,8 @@ class _CheckInSheetState extends State<CheckInSheet> {
           borderSide: BorderSide.none,
         ),
       );
-}
 
-// ─── Customer picker ────────────────────────────────────────────────────────
-
-class _CustomerPicker extends StatefulWidget {
-  final String companyId;
-  final VisitsRepository repo;
-  const _CustomerPicker({required this.companyId, required this.repo});
-
-  @override
-  State<_CustomerPicker> createState() => _CustomerPickerState();
-}
-
-class _CustomerPickerState extends State<_CustomerPicker> {
-  final _ctrl = TextEditingController();
-  bool _loading = true;
-  List<VisitCustomer> _list = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final list = await widget.repo.searchCustomers(
-        companyId: widget.companyId,
-        query: _ctrl.text,
-      );
-      if (!mounted) return;
-      setState(() {
-        _list = list;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.7,
-      decoration: const BoxDecoration(
-        color: _C.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Container(
-              margin: const EdgeInsets.only(top: 10, bottom: 4),
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: _C.border,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Row(
-                children: [
-                  const Text('اختيار عميل',
-                      style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w800)),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close,
-                        color: _C.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1, color: _C.border),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: TextField(
-                controller: _ctrl,
-                onChanged: (_) => _load(),
-                decoration: InputDecoration(
-                  hintText: 'ابحث بالاسم أو الهاتف',
-                  prefixIcon: const Icon(Icons.search),
-                  filled: true,
-                  fillColor: _C.surfaceGray,
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(color: _C.primary))
-                  : _list.isEmpty
-                      ? const Center(
-                          child: Text('لا يوجد عملاء',
-                              style: TextStyle(color: _C.textSecondary)))
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                          itemCount: _list.length,
-                          separatorBuilder: (_, __) =>
-                              const Divider(height: 1),
-                          itemBuilder: (_, i) {
-                            final c = _list[i];
-                            return ListTile(
-                              onTap: () => Navigator.pop(context, c),
-                              title: Text(c.name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700)),
-                              subtitle: c.phone != null
-                                  ? Text(c.phone!)
-                                  : null,
-                            );
-                          },
-                        ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  static String _money(double v) => formatVisitMoney(v);
 }
 
 class _C {
@@ -541,6 +489,5 @@ class _C {
   static const surface = Colors.white;
   static const surfaceGray = Color(0xFFF5F5F5);
   static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
   static const textSecondary = Color(0xFF757575);
 }

@@ -78,7 +78,7 @@ abstract final class QueuedWrite {
       case PendingOperationType.customer:
         return 'create_rep_customer';
       case PendingOperationType.visit:
-        return 'create_rep_visit';
+        return 'create_rep_visit_v2';
       case PendingOperationType.stockRequest:
         return 'create_stock_request';
       case PendingOperationType.shiftOpen:

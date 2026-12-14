@@ -11,10 +11,15 @@ import '../../../../core/errors/user_message.dart';
 class NewPaymentSheet extends StatefulWidget {
   final String companyId;
   final CollectionsRepository repo;
+
+  /// العميل اللي الشيت اتفتح من أجله (زيارة أو عميل محدد).
+  final String? initialCustomerId;
+
   const NewPaymentSheet({
     super.key,
     required this.companyId,
     required this.repo,
+    this.initialCustomerId,
   });
 
   @override
@@ -69,6 +74,15 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
         _customers = list;
         _loadingCustomers = false;
       });
+      final String? initialId = widget.initialCustomerId;
+      if (initialId != null && _selectedCustomer == null) {
+        for (final CollectionCustomer c in _customers) {
+          if (c.id == initialId) {
+            await _selectCustomer(c);
+            break;
+          }
+        }
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -133,7 +147,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
 
     setState(() => _saving = true);
     try {
-      final bool pending = await widget.repo.createPayment(
+      final PaymentCreationResult result = await widget.repo.createPayment(
         companyId: widget.companyId,
         customerId: cust.id,
         amount: amount,
@@ -142,10 +156,10 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
         notes: _notesCtrl.text,
       );
       if (!mounted) return;
-      if (pending) {
+      if (result.isPending) {
         _snack('الدفعة اتحفظت على الجهاز وهتتبعت أول ما النت يرجع.');
       }
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(result);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);

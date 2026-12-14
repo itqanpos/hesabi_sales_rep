@@ -30,7 +30,7 @@ class SupabaseOperationSender implements PendingOperationSender {
       case PendingOperationType.customer:
         return 'create_rep_customer';
       case PendingOperationType.visit:
-        return 'create_rep_visit';
+        return 'create_rep_visit_v2';
       case PendingOperationType.stockRequest:
         return 'create_stock_request';
       case PendingOperationType.offlineCustomerPayment:
@@ -52,9 +52,12 @@ class SupabaseOperationSender implements PendingOperationSender {
       case PendingOperationType.offlineCustomerPayment:
         return true;
       case PendingOperationType.customer:
-      case PendingOperationType.visit:
       case PendingOperationType.stockRequest:
         return false;
+      case PendingOperationType.visit:
+        // create_rep_visit بقى بيدقق على (company_id, client_uuid) ويرجّع نفس
+        // الصف لو العملية اتبعتت مرتين.
+        return true;
       case PendingOperationType.shiftOpen:
         // الحماية هنا في السيرفر قبل الإرسال: مفيش وردية مفتوحة تانية.
         return true;

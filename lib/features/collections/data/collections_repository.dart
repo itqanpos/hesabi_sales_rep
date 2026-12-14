@@ -6,6 +6,16 @@ import '../../../core/network/pending_operation.dart';
 import '../../../core/network/queued_write.dart';
 import '../domain/collection_models.dart';
 
+/// نتيجة تسجيل الدفعة: معرّفها على السيرفر (لو اتقبلت) وهل لسه على الجهاز.
+class PaymentCreationResult {
+  const PaymentCreationResult({this.paymentId, required this.isPending});
+
+  final String? paymentId;
+  final bool isPending;
+
+  bool get hasId => paymentId != null;
+}
+
 class CollectionsRepository {
   final SupabaseClient _sb;
   CollectionsRepository(this._sb);
@@ -140,9 +150,10 @@ class CollectionsRepository {
         .toList();
   }
 
-  /// Records a customer payment. Returns true when the payment is only on the
-  /// device: the server has not accepted it yet.
-  Future<bool> createPayment({
+  /// Records a customer payment. [PaymentCreationResult.isPending] is true
+  /// when the payment is only on the device: the server has not accepted it
+  /// yet, and then there is no server id to link to a visit.
+  Future<PaymentCreationResult> createPayment({
     required String companyId,
     required String customerId,
     required double amount,
@@ -169,7 +180,11 @@ class CollectionsRepository {
         },
       },
     );
-    return outcome.isPending;
+    final Object? id = outcome.result;
+    return PaymentCreationResult(
+      paymentId: id is String ? id : null,
+      isPending: outcome.isPending,
+    );
   }
 
   static String _dateStr(DateTime d) =>

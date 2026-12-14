@@ -412,9 +412,38 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p build/apk
-          cp build/app/outputs/flutter-apk/app-release.apk "build/apk/hesabi-sales-rep.apk"
+          cp build/apk/hesabi-sales-rep.apk "build/apk/hesabi-sales-rep.apk"
           SIZE=$(du -h build/apk/hesabi-sales-rep.apk | cut -f1)
           echo "APK_SIZE=$SIZE" >> $GITHUB_ENV
+
+      # AGP drops the v1 (JAR) signature once minSdk reaches 24, and some
+      # installers still refuse a package without one. Re-signing here with
+      # apksigner puts v1, v2 and v3 on the file that actually gets published.
+      - name: Re-sign with v1 + v2 + v3
+        if: env.SIGNING_AVAILABLE == 'true'
+        env:
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found in the Android SDK"
+            exit 1
+          fi
+          ZIPALIGN="$(dirname "$APKSIGNER")/zipalign"
+          APK=build/apk/hesabi-sales-rep.apk
+          "$ZIPALIGN" -p -f 4 "$APK" "$APK.aligned"
+          "$APKSIGNER" sign \
+            --ks "$ANDROID_KEYSTORE_PATH" \
+            --ks-key-alias hesabi-rep \
+            --ks-pass env:ANDROID_STORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$APK.signed" "$APK.aligned"
+          mv "$APK.signed" "$APK"
+          rm -f "$APK.aligned"
 
       - name: Verify the APK is signed with the release key
         if: env.SIGNING_AVAILABLE == 'true'
@@ -424,7 +453,7 @@ jobs:
             echo "::error::apksigner not found in the Android SDK"
             exit 1
           fi
-          CERTS=$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)
+          CERTS=$("$APKSIGNER" verify --print-certs build/apk/hesabi-sales-rep.apk)
           echo "$CERTS"
           if echo "$CERTS" | grep -q "CN=Android Debug"; then
             echo "::error::the APK is signed with the Android debug key"

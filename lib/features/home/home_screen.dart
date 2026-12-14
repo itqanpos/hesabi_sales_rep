@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/push/push_service.dart';
 
 import '../../core/local/master_data_warmup.dart';
+import '../../core/time/company_time.dart';
 import '../notifications/presentation/widgets/notifications_bell.dart';
 
 // ============================================================
@@ -680,8 +681,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final color = isSale ? _C.success : _C.warning;
     final icon = isSale ? Icons.receipt_long : Icons.payments;
     final date = DateTime.tryParse(a['date']?.toString() ?? '');
+    // السيرفر بيرجّع timestamptz (UTC)؛ العرض لازم بتوقيت الشركة زي باقي
+    // الشاشات، وإلا الساعة تطلع فرق ساعتين.
     final timeStr =
-        date != null ? DateFormat('HH:mm', 'en').format(date) : '';
+        date != null ? DateFormat('HH:mm', 'en').format(CompanyTime.of(date)) : '';
     final amount = (a['amount'] as num?)?.toDouble() ?? 0;
 
     return Padding(

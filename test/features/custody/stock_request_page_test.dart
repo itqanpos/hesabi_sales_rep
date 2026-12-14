@@ -18,6 +18,8 @@ CachedResult<List<WarehouseStockItem>> _stock() =>
         WarehouseStockItem(
           productId: 'p1',
           productName: 'أرز مصري 1 كجم',
+          barcode: '6221000100001',
+          sku: 'RICE-1',
           unitName: 'كجم',
           quantityOnHand: 12,
         ),
@@ -78,5 +80,36 @@ void main() {
 
     expect(find.text('زيت عافية 1 لتر'), findsOneWidget);
     expect(find.text('أرز مصري 1 كجم'), findsNothing);
+  });
+
+  testWidgets('الباركود والكود يلاقوا الصنف، والبادئة لأ', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final Finder field = find.byType(TextField).first;
+
+    // باركود كامل → الصنف يظهر.
+    await tester.enterText(field, '6221000100001');
+    await tester.pumpAndSettle();
+    expect(find.text('أرز مصري 1 كجم'), findsOneWidget);
+    expect(find.text('زيت عافية 1 لتر'), findsNothing);
+
+    // كود الصنف كامل → الصنف يظهر.
+    await tester.enterText(field, 'RICE-1');
+    await tester.pumpAndSettle();
+    expect(find.text('أرز مصري 1 كجم'), findsOneWidget);
+
+    // بادئة باركود → مفيش نتيجة، ورسالة فيها اللي اتدوّر عليه.
+    await tester.enterText(field, '6221');
+    await tester.pumpAndSettle();
+    expect(find.text('أرز مصري 1 كجم'), findsNothing);
+    expect(find.textContaining('الصنف مش موجود'), findsOneWidget);
+    // الرسالة نفسها فيها الرقم اللي اتدوّر عليه (مش بس خانة البحث).
+    expect(
+      find.textContaining('الصنف مش موجود: 6221'),
+      findsOneWidget,
+    );
   });
 }

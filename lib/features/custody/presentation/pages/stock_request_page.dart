@@ -168,9 +168,11 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
     final String q = _query.trim().toLowerCase();
     if (q.isEmpty) return all;
     return all.where((WarehouseStockItem item) {
+      // الباركود والكود تطابق تام: بادئة باركود مش باركود. الاسم احتواء،
+      // لأن الاسم هو اللي بيتكتب بالكلمة.
       return item.productName.toLowerCase().contains(q) ||
-          (item.sku ?? '').toLowerCase().contains(q) ||
-          (item.barcode ?? '').toLowerCase().contains(q);
+          (item.barcode ?? '').trim().toLowerCase() == q ||
+          (item.sku ?? '').trim().toLowerCase() == q;
     }).toList();
   }
 
@@ -292,10 +294,16 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                 ),
               Expanded(
                 child: visible.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'مفيش صنف بالاسم ده',
-                          style: TextStyle(color: _R.textSecondary),
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Text(
+                            _query.trim().isEmpty
+                                ? 'مفيش أصناف متاحة في المخزن الرئيسي دلوقتي.'
+                                : 'الصنف مش موجود: ${_query.trim()}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: _R.textSecondary),
+                          ),
                         ),
                       )
                     : ListView.separated(
@@ -388,6 +396,18 @@ class _StockRow extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 11,
                       color: _R.textSecondary,
+                    ),
+                  ),
+                // الباركود تحت الاسم: المندوب يتأكد إنه بيطلب الصنف الصح
+                // لما يمسح أو يكتب رقم.
+                if ((item.barcode ?? '').isNotEmpty)
+                  Text(
+                    item.barcode!,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: _R.textSecondary,
+                      letterSpacing: 0.3,
                     ),
                   ),
               ],

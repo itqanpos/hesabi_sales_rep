@@ -80,7 +80,10 @@ class CustodyRepository {
   Future<CachedResult<List<WarehouseStockItem>>> getMainWarehouseStockForRep(
       String companyId) async {
     final CachedResult<Object?> result = await _cached(
-      key: 'custody.warehouse.$companyId',
+      // v2: النتيجة بقت فيها `barcode` (ميجريشن 084). النسخة القديمة
+      // المحفوظة على الأجهزة معندهاش العمود، فبدل ما نمسحها بنغيّر المفتاح
+      // فتبقى بيانات ميتة والجديد يتملى من الشبكة أول مرة.
+      key: 'custody.warehouse.v2.$companyId',
       what: 'مخزن الشركة',
       fetch: () => _supabase.rpc('get_main_warehouse_stock_for_rep',
           params: {'p_company_id': companyId}),

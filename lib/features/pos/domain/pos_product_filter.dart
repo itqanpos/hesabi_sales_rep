@@ -31,13 +31,17 @@ List<PosProduct> visibleProducts(String query, List<PosProduct> all) {
 bool catalogueSourceIsNotCustody(String? source) =>
     source == 'branch' || source == 'no_custody';
 
-/// نتائج البحث في عهدة المندوب.
+/// أصناف عهدة المندوب اللي تتعرض في شاشة البيع.
 ///
-/// قسم الأصناف بيفتح فاضي: من غير كلمة بحث بترجع فاضية، والمندوب بيشوف
-/// أصنافه لما يكتب حرف أو يمسح باركود بس (طلب محمد بعد ما شاف النسخة
-/// المنشورة).
+/// البحث الفاضي معناه كل أصناف العهدة: المندوب بيفتح الشاشة فيشوف اللي معاه
+/// على طول، بدل ما يكتب حرف الأول عشان يعرف عنده إيه. البحث بيفلتر نفس
+/// القائمة.
 ///
-/// وبترجع فاضية كمان لما الكتالوج جاي من الفرع: القسم اسمه عهدة، والرصيد اللي
+/// (كانت الفاضي بترجّع قائمة فاضية لفترة، والشاشة كانت بتعرض سطر «أصناف عهدتك
+/// هتظهر هنا لما تبحث»؛ ده اتشال بقرار إن الشاشة لازم تعرض العهدة من أول
+/// فتحة.)
+///
+/// وبترجع فاضية لما الكتالوج جاي من الفرع: القسم اسمه عهدة، والرصيد اللي
 /// بيتعرض جنب كل صنف لازم يكون رصيد العهدة، مش رصيد مخزن الفرع.
 List<PosProduct> custodySearchResults({
   required String query,
@@ -45,6 +49,5 @@ List<PosProduct> custodySearchResults({
   required String? source,
 }) {
   if (catalogueSourceIsNotCustody(source)) return const <PosProduct>[];
-  if (query.trim().isEmpty) return const <PosProduct>[];
   return visibleProducts(query, all);
 }

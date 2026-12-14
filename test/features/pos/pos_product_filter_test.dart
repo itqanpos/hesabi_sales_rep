@@ -45,15 +45,15 @@ void main() {
   // الباج: السيرفر بيرجّع كتالوج الفرع لمندوب من غير عهدة، والشاشة كانت
   // بتعرضه تحت «أصناف عهدتك» بشارة «متاح» — يعني أرصدة مخزن الفرع باسم العهدة.
 
-  test('the section opens empty until the rep searches', () {
+  test('the section opens on the whole custody catalogue', () {
     expect(
       custodySearchResults(query: '', all: all, source: 'custody'),
-      isEmpty,
-      reason: 'الشاشة بتفتح من غير قائمة أصناف',
+      all,
+      reason: 'الشاشة بتفتح على كل أصناف العهدة',
     );
     expect(
       custodySearchResults(query: '   ', all: all, source: 'custody'),
-      isEmpty,
+      all,
     );
     expect(
       custodySearchResults(query: 'زيت', all: all, source: 'custody')

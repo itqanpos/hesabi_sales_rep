@@ -12,45 +12,122 @@ import '../../../shifts/presentation/shift_providers.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
 import '../../data/custody_repository.dart' show translateCustodyError;
 import '../../domain/entities/custody_dashboard.dart';
-import '../../domain/entities/stock_item.dart';
 import '../../domain/entities/stock_request.dart';
 import '../../domain/entities/custody_ledger_entry.dart';
 import '../providers/custody_providers.dart';
-import 'stock_request_page.dart';
+import '../widgets/custody_snapshot_note.dart';
+import 'my_products_tab.dart';
 import '../../../../core/errors/user_message.dart';
 
-class MyCustodyPage extends ConsumerWidget {
+/// تبويب العهدة: بضاعة المندوب، وخزنته وحركاته.
+///
+/// الصفحة جوه التبويب ده مش تبويب جديد في الشريط السفلي (طلب محمد): «منتجاتي»
+/// أول تبويب جوّاه، و«الخزنة والحركات» التاني. قايمة المنتجات القديمة اللي كانت
+/// مدفونة تحت الرصيد النقدي اتشالت — مكانها بقى صفحة كاملة بالبحث.
+class MyCustodyPage extends ConsumerStatefulWidget {
   final String companyId;
-  const MyCustodyPage({super.key, required this.companyId});
+
+  /// فرع المندوب — بضاعته بتتقرا بنفس الطريقة اللي نقطة البيع بتقرا بيها.
+  final String branchId;
+
+  const MyCustodyPage({
+    super.key,
+    required this.companyId,
+    this.branchId = '',
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(ownCustodyDashboardProvider(companyId));
+  ConsumerState<MyCustodyPage> createState() => _MyCustodyPageState();
+}
+
+class _MyCustodyPageState extends ConsumerState<MyCustodyPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tab = TabController(length: 2, vsync: this);
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  ({String companyId, String branchId}) get _productsKey =>
+      (companyId: widget.companyId, branchId: widget.branchId);
+
+  void _refreshAll() {
+    ref.invalidate(ownCustodyDashboardProvider(widget.companyId));
+    ref.invalidate(ownCustodyLedgerProvider(widget.companyId));
+    ref.invalidate(ownProductsProvider(_productsKey));
+    ref.invalidate(myStockRequestsProvider(widget.companyId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(ownCustodyDashboardProvider(widget.companyId));
     return Scaffold(
+      backgroundColor: const Color(0xFFFAFAFA),
       appBar: AppBar(
-        title: const Text('عهدتي'),
-        actions: [IconButton(
-          icon: const Icon(Icons.refresh),
-          onPressed: () {
-            ref.invalidate(ownCustodyDashboardProvider(companyId));
-            ref.invalidate(ownCustodyLedgerProvider(companyId));
-            ref.invalidate(ownStockProvider(companyId));
-            ref.invalidate(myStockRequestsProvider(companyId));
-          },
-        )],
+        backgroundColor: Colors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
+        title: const Text(
+          'عهدتي',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _refreshAll,
+          ),
+        ],
       ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => _ErrorView(message: translateCustodyError(e), onRetry: () => ref.invalidate(ownCustodyDashboardProvider(companyId))),
+        error: (Object e, StackTrace _) => _ErrorView(
+          message: translateCustodyError(e),
+          onRetry: () =>
+              ref.invalidate(ownCustodyDashboardProvider(widget.companyId)),
+        ),
         data: (CachedResult<CustodyDashboard?> result) {
           final CustodyDashboard? d = result.data;
-          if (d == null) return const _EmptyState(icon: Icons.info_outline, title: 'للمندوبين فقط', message: 'حسابك ليس حساب مندوب نشط.');
-          if (!d.isProvisioned) return _EmptyState(icon: Icons.inventory_2_outlined, title: 'لا توجد عهدة مفعّلة', message: 'لم تُفعَّل عهدتك. تواصل مع الإدارة.', onRetry: () => ref.invalidate(ownCustodyDashboardProvider(companyId)));
-          return _View(
-            dashboard: d,
-            companyId: companyId,
-            savedAt: result.savedAt,
-            fromCache: result.fromCache,
+          if (d == null) {
+            return const _EmptyState(
+              icon: Icons.info_outline,
+              title: 'للمندوبين فقط',
+              message: 'حسابك ليس حساب مندوب نشط.',
+            );
+          }
+          if (!d.isProvisioned) {
+            return _EmptyState(
+              icon: Icons.inventory_2_outlined,
+              title: 'لا توجد عهدة مفعّلة',
+              message: 'لم تُفعَّل عهدتك. تواصل مع الإدارة.',
+              onRetry: () =>
+                  ref.invalidate(ownCustodyDashboardProvider(widget.companyId)),
+            );
+          }
+          return Column(
+            children: <Widget>[
+              _TabHeader(controller: _tab),
+              Expanded(
+                child: TabBarView(
+                  controller: _tab,
+                  children: <Widget>[
+                    MyProductsTab(
+                      companyId: widget.companyId,
+                      branchId: widget.branchId,
+                      hasCustodyWarehouse: d.warehouseId != null,
+                    ),
+                    _CustodyTab(
+                      dashboard: d,
+                      companyId: widget.companyId,
+                      savedAt: result.savedAt,
+                      fromCache: result.fromCache,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -58,7 +135,42 @@ class MyCustodyPage extends ConsumerWidget {
   }
 }
 
-class _View extends ConsumerWidget {
+class _TabHeader extends StatelessWidget {
+  const _TabHeader({required this.controller});
+
+  final TabController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      child: TabBar(
+        controller: controller,
+        labelColor: const Color(0xFF0F7B6C),
+        unselectedLabelColor: const Color(0xFF6B7280),
+        indicatorColor: const Color(0xFF0F7B6C),
+        indicatorWeight: 3,
+        labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+        unselectedLabelStyle:
+            const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+        tabs: const <Widget>[
+          Tab(text: 'منتجاتي'),
+          Tab(text: 'الخزنة والحركات'),
+        ],
+      ),
+    );
+  }
+}
+
+/// التبويب التاني: الرصيد النقدي، وردية الخزنة، سجل طلبات البضاعة، وآخر الحركات.
+class _CustodyTab extends ConsumerWidget {
+  const _CustodyTab({
+    required this.dashboard,
+    required this.companyId,
+    this.savedAt,
+    this.fromCache = false,
+  });
+
   final CustodyDashboard dashboard;
   final String companyId;
 
@@ -66,58 +178,25 @@ class _View extends ConsumerWidget {
   final DateTime? savedAt;
   final bool fromCache;
 
-  const _View({
-    required this.dashboard,
-    required this.companyId,
-    this.savedAt,
-    this.fromCache = false,
-  });
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(ownCustodyDashboardProvider(companyId));
         ref.invalidate(ownCustodyLedgerProvider(companyId));
-        ref.invalidate(ownStockProvider(companyId));
         ref.invalidate(myStockRequestsProvider(companyId));
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(12),
-        children: [
+        children: <Widget>[
           if (fromCache) ...<Widget>[
-            _CustodySnapshotNote(savedAt: savedAt),
+            CustodySnapshotNote(savedAt: savedAt),
             const SizedBox(height: 8),
           ],
           _CashCard(balance: dashboard.cashBalance),
           const SizedBox(height: 12),
           _DrawerSection(companyId: companyId),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            // صفحة كاملة بدل الديالوج: قايمة الأصناف بالكميات والبحث محتاجة
-            // مساحة، والديالوج كان بيحشرها في مربع 400 بكسل.
-            onPressed: () async {
-              final bool? sent = await Navigator.of(context).push<bool>(
-                MaterialPageRoute<bool>(
-                  builder: (_) => StockRequestPage(companyId: companyId),
-                ),
-              );
-              if (sent == true) {
-                // القائمة بتتقرا من نسخة الجهاز لما الشبكة تقطع، فلازم
-                // النسخة القديمة تتشال بعد طلب جديد.
-                final SnapshotCache cache = await LocalSnapshots.instance();
-                await cache.clear('custody.requests.$companyId');
-                ref.invalidate(myStockRequestsProvider(companyId));
-              }
-            },
-            icon: const Icon(Icons.add_shopping_cart),
-            label: const Text('طلب توريد بضاعة جديدة'),
-          ),
-          const SizedBox(height: 20),
-          _SectionTitle(icon: Icons.inventory_2_outlined, title: 'منتجات في عهدتي'),
-          const SizedBox(height: 8),
-          _OwnProductsList(companyId: companyId),
           const SizedBox(height: 20),
           _SectionTitle(icon: Icons.request_page, title: 'سجل طلبات البضاعة'),
           const SizedBox(height: 8),
@@ -159,32 +238,6 @@ class _CashCard extends StatelessWidget {
         Text(_formatMoney(balance), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 32)),
         if (!positive) ...[const SizedBox(height: 8), Text('رصيد سالب — عليك توريد هذا المبلغ.', style: TextStyle(color: color, fontSize: 12))],
       ]),
-    );
-  }
-}
-
-class _OwnProductsList extends ConsumerWidget {
-  final String companyId;
-  const _OwnProductsList({required this.companyId});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(ownStockProvider(companyId));
-    return async.when(
-      loading: () => const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
-      error: (e, _) => Text(translateCustodyError(e)),
-      data: (CachedResult<List<WarehouseStockItem>> result) {
-        final items = result.data;
-        if (items.isEmpty) return const _EmptyState(icon: Icons.inventory_2_outlined, title: 'لا توجد منتجات', message: 'لم تُسلَّم لك أي بضاعة بعد.', compact: true);
-        return Column(children: items.map((i) => Card(
-          margin: const EdgeInsets.only(bottom: 6),
-          child: ListTile(
-            leading: const Icon(Icons.inventory_2_outlined),
-            title: Text(i.productName),
-            subtitle: i.sku != null ? Text(i.sku!) : null,
-            trailing: Text('${i.quantityOnHand.toStringAsFixed(2)} ${i.unitName ?? ""}', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F7B6C))),
-          ),
-        )).toList());
-      },
     );
   }
 }
@@ -416,47 +469,5 @@ class _DrawerSection extends ConsumerWidget {
     ref.invalidate(currentShiftProvider(companyId));
     ref.invalidate(ownCustodyDashboardProvider(companyId));
     ref.invalidate(ownCustodyLedgerProvider(companyId));
-  }
-}
-
-/// «دي نسخة الجهاز» — المندوب لازم يعرف إن الأرقام دي من آخر تحديث، مش
-/// لحظة القراءة.
-class _CustodySnapshotNote extends StatelessWidget {
-  const _CustodySnapshotNote({required this.savedAt});
-
-  final DateTime? savedAt;
-
-  @override
-  Widget build(BuildContext context) {
-    final DateTime? at = savedAt;
-    final String when = at == null
-        ? 'آخر تحديث غير معروف'
-        : 'آخر تحديث ${at.day.toString().padLeft(2, '0')}/'
-            '${at.month.toString().padLeft(2, '0')} الساعة '
-            '${at.hour.toString().padLeft(2, '0')}:'
-            '${at.minute.toString().padLeft(2, '0')}';
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF7ED),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFDBA74)),
-      ),
-      child: Row(children: <Widget>[
-        const Icon(Icons.cloud_off, size: 16, color: Color(0xFFB45309)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'مفيش اتصال — دي نسخة الجهاز ($when).',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFFB45309),
-            ),
-          ),
-        ),
-      ]),
-    );
   }
 }

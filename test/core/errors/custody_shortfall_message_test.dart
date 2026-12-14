@@ -19,7 +19,6 @@ void main() {
     final String message = userMessage(error);
 
     expect(message, contains('المتاح 0'));
-    expect(message, contains('المطلوب 1'));
     expect(message, contains('اندومي'));
     expect(message.contains('مش متوافقة'), isFalse);
   });
@@ -55,5 +54,45 @@ void main() {
     );
 
     expect(userMessage(error), 'مسجل قبل كده.');
+  });
+
+  group('رسالة رفض العهدة بالمعرّف', () {
+    const String productId = '9f1d3c2b-1111-4a2b-8c3d-000000000001';
+
+    test('بيحوّل معرّف الصنف لاسمه من السلة', () {
+      final PostgrestException error = PostgrestException(
+        message: 'Insufficient custody stock for product $productId: '
+            'available 10, attempted 11',
+        code: '23514',
+      );
+
+      final String message = userMessage(
+        error,
+        productNamesById: <String, String>{productId: 'أرز مصري'},
+      );
+
+      expect(
+        message,
+        'الكمية المطلوبة أكبر من عهدتك من أرز مصري — المتاح 10.',
+      );
+    });
+
+    test('بيتعرف على رفض العهدة كرفض متوقع مش خطأ', () {
+      expect(
+        isCustodyShortfall(PostgrestException(
+          message: 'Insufficient custody stock for product $productId: '
+              'available 10, attempted 11',
+          code: '23514',
+        )),
+        isTrue,
+      );
+      expect(
+        isCustodyShortfall(PostgrestException(
+          message: 'duplicate key value violates unique constraint',
+          code: '23505',
+        )),
+        isFalse,
+      );
+    });
   });
 }

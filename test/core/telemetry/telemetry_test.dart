@@ -125,4 +125,31 @@ void main() {
       returnsNormally,
     );
   });
+
+  test('أسماء البناء المضغوط بتتطبّع عشان التكرار يتجمّع', () {
+    final String a = Telemetry.normalizeMessage(
+      'TypeError: minified:awf#3d4a1 is not a function',
+    );
+    final String b = Telemetry.normalizeMessage(
+      'TypeError: minified:qzx#91bf2 is not a function',
+    );
+    expect(a, b);
+    expect(a, contains('<minified>'));
+  });
+
+  test('نفس الخطأ على شاشة مختلفة بيطلع بصمة مختلفة', () {
+    final String products = Telemetry.fingerprintOf(
+      'Bad state',
+      'RenderBox was not laid out',
+      '#0  build',
+      screen: 'products',
+    );
+    final String inventory = Telemetry.fingerprintOf(
+      'Bad state',
+      'RenderBox was not laid out',
+      '#0  build',
+      screen: 'inventory',
+    );
+    expect(products, isNot(inventory));
+  });
 }

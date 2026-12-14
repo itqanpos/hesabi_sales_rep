@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/errors/user_message.dart';
 import '../../../core/local/snapshot_cache.dart';
 import '../../../core/network/offline_queue.dart';
 import '../../../core/network/operation_processor.dart';
@@ -313,10 +314,15 @@ class PosRepository {
       if (!OperationProcessor.isTransientError(error)) {
         // رفض من القاعدة: بنسجّل SQLSTATE واسم العملية عشان نعرف القيد اللي
         // وقف البيعة من غير ما نفتح لوج Postgres. مفيش بيانات عميل.
+        //
+        // رفض العهدة رفض متوقع (المندوب طلب أكتر من اللي معاه) وبيوصل له
+        // كرسالة عربي، فبيتسجّل كـwarning بنفس البصمة — عشان يفضل ظاهر في
+        // التليمتري من غير ما يتعدّ خطأ برمجي.
         Telemetry.reportSaleFailure(
           error,
           stackTrace,
           operation: 'create_rep_sale',
+          severity: isCustodyShortfall(error) ? 'warning' : 'error',
         );
         // الخادم رفض البيعة نفسها (مخزون مش كفاية، صلاحيات، قيد). البيعة
         // محصلتش، فمش بنحطها في الطابور — بنشيلها وبنطلّع الغلط للكاشير.

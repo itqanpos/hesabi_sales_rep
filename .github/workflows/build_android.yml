@@ -118,6 +118,12 @@ jobs:
                           keyAlias = "hesabi-rep"
                           keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
                           storeType = "STORE_TYPE"
+                          // v1 for old installers, v2 for Android 7+, v3 for
+                          // key rotation. All three so no device or installer
+                          // can refuse the package.
+                          enableV1Signing = true
+                          enableV2Signing = true
+                          enableV3Signing = true
                       }
                   }
               '''.replace('STORE_TYPE', store_type)
@@ -130,6 +136,9 @@ jobs:
                           keyAlias "hesabi-rep"
                           keyPassword System.getenv("ANDROID_KEY_PASSWORD")
                           storeType "STORE_TYPE"
+                          enableV1Signing true
+                          enableV2Signing true
+                          enableV3Signing true
                       }
                   }
               '''.replace('STORE_TYPE', store_type)
@@ -430,6 +439,15 @@ jobs:
             echo "::error::the APK is signed with the Android debug key"
             exit 1
           fi
+          # Every scheme, so no installer or Android version can refuse it.
+          SCHEMES=$("$APKSIGNER" verify --verbose build/app/outputs/flutter-apk/app-release.apk)
+          echo "$SCHEMES" | grep -E "Verified using v"
+          for v in "v1 scheme" "v2 scheme" "v3 scheme"; do
+            if ! echo "$SCHEMES" | grep -q "Verified using $v (.*: true"; then
+              echo "::error::the APK is not signed with $v"
+              exit 1
+            fi
+          done
           # Any subject is fine; what matters is that it is not the debug key and
           # that every build carries the same fingerprint. Both are printed above.
 

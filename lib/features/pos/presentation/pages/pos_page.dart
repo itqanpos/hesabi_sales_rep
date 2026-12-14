@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/network/operation_processor.dart';
 import '../../../../core/time/company_time.dart';
 
 import '../../../../core/local/presentation/offline_banner.dart';
@@ -83,6 +84,11 @@ class _PosPageState extends State<PosPage> {
 
   bool _loading = true;
   String? _error;
+
+  /// عدد محاولات التحميل في الجولة دي. أول فتح للتطبيق بعد refresh ممكن
+  /// يشوف الجلسة/الكاش لسه بيتجهزوا، والخطأ العابر ده ما يستاهلش شاشة
+  /// «حصل خطأ غير متوقع» قدام كاشير واقف على العميل.
+  int _loadAttempt = 0;
 
   /// When the products on screen were last read from the server. Set only
   /// when the copy is the device's, so the banner can date it.
@@ -266,11 +272,33 @@ class _PosPageState extends State<PosPage> {
       _preselectVisitCustomer();
     } catch (e) {
       if (!mounted) return;
+
+      // محاولة تانية سريعة قبل ما نوري خطأ: السباق عند بداية التطبيق
+      // (الجلسة أو كاش الجهاز لسه بيتفتحوا) بيتحل لوحده.
+      if (_loadAttempt < 2 && _isTransientStartupError(e)) {
+        _loadAttempt++;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        if (!mounted) return;
+        return _loadData();
+      }
+
       setState(() {
         _error = userMessage(e);
         _loading = false;
       });
     }
+  }
+
+  /// أخطاء بداية التشغيل اللي بترجع لوحدها: مفيش جلسة لسه، كاش الجهاز
+  /// بيتفتح، أو فشل شبكة عابر. غير كده (صلاحية، بيانات) بيظهر فوراً.
+  static bool _isTransientStartupError(Object error) {
+    if (OperationProcessor.isTransientError(error)) return true;
+    final String text = error.toString();
+    return text.contains('SnapshotMissingException') ||
+        text.contains('database is locked') ||
+        text.contains('TimeoutException') ||
+        text.contains('SocketException') ||
+        text.contains('ClientException');
   }
 
   /// نتائج البحث في عهدة المندوب. القسم بيفتح فاضي: مفيش أصناف قبل ما

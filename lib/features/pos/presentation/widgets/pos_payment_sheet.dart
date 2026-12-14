@@ -192,9 +192,18 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _snack('فشل: ${userMessage(e)}', isError: true);
+      // رسالة رفض العهدة بتيجي من القاعدة بمعرّف الصنف؛ بنمرّر الأسماء من
+      // السلة عشان تقول اسم الصنف اللي المندوب شايفه.
+      _snack('فشل: ${userMessage(e, productNamesById: _cartProductNames())}',
+          isError: true);
     }
   }
+
+  /// معرّف الصنف → اسمه، من سلة البيعة الحالية.
+  Map<String, String> _cartProductNames() => <String, String>{
+        for (final PosCartLine line in widget.cart.lines)
+          line.productId: line.productName,
+      };
 
   /// نسخة الفاتورة اللي بتتحفظ على الجهاز. بتحمل المرجع المحلي (م-12) كرقم
   /// فاتورة لحد ما السيرفر يدّيها رقمها الرسمي بعد المزامنة.

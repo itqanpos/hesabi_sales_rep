@@ -29,7 +29,12 @@ String loginErrorMessage(AuthException error) {
   return error.message;
 }
 
-String userMessage(Object error) {
+/// [productNamesById] بتحوّل معرّف الصنف اللي القاعدة بتبعته في رسالة رفض
+/// العهدة لاسمه العربي اللي المندوب شايفه في السلة.
+String userMessage(
+  Object error, {
+  Map<String, String>? productNamesById,
+}) {
   if (error is SnapshotMissingException) {
     return 'مفيش اتصال، ومعندناش نسخة محفوظة من «${error.what}» على الجهاز. '
         'افتح النت مرة واحدة عشان البيانات تتحفظ.';
@@ -44,7 +49,7 @@ String userMessage(Object error) {
     // رسالة العهدة فيها اسم صنف عربي فكانت بتعدّي كأنها رسالة تجارية جاهزة
     // وتوصل للمندوب إنجليزي.
     if (code != null && code.startsWith('23') && code != '23505') {
-      return _integrityMessage(error);
+      return _integrityMessage(error, productNamesById: productNamesById);
     }
 
     final String? business = _businessMessage(error);
@@ -72,31 +77,61 @@ String userMessage(Object error) {
 /// يكفيش، ورسالتها إنجليزي فيها المتاح والمطلوب. قبل كده كانت بتوصل
 /// «البيانات مش متوافقة مع اللي على السيرفر»، ودي مش بتقول للمندوب يعمل إيه.
 /// دلوقتي بنحوّلها لجملة فيها الأرقام اللي القاعدة رجعتها.
-String _integrityMessage(PostgrestException error) {
+String _integrityMessage(
+  PostgrestException error, {
+  Map<String, String>? productNamesById,
+}) {
   final String serverText =
       '${error.message} ${error.details ?? ''} ${error.hint ?? ''}';
 
   final String? available =
       _firstMatch(serverText, r'available\s+([0-9]+(?:\.[0-9]+)?)');
-  final String? attempted =
-      _firstMatch(serverText, r'attempted\s+([0-9]+(?:\.[0-9]+)?)');
-  final String? product = _firstMatch(serverText, r'"([^"]{2,60})"');
 
-  if (available != null && attempted != null) {
-    final String prefix = product == null ? '' : '«$product»: ';
-    return '$prefixالرصيد في عهدتك مش كفاية: المتاح $available والمطلوب '
-        '$attempted. قلّل الكمية أو كلّم الإدارة.';
+  // القاعدة بتبعت اسم الصنف بين علامات تنصيص في بعض النسخ، وفي الإنتاج
+  // بتبعت معرّفه (UUID) — فبندوّر على الاتنين.
+  String? product = _firstMatch(serverText, r'"([^"]{2,60})"');
+  if (product == null) {
+    final String? id = _firstMatch(
+      serverText,
+      r'([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+      r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12})',
+    );
+    if (id != null) product = productNamesById?[id];
+  }
+
+  if (available != null) {
+    if (product != null) {
+      return 'الكمية المطلوبة أكبر من عهدتك من $product — المتاح $available.';
+    }
+    return 'الكمية المطلوبة أكبر من عهدتك — المتاح $available. '
+        'قلّل الكمية أو كلّم الإدارة.';
   }
 
   return 'الصنف مش متاح في عهدتك أو رصيده خلص. حدّث الأصناف وجرّب تاني.';
+}
+
+/// رفض عهدة متوقع (مش خطأ برمجي): القاعدة رفضت البيعة لأن رصيد العهدة ما
+/// يكفيش. ده بيوصل للمندوب كرسالة، ومش بيتسجّل في التليمتري كـerror.
+bool isCustodyShortfall(Object error) {
+  if (error is! PostgrestException) return false;
+  final String? code = error.code;
+  if (code == null || !code.startsWith('23')) return false;
+  final String text =
+      '${error.message} ${error.details ?? ''} ${error.hint ?? ''}'
+          .toLowerCase();
+  return text.contains('custody');
 }
 
 String? _firstMatch(String text, String pattern) =>
     RegExp(pattern).firstMatch(text)?.group(1);
 
 /// رسالة [action] اللي فشلت + السبب: «مقدرناش نحفظ — مفيش اتصال…».
-String userMessageFor(Object error, {String? action}) {
-  final String reason = userMessage(error);
+String userMessageFor(
+  Object error, {
+  String? action,
+  Map<String, String>? productNamesById,
+}) {
+  final String reason = userMessage(error, productNamesById: productNamesById);
   if (action == null || action.isEmpty) return reason;
   return '$action — $reason';
 }

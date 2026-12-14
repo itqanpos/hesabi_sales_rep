@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/errors/user_message.dart';
 import '../../../core/local/snapshot_cache.dart';
 import '../../../core/network/offline_queue.dart';
 import '../../../core/network/operation_processor.dart';
@@ -311,13 +312,18 @@ class PosRepository {
       await queue.remove(clientUuid);
     } on Object catch (error, stackTrace) {
       if (!OperationProcessor.isTransientError(error)) {
-        // رفض من القاعدة: بنسجّل SQLSTATE واسم العملية عشان نعرف القيد اللي
-        // وقف البيعة من غير ما نفتح لوج Postgres. مفيش بيانات عميل.
-        Telemetry.reportSaleFailure(
-          error,
-          stackTrace,
-          operation: 'create_rep_sale',
-        );
+        // رفض العهدة رفض متوقع (المندوب طلب أكتر من اللي معاه) وبيوصل له
+        // كرسالة عربي — مش خطأ برمجي، فمش بيتسجّل في التليمتري كـerror.
+        // أي رفض تاني من القاعدة بيتسجّل زي الأول.
+        if (!isCustodyShortfall(error)) {
+          // رفض من القاعدة: بنسجّل SQLSTATE واسم العملية عشان نعرف القيد اللي
+          // وقف البيعة من غير ما نفتح لوج Postgres. مفيش بيانات عميل.
+          Telemetry.reportSaleFailure(
+            error,
+            stackTrace,
+            operation: 'create_rep_sale',
+          );
+        }
         // الخادم رفض البيعة نفسها (مخزون مش كفاية، صلاحيات، قيد). البيعة
         // محصلتش، فمش بنحطها في الطابور — بنشيلها وبنطلّع الغلط للكاشير.
         await queue.remove(clientUuid);

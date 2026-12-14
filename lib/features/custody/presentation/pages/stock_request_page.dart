@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
+import '../../../pos/presentation/pages/pos_barcode_scanner_page.dart';
 import '../../../../core/utils/arabic_count.dart';
 import '../../data/custody_repository.dart' show translateCustodyError;
 import '../../domain/entities/stock_item.dart';
@@ -77,6 +78,33 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
     });
   }
 
+  /// كتابة الكمية يدويًا. نفس سقف المتاح اللي `_bump` بيفرضه.
+  void _setQuantity(WarehouseStockItem item, double value) {
+    if (value <= 0) {
+      setState(() {
+        _quantities.remove(item.productId);
+        _chosen.remove(item.productId);
+      });
+      return;
+    }
+    if (value > item.quantityOnHand) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+          'المتاح من «${item.productName}» ${_fmt(item.quantityOnHand)} بس.',
+        ),
+      ));
+      setState(() {
+        _quantities[item.productId] = item.quantityOnHand;
+        _chosen[item.productId] = item;
+      });
+      return;
+    }
+    setState(() {
+      _quantities[item.productId] = value;
+      _chosen[item.productId] = item;
+    });
+  }
+
   Future<void> _submit() async {
     if (_quantities.isEmpty || _submitting) return;
     // فحص أخير: السطر ممكن يكون اتضاف قبل ما أرصدة المخزن تتحدّث، أو المتاح
@@ -119,12 +147,32 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
     }
   }
 
+  /// ماسح الباركود: النتيجة بتتحط في خانة البحث، والبحث بيطابق الباركود
+  /// فالسطر بيظهر على طول.
+  Future<void> _scanBarcode() async {
+    final String? code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute<String>(
+        builder: (_) => const PosBarcodeScannerPage(),
+      ),
+    );
+    if (code == null || code.trim().isEmpty) return;
+    if (!mounted) return;
+    setState(() {
+      _searchCtrl.text = code.trim();
+      _query = code.trim();
+    });
+  }
+
   List<WarehouseStockItem> _visible(List<WarehouseStockItem> all) {
     final String q = _query.trim().toLowerCase();
     if (q.isEmpty) return all;
     return all.where((WarehouseStockItem item) {
+      // الباركود والكود تطابق تام: بادئة باركود مش باركود. الاسم احتواء،
+      // لأن الاسم هو اللي بيتكتب بالكلمة.
       return item.productName.toLowerCase().contains(q) ||
-          (item.sku ?? '').toLowerCase().contains(q);
+          (item.barcode ?? '').trim().toLowerCase() == q ||
+          (item.sku ?? '').trim().toLowerCase() == q;
     }).toList();
   }
 
@@ -180,8 +228,13 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                   onChanged: (String v) => setState(() => _query = v),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'ابحث بالاسم أو امسح الباركود',
-                    prefixIcon: const Icon(Icons.qr_code_scanner, size: 20),
+                    hintText: 'ابحث بالاسم أو الكود أو امسح الباركود',
+                    // الأيقونة دي زر فعلي: بتفتح نفس ماسح شاشة البيع.
+                    prefixIcon: IconButton(
+                      icon: const Icon(Icons.qr_code_scanner, size: 20),
+                      tooltip: 'امسح الباركود',
+                      onPressed: _scanBarcode,
+                    ),
                     suffixIcon: const Icon(Icons.search, size: 20),
                     filled: true,
                     fillColor: Colors.white,
@@ -241,10 +294,16 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                 ),
               Expanded(
                 child: visible.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'مفيش صنف بالاسم ده',
-                          style: TextStyle(color: _R.textSecondary),
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Text(
+                            _query.trim().isEmpty
+                                ? 'مفيش أصناف متاحة في المخزن الرئيسي دلوقتي.'
+                                : 'الصنف مش موجود: ${_query.trim()}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: _R.textSecondary),
+                          ),
                         ),
                       )
                     : ListView.separated(
@@ -255,6 +314,8 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                           item: visible[i],
                           quantity: _quantities[visible[i].productId] ?? 0,
                           onBump: (double delta) => _bump(visible[i], delta),
+                          onSetQuantity: (double value) =>
+                              _setQuantity(visible[i], value),
                         ),
                       ),
               ),
@@ -277,11 +338,13 @@ class _StockRow extends StatelessWidget {
     required this.item,
     required this.quantity,
     required this.onBump,
+    required this.onSetQuantity,
   });
 
   final WarehouseStockItem item;
   final double quantity;
   final ValueChanged<double> onBump;
+  final ValueChanged<double> onSetQuantity;
 
   @override
   Widget build(BuildContext context) {
@@ -299,6 +362,7 @@ class _StockRow extends StatelessWidget {
               quantity: quantity,
               onMinus: () => onBump(-1),
               onPlus: quantity >= item.quantityOnHand ? null : () => onBump(1),
+              onSet: onSetQuantity,
             )
           else
             OutlinedButton(
@@ -334,6 +398,18 @@ class _StockRow extends StatelessWidget {
                       color: _R.textSecondary,
                     ),
                   ),
+                // الباركود تحت الاسم: المندوب يتأكد إنه بيطلب الصنف الصح
+                // لما يمسح أو يكتب رقم.
+                if ((item.barcode ?? '').isNotEmpty)
+                  Text(
+                    item.barcode!,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: _R.textSecondary,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -359,11 +435,12 @@ class _StockRow extends StatelessWidget {
   }
 }
 
-class _Stepper extends StatelessWidget {
+class _Stepper extends StatefulWidget {
   const _Stepper({
     required this.quantity,
     required this.onMinus,
     required this.onPlus,
+    required this.onSet,
   });
 
   final double quantity;
@@ -371,6 +448,58 @@ class _Stepper extends StatelessWidget {
 
   /// `null` لما الكمية توصل للمتاح: الزرار بيتقفل بدل ما يرفض بصوت.
   final VoidCallback? onPlus;
+
+  /// الكتابة اليدوية للرقم: «12» مرة واحدة بدل 12 دوسة على +.
+  final ValueChanged<double> onSet;
+
+  @override
+  State<_Stepper> createState() => _StepperState();
+}
+
+class _StepperState extends State<_Stepper> {
+  late final TextEditingController _ctrl =
+      TextEditingController(text: _fmt(widget.quantity));
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    // أول ما الخانة تتفتح النص كله بيتحدد، فكتابة رقم بتستبدل القديم.
+    _focus.addListener(() {
+      if (_focus.hasFocus) {
+        _ctrl.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _ctrl.text.length,
+        );
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _Stepper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // مزامنة الرقم لما يتغيّر من بره (+/− أو سقف المتاح) وإحنا مش بنكتب.
+    if (!_focus.hasFocus && widget.quantity != oldWidget.quantity) {
+      _ctrl.text = _fmt(widget.quantity);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _commit(String raw) {
+    final double? value = double.tryParse(raw.trim().replaceAll(',', '.'));
+    if (value == null || value <= 0) {
+      // إدخال مش رقم: نرجّع الرقم اللي كان بدل ما نسيب خانة فاضية.
+      _ctrl.text = _fmt(widget.quantity);
+      return;
+    }
+    widget.onSet(value);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -383,24 +512,39 @@ class _Stepper extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           IconButton(
-            onPressed: onMinus,
+            onPressed: widget.onMinus,
             icon: const Icon(Icons.remove, size: 16),
             color: _R.primary,
             visualDensity: VisualDensity.compact,
             tooltip: 'قلّل الكمية',
           ),
-          Text(
-            _fmt(quantity),
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: _R.primary,
+          SizedBox(
+            width: 44,
+            child: TextField(
+              controller: _ctrl,
+              focusNode: _focus,
+              textAlign: TextAlign.center,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              textInputAction: TextInputAction.done,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: _R.primary,
+              ),
+              decoration: const InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+              ),
+              onSubmitted: _commit,
+              onEditingComplete: () => _commit(_ctrl.text),
             ),
           ),
           IconButton(
-            onPressed: onPlus,
+            onPressed: widget.onPlus,
             icon: const Icon(Icons.add, size: 16),
-            color: onPlus == null ? _R.textSecondary : _R.primary,
+            color: widget.onPlus == null ? _R.textSecondary : _R.primary,
             visualDensity: VisualDensity.compact,
             tooltip: 'زوّد الكمية',
           ),

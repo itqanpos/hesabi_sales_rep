@@ -68,6 +68,10 @@ class _PosPageState extends State<PosPage> {
   final _cart = PosCartController();
   final _searchCtrl = TextEditingController();
 
+  /// مؤقت مسح الباركود: قارئ الباركود بيكتب الأرقام حرف ورا حرف، فلو ضفنا
+  /// على أول تطابق كامل كنا هنضيف الصنف قبل ما آخر رقم يوصل.
+  Timer? _barcodeDebounce;
+
   List<PosProduct> _allProducts = [];
   List<PosCustomer> _customers = [];
   PosCartState? _heldCart;
@@ -167,6 +171,7 @@ class _PosPageState extends State<PosPage> {
     _balanceRefreshTimer?.cancel();
     _customersChannel?.unsubscribe();
     _cart.dispose();
+    _barcodeDebounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -725,6 +730,31 @@ class _PosPageState extends State<PosPage> {
     }
   }
 
+  /// باركود كامل = إضافة فورية من غير Enter.
+  ///
+  /// الشرط إن النص **يساوي باركود صنف واحد بالظبط**. نص جزئي أو نص بيطابق
+  /// أكتر من صنف بيسيب نتايج البحث زي ما هي — التخمين هنا بيضيف صنف غلط
+  /// لفاتورة عميل.
+  void _scheduleBarcodeAdd(String raw) {
+    _barcodeDebounce?.cancel();
+    final String value = raw.trim();
+    if (value.isEmpty) return;
+
+    _barcodeDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      final List<PosProduct> exact = _allProducts
+          .where((PosProduct p) =>
+              (p.barcode ?? '').trim() == value ||
+              (p.sku ?? '').trim() == value)
+          .toList(growable: false);
+      if (exact.length != 1) return;
+
+      _searchCtrl.clear();
+      setState(() => _searchQuery = '');
+      unawaited(_addProduct(exact.first));
+    });
+  }
+
   /// Enter من قارئ باركود أو من الكيبورد: الصنف بيتضاف على طول.
   ///
   /// المطابقة بتبقى بالباركود/الكود/الاسم زي البحث نفسه. صفر نتيجة رسالة
@@ -849,7 +879,10 @@ class _PosPageState extends State<PosPage> {
           ),
           PosSearchField(
             controller: _searchCtrl,
-            onChanged: (v) => setState(() => _searchQuery = v),
+            onChanged: (v) {
+              setState(() => _searchQuery = v);
+              _scheduleBarcodeAdd(v);
+            },
             onSubmitted: _submitSearch,
             onScannerTap: _openScanner,
             onClear: () {

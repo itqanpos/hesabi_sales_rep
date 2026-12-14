@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
+import '../../../../core/utils/arabic_count.dart';
 import '../../data/custody_repository.dart' show translateCustodyError;
 import '../../domain/entities/stock_item.dart';
 import '../providers/custody_providers.dart';
@@ -413,7 +414,8 @@ class _BottomBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Text(
-                    '$lines أصناف · ${_fmt(units)} وحدات',
+                    '${arabicCount(lines, ArabicNoun.product)} · '
+                    '${arabicQuantity(units, ArabicNoun.unit)}',
                     style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,

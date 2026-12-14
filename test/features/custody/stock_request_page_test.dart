@@ -51,7 +51,7 @@ void main() {
     expect(find.text('أرز مصري 1 كجم'), findsWidgets);
     expect(find.text('زيت عافية 1 لتر'), findsWidgets);
     expect(find.text('المتاح 12'), findsOneWidget);
-    expect(find.text('0 أصناف · 0 وحدات'), findsOneWidget);
+    expect(find.text('0 صنف · 0 وحدة'), findsOneWidget);
   });
 
   testWidgets('adding twice shows one line and two units', (
@@ -62,11 +62,11 @@ void main() {
 
     await tester.tap(find.text('+ أضف').first);
     await tester.pumpAndSettle();
-    expect(find.text('1 أصناف · 1 وحدات'), findsOneWidget);
+    expect(find.text('صنف واحد · وحدة واحدة'), findsOneWidget);
 
     await tester.tap(find.byTooltip('زوّد الكمية').first);
     await tester.pumpAndSettle();
-    expect(find.text('1 أصناف · 2 وحدات'), findsOneWidget);
+    expect(find.text('صنف واحد · وحدتين'), findsOneWidget);
   });
 
   testWidgets('search narrows the list', (WidgetTester tester) async {

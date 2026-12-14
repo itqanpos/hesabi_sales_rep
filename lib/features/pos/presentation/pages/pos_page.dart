@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/time/company_time.dart';
 
 import '../../../../core/local/presentation/offline_banner.dart';
 import '../../../../core/local/snapshot_cache.dart';
@@ -228,6 +229,8 @@ class _PosPageState extends State<PosPage> {
             client.auth.currentUser?.userMetadata?['full_name'] as String? ??
                 client.auth.currentUser?.email ??
                 '';
+        // كل وقت بيتعرض أو بيتطبع بعد كده بيتحسب بتوقيت الشركة.
+        CompanyTime.use(header.data.timezone);
       }
 
       _cachedProducts = products.data;

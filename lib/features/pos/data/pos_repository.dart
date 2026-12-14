@@ -61,10 +61,18 @@ class SaleCreationResult {
 
 /// What the receipt needs from the company profile.
 class CompanyHeader {
-  const CompanyHeader({required this.name, required this.phone});
+  const CompanyHeader({
+    required this.name,
+    required this.phone,
+    this.timezone,
+  });
 
   final String name;
   final String phone;
+
+  /// `companies.timezone` — بيتقرا مع نفس النداء المحفوظ على الجهاز، فالإيصال
+  /// بيطبع بتوقيت الشركة حتى وهو أوفلاين.
+  final String? timezone;
 }
 
 class PosRepository {
@@ -186,7 +194,7 @@ class PosRepository {
       what: 'بيانات الشركة',
       fetch: () => _client
           .from('company_members')
-          .select('companies(name, phone)')
+          .select('companies(name, phone, timezone)')
           .eq('user_id', userId)
           .eq('company_id', companyId)
           .eq('is_active', true)
@@ -201,6 +209,7 @@ class PosRepository {
       data: CompanyHeader(
         name: (company?['name'] as String?) ?? '',
         phone: (company?['phone'] as String?) ?? '',
+        timezone: company?['timezone'] as String?,
       ),
       savedAt: result.savedAt,
       fromCache: result.fromCache,

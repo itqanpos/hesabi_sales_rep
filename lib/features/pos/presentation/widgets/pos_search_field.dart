@@ -6,12 +6,17 @@ class PosSearchField extends StatelessWidget {
   final VoidCallback? onScannerTap;
   final VoidCallback? onClear;
 
+  /// Enter من قارئ باركود (USB/بلوتوث) أو من الكيبورد. بيوصل بنفس النص
+  /// المكتوب، واللي بينادي هو اللي يقرر يضيف الصنف على طول ولا لأ.
+  final ValueChanged<String>? onSubmitted;
+
   const PosSearchField({
     super.key,
     required this.controller,
     required this.onChanged,
     this.onScannerTap,
     this.onClear,
+    this.onSubmitted,
   });
 
   @override
@@ -23,6 +28,7 @@ class PosSearchField extends StatelessWidget {
       child: TextField(
         controller: controller,
         onChanged: onChanged,
+        onSubmitted: onSubmitted,
         textInputAction: TextInputAction.search,
         style: const TextStyle(fontSize: 14, color: _C.text),
         decoration: InputDecoration(

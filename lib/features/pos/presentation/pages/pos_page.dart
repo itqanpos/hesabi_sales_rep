@@ -676,9 +676,37 @@ class _PosPageState extends State<PosPage> {
       MaterialPageRoute(builder: (_) => const PosBarcodeScannerPage()),
     );
     if (result != null && result.isNotEmpty) {
-      _searchCtrl.text = result;
-      setState(() => _searchQuery = result);
+      await _submitSearch(result);
     }
+  }
+
+  /// Enter من قارئ باركود أو من الكيبورد: الصنف بيتضاف على طول.
+  ///
+  /// المطابقة بتبقى بالباركود/الكود/الاسم زي البحث نفسه. صفر نتيجة رسالة
+  /// واضحة، وأكتر من واحدة المستخدم يختار من القائمة بدل ما نخمّن.
+  Future<void> _submitSearch(String value) async {
+    final String query = value.trim();
+    if (query.isEmpty) return;
+
+    final List<PosProduct> matches =
+        custodySearchResults(query: query, all: _allProducts, source: _catalogueSource);
+
+    if (matches.isEmpty) {
+      _searchCtrl.clear();
+      setState(() => _searchQuery = '');
+      _snack('الصنف مش موجود: $query');
+      return;
+    }
+
+    if (matches.length > 1) {
+      setState(() => _searchQuery = query);
+      _snack('أكتر من صنف مطابق — اختار من القائمة');
+      return;
+    }
+
+    _searchCtrl.clear();
+    setState(() => _searchQuery = '');
+    await _addProduct(matches.first);
   }
 
   void _snack(String msg) {
@@ -776,6 +804,7 @@ class _PosPageState extends State<PosPage> {
           PosSearchField(
             controller: _searchCtrl,
             onChanged: (v) => setState(() => _searchQuery = v),
+            onSubmitted: _submitSearch,
             onScannerTap: _openScanner,
             onClear: () {
               _searchCtrl.clear();

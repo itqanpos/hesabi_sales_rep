@@ -357,25 +357,14 @@ class _StockRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          if (quantity > 0)
-            _Stepper(
-              quantity: quantity,
-              onMinus: () => onBump(-1),
-              onPlus: quantity >= item.quantityOnHand ? null : () => onBump(1),
-              onSet: onSetQuantity,
-            )
-          else
-            OutlinedButton(
-              onPressed: () => onBump(1),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: _R.primary),
-                foregroundColor: _R.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: const Text('+ أضف'),
-            ),
+          // الكمية بتتكتب في الخانة على طول: مفيش زرار «+ أضف».
+          // صفر أو خانة فاضية = الصنف مش في الطلب، و−/+ لسه موجودين للتعديل.
+          _Stepper(
+            quantity: quantity,
+            onMinus: () => onBump(-1),
+            onPlus: quantity >= item.quantityOnHand ? null : () => onBump(1),
+            onSet: onSetQuantity,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -457,8 +446,10 @@ class _Stepper extends StatefulWidget {
 }
 
 class _StepperState extends State<_Stepper> {
+  static String _text(double value) => value <= 0 ? '' : _fmt(value);
+
   late final TextEditingController _ctrl =
-      TextEditingController(text: _fmt(widget.quantity));
+      TextEditingController(text: _text(widget.quantity));
   final FocusNode _focus = FocusNode();
 
   @override
@@ -480,7 +471,7 @@ class _StepperState extends State<_Stepper> {
     super.didUpdateWidget(oldWidget);
     // مزامنة الرقم لما يتغيّر من بره (+/− أو سقف المتاح) وإحنا مش بنكتب.
     if (!_focus.hasFocus && widget.quantity != oldWidget.quantity) {
-      _ctrl.text = _fmt(widget.quantity);
+      _ctrl.text = _text(widget.quantity);
     }
   }
 
@@ -492,13 +483,19 @@ class _StepperState extends State<_Stepper> {
   }
 
   void _commit(String raw) {
-    final double? value = double.tryParse(raw.trim().replaceAll(',', '.'));
-    if (value == null || value <= 0) {
-      // إدخال مش رقم: نرجّع الرقم اللي كان بدل ما نسيب خانة فاضية.
-      _ctrl.text = _fmt(widget.quantity);
+    final String clean = raw.trim().replaceAll(',', '.');
+    if (clean.isEmpty) {
+      // فاضي = شيل الصنف من الطلب.
+      widget.onSet(0);
       return;
     }
-    widget.onSet(value);
+    final double? value = double.tryParse(clean);
+    if (value == null) {
+      // إدخال مش رقم: نرجّع الرقم اللي كان بدل ما نسيب خانة فاضية.
+      _ctrl.text = _text(widget.quantity);
+      return;
+    }
+    widget.onSet(value <= 0 ? 0 : value);
   }
 
   @override
@@ -534,9 +531,24 @@ class _StepperState extends State<_Stepper> {
               ),
               decoration: const InputDecoration(
                 isDense: true,
+                hintText: '0',
+                hintStyle: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
+                  color: _R.textSecondary,
+                ),
                 border: InputBorder.none,
                 contentPadding: EdgeInsets.zero,
               ),
+              onChanged: (String v) {
+                final String clean = v.trim().replaceAll(',', '.');
+                if (clean.isEmpty) {
+                  widget.onSet(0);
+                  return;
+                }
+                final double? value = double.tryParse(clean);
+                if (value != null) widget.onSet(value <= 0 ? 0 : value);
+              },
               onSubmitted: _commit,
               onEditingComplete: () => _commit(_ctrl.text),
             ),

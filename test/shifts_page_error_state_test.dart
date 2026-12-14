@@ -58,7 +58,7 @@ class _EmptyRepo extends ShiftsRepository {
   }) async =>
       CachedResult<Shift?>(
         data: null,
-        savedAt: DateTime(2026, 12, 11, 9),
+        savedAt: DateTime.utc(2026, 12, 11, 9),
         fromCache: false,
       );
 
@@ -70,7 +70,7 @@ class _EmptyRepo extends ShiftsRepository {
   }) async =>
       CachedResult<List<Shift>>(
         data: const <Shift>[],
-        savedAt: DateTime(2026, 12, 11, 9),
+        savedAt: DateTime.utc(2026, 12, 11, 9),
         fromCache: false,
       );
 }

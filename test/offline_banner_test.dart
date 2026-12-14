@@ -42,11 +42,12 @@ void main() {
   testWidgets('بيوري تاريخ آخر تحديث للبيانات', (WidgetTester tester) async {
     await pumpBanner(
       tester,
-      savedAt: DateTime(2026, 12, 11, 9, 5),
+      // savedAt مخزّن UTC، والعرض بيتحسب بتوقيت الشركة (القاهرة +2 شتاءً).
+      savedAt: DateTime.utc(2026, 12, 11, 9, 5),
     );
     ConnectionStatus.instance.markUnreachable();
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('09:05'), findsOneWidget);
+    expect(find.textContaining('11:05'), findsOneWidget);
   });
 }

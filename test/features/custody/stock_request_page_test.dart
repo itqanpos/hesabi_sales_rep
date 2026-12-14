@@ -30,7 +30,7 @@ CachedResult<List<WarehouseStockItem>> _stock() =>
           quantityOnHand: 8,
         ),
       ],
-      savedAt: DateTime(2026, 12, 14),
+      savedAt: DateTime.utc(2026, 12, 14),
       fromCache: false,
     );
 

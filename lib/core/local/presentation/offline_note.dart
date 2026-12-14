@@ -1,6 +1,7 @@
 // lib/core/local/presentation/offline_note.dart
 
 import 'package:flutter/material.dart';
+import '../../time/company_time.dart';
 
 /// «مفيش اتصال — دي نسخة الجهاز (آخر تحديث …)».
 ///
@@ -14,10 +15,12 @@ class OfflineSnapshotNote extends StatelessWidget {
 
   static String label(DateTime? savedAt) {
     if (savedAt == null) return 'آخر تحديث غير معروف';
-    final String day = savedAt.day.toString().padLeft(2, '0');
-    final String month = savedAt.month.toString().padLeft(2, '0');
-    final String hour = savedAt.hour.toString().padLeft(2, '0');
-    final String minute = savedAt.minute.toString().padLeft(2, '0');
+    // savedAt مخزّن UTC، وبيتعرض بتوقيت الشركة.
+    final DateTime at = CompanyTime.of(savedAt);
+    final String day = at.day.toString().padLeft(2, '0');
+    final String month = at.month.toString().padLeft(2, '0');
+    final String hour = at.hour.toString().padLeft(2, '0');
+    final String minute = at.minute.toString().padLeft(2, '0');
     return 'آخر تحديث $day/$month الساعة $hour:$minute';
   }
 

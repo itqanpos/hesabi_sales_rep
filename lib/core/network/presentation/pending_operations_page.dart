@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../time/company_time.dart';
 
 import '../offline_queue.dart';
 import '../operation_processor.dart';
@@ -191,7 +192,7 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
           children: <Widget>[
             const SizedBox(height: 4),
             Text(
-              DateFormat('yyyy-MM-dd HH:mm').format(payment.createdAt),
+              DateFormat('yyyy-MM-dd HH:mm').format(CompanyTime.of(payment.createdAt)),
               style: theme.textTheme.bodySmall,
             ),
             if (payment.lastError != null) ...<Widget>[
@@ -239,7 +240,7 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
           children: <Widget>[
             const SizedBox(height: 4),
             Text(
-              DateFormat('yyyy-MM-dd HH:mm').format(operation.createdAt),
+              DateFormat('yyyy-MM-dd HH:mm').format(CompanyTime.of(operation.createdAt)),
               style: theme.textTheme.bodySmall,
             ),
             if (failed && operation.lastError != null) ...<Widget>[

@@ -56,7 +56,7 @@ class _FakeRepo extends CollectionsRepository {
   }) async =>
       CachedResult<List<CollectionEntry>>(
         data: const <CollectionEntry>[],
-        savedAt: DateTime(2026, 12, 11, 9, 15),
+        savedAt: DateTime.utc(2026, 12, 11, 9, 15),
         fromCache: true,
       );
 }

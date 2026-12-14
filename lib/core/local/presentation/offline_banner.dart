@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../time/company_time.dart';
 
 import '../../network/offline_queue.dart';
 import '../../network/operation_queue.dart';
@@ -81,7 +82,7 @@ class _OfflineBannerState extends State<OfflineBanner> {
         }
         final DateTime? savedAt = widget.dataSavedAt;
         if (savedAt != null) {
-          parts.add('البيانات آخر تحديث ${DateFormat('HH:mm').format(savedAt)}');
+          parts.add('البيانات آخر تحديث ${DateFormat('HH:mm').format(CompanyTime.of(savedAt))}');
         }
 
         return Material(

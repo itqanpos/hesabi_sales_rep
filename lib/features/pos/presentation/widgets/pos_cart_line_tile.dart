@@ -143,7 +143,9 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                // علامة السالب مسموحة في الخانة: الكاشير بيكتب «-5» فما ينفعش
+                // الحرف يتشال قبل ما نشوفه ونقصّه على 1.
+                FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d{0,2}')),
               ],
               style: const TextStyle(
                   fontSize: 13, fontWeight: FontWeight.w800),
@@ -152,6 +154,16 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                 // وبنسيب كمية السلة زي ما هي (مش صفر).
                 final double? n = double.tryParse(v);
                 if (n == null) return;
+
+                // «-5» بتثبت على 1 بدل ما تتحول لـ5.
+                if (n < 0) {
+                  final double appliedNegative = widget.onQuantityChanged(0);
+                  final String fixed = _fmtQty(appliedNegative <= 0 ? 1 : appliedNegative);
+                  _qtyCtrl.text = fixed;
+                  _qtyCtrl.selection = TextSelection.collapsed(offset: fixed.length);
+                  widget.onQuantityChanged(double.tryParse(fixed) ?? 1);
+                  return;
+                }
 
                 // اللي بيرجع هو الكمية الفعلية بعد القص على المتاح.
                 final double applied = widget.onQuantityChanged(n);

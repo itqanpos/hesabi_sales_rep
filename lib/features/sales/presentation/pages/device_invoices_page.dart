@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/time/company_time.dart';
 
 import '../../data/invoice_settings_repository.dart';
 import '../../data/local_invoices_repository.dart';
@@ -333,7 +334,7 @@ class _InvoiceCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 4),
                   Text(
-                    '${invoice.customerName} · ${dateFormat.format(invoice.createdAt)}',
+                    '${invoice.customerName} · ${dateFormat.format(CompanyTime.of(invoice.createdAt))}',
                     style: const TextStyle(
                         fontSize: 11.5, color: _C.textSecondary),
                   ),
@@ -471,7 +472,7 @@ class _InvoiceSheet extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              dateFormat.format(invoice.createdAt),
+              dateFormat.format(CompanyTime.of(invoice.createdAt)),
               style: const TextStyle(fontSize: 11, color: _C.textSecondary),
             ),
             const SizedBox(height: 14),

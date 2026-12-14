@@ -155,50 +155,35 @@ class ReturnsRepository {
     );
   }
 
+  /// منتجات «المرتجع الحر».
+  ///
+  /// المصدر هو نفس كتالوج نقطة البيع (`get_rep_pos_catalogue`) مش جدول
+  /// `products` مباشرة: المندوب بيشوف أصناف عهدته/فرعه بس، والقراءة المباشرة
+  /// من `products` بترجع صفر صفوف بسبب RLS — وده اللي كان بيخلي القائمة فاضية.
+  ///
+  /// البحث محلي على الاسم **والباركود والـSKU**: قبل كده كان `ilike` على
+  /// الاسم بس، فمسح باركود كان بيرجع «لا توجد منتجات».
   Future<List<FreeReturnProduct>> searchFreeReturnProducts({
     required String companyId,
+    required String branchId,
     String query = '',
-    int limit = 30,
+    int limit = 60,
   }) async {
-    var q = _sb
-        .from('products')
-        .select('id, name, default_unit_id, selling_price')
-        .eq('company_id', companyId)
-        .eq('is_active', true);
-    final qs = query.trim();
-    if (qs.isNotEmpty) q = q.ilike('name', '%$qs%');
-
-    final rows = await q.order('name').limit(limit);
-    final list = (rows as List).cast<Map<String, dynamic>>();
-    if (list.isEmpty) return [];
-
-    final unitIds = <String>{
-      for (final p in list)
-        if (p['default_unit_id'] != null) p['default_unit_id'] as String
-    }.toList();
-
-    final unitMap = <String, String>{};
-    if (unitIds.isNotEmpty) {
-      final ures = await _sb
-          .from('units')
-          .select('id, name')
-          .eq('company_id', companyId)
-          .inFilter('id', unitIds);
-      for (final u in (ures as List)) {
-        unitMap[u['id'] as String] = (u['name'] as String?) ?? '';
-      }
+    if (branchId.trim().isEmpty) {
+      throw StateError('الفرع مش محدد — افتح الشاشة من جديد.');
     }
 
-    return list.map((p) {
-      final uid = p['default_unit_id'] as String?;
-      return FreeReturnProduct(
-        id: p['id'] as String,
-        name: p['name'] as String,
-        unitId: uid,
-        unitName: unitMap[uid] ?? '',
-        price: (p['selling_price'] as num?)?.toDouble() ?? 0,
-      );
-    }).toList();
+    final dynamic raw = await _sb.rpc('get_rep_pos_catalogue', params: {
+      'p_company_id': companyId,
+      'p_branch_id': branchId,
+    });
+
+    final List<Map<String, dynamic>> rows = (raw as List)
+        .whereType<Map>()
+        .map((Map r) => r.cast<String, dynamic>())
+        .toList(growable: false);
+
+    return filterFreeReturnProducts(rows, query: query, limit: limit);
   }
 
   /// Records a sale return. Returns true when the return is only on the

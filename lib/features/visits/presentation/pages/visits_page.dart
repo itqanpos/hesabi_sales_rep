@@ -725,23 +725,24 @@ class _PlanTile extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: <Widget>[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: _C.primaryLight,
-                  borderRadius: BorderRadius.circular(7),
+              if (entry.distanceKm != null) ...<Widget>[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: _C.primaryLight,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    '${entry.distanceKm!.toStringAsFixed(1)} كم',
+                    style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: _C.primaryDark),
+                  ),
                 ),
-                child: Text(
-                  entry.distanceKm == null
-                      ? 'بدون موقع'
-                      : '${entry.distanceKm!.toStringAsFixed(1)} كم',
-                  style: const TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      color: _C.primaryDark),
-                ),
-              ),
-              const SizedBox(height: 4),
+                const SizedBox(height: 4),
+              ],
               GestureDetector(
                 onTap: onVisit,
                 child: Container(

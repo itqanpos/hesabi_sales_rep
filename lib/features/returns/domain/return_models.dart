@@ -200,25 +200,54 @@ const kReturnReasons = <String>[
   'أخرى',
 ];
 
+/// تطبيع عربي للبحث: بيشيل التشكيل والتطويل، ويوحّد الحروف اللي الناس
+/// بتكتبها بشكل مختلف (أ/إ/آ → ا، ى → ي، ة → ه، ؤ → و، ئ → ي).
+///
+/// من غيره «ارز» مش بتلاقي «أرز» — والكاشير بيكتب عادي من غير همزات.
+String normalizeArabicForSearch(String input) {
+  const List<String> diacritics = <String>[
+    '\u064B', '\u064C', '\u064D', '\u064E', '\u064F', '\u0650', '\u0651',
+    '\u0652', '\u0653', '\u0654', '\u0655', '\u0670', '\u0640',
+  ];
+  String out = input.trim().toLowerCase();
+  for (final String mark in diacritics) {
+    out = out.replaceAll(mark, '');
+  }
+  return out
+      .replaceAll('أ', 'ا')
+      .replaceAll('إ', 'ا')
+      .replaceAll('آ', 'ا')
+      .replaceAll('ٱ', 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll('ئ', 'ي')
+      .replaceAll('ؤ', 'و')
+      .replaceAll('ة', 'ه');
+}
+
 /// فلترة منتجات «المرتجع الحر» بعد ما تيجي من كتالوج نقطة البيع.
 ///
 /// بتطابق الاسم **أو** الباركود **أو** الـSKU — البحث بالباركود لازم يلاقي
-/// الصنف زي شاشة البيع بالظبط. المطابقة مش حساسة لحالة الحروف، والباركود
-/// والـSKU بيتطابقوا بالكامل الأول وبعدين بالاحتواء.
+/// الصنف زي شاشة البيع بالظبط. المطابقة مش حساسة لحالة الحروف، والاسم بيتطابق
+/// بعد [normalizeArabicForSearch]، والباركود والـSKU بالكامل الأول وبعدين
+/// بالاحتواء.
 List<FreeReturnProduct> filterFreeReturnProducts(
   List<Map<String, dynamic>> rows, {
   String query = '',
   int limit = 60,
 }) {
-  final String q = query.trim().toLowerCase();
+  final String q = normalizeArabicForSearch(query);
 
   bool matches(Map<String, dynamic> row) {
     if (q.isEmpty) return true;
-    final String name = (row['product_name'] as String? ?? '').toLowerCase();
+    final String name =
+        normalizeArabicForSearch(row['product_name'] as String? ?? '');
     final String barcode = (row['barcode'] as String? ?? '').toLowerCase();
     final String sku = (row['sku'] as String? ?? '').toLowerCase();
-    return name.contains(q) || barcode == q || sku == q ||
-        barcode.contains(q) || sku.contains(q);
+    return name.contains(q) ||
+        barcode == q ||
+        sku == q ||
+        barcode.contains(q) ||
+        sku.contains(q);
   }
 
   final List<FreeReturnProduct> out = <FreeReturnProduct>[];

@@ -35,6 +35,10 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
   _Mode _mode = _Mode.picker;
   bool _saving = false;
 
+  /// آخر خطأ حفظ. بيتعرض **جوه الشيت** — الـSnackBar بيطلع تحت الشيت
+  /// (الشيت route فوق الـScaffold) فكان الفشل بيبان كأن مفيش حاجة حصلت.
+  String? _error;
+
   // Shared
   ReturnCustomer? _customer;
   String _refund = 'credit_note';
@@ -200,7 +204,10 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _loadingSales = false);
+      setState(() {
+        _loadingSales = false;
+        _error = 'تعذر تحميل فواتير العميل: ${userMessage(e)}';
+      });
       _snack('تعذر تحميل الفواتير: ${userMessage(e)}', isError: true);
     }
   }
@@ -225,7 +232,10 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _loadingItems = false);
+      setState(() {
+        _loadingItems = false;
+        _error = 'تعذر تحميل بنود الفاتورة: ${userMessage(e)}';
+      });
       _snack('تعذر تحميل بنود الفاتورة: ${userMessage(e)}', isError: true);
     }
   }
@@ -270,8 +280,10 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _loadingProducts = false);
-      _snack('تعذر تحميل المنتجات: ${userMessage(e)}', isError: true);
+      setState(() {
+        _loadingProducts = false;
+        _error = 'تعذر تحميل المنتجات: ${userMessage(e)}';
+      });
     }
   }
 
@@ -334,7 +346,10 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       if (!mounted) return;
     }
 
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
 
     try {
       final lines = <ReturnLineInput>[];
@@ -378,8 +393,11 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _saving = false);
-      _snack('فشل الحفظ: ${userMessage(e)}', isError: true);
+      // الرسالة بتتحط جوه الشيت: أي فشل حفظ لازم يبان للمستخدم.
+      setState(() {
+        _saving = false;
+        _error = 'فشل الحفظ: ${userMessage(e)}';
+      });
     }
   }
 
@@ -402,6 +420,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
             children: [
               _handle(),
               _titleBar(),
+              if (_error != null) _errorBanner(_error!),
               const Divider(height: 1, color: _C.border),
               Expanded(child: _body()),
               const Divider(height: 1, color: _C.border),
@@ -409,6 +428,35 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _errorBanner(String message) {
+    return Container(
+      width: double.infinity,
+      color: _C.dangerLight,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline, size: 18, color: _C.danger),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: _C.danger,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: () => setState(() => _error = null),
+            icon: const Icon(Icons.close, size: 16, color: _C.danger),
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
       ),
     );
   }

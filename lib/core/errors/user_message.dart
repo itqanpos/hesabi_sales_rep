@@ -136,12 +136,76 @@ String userMessageFor(
   return '$action — $reason';
 }
 
+/// خرائط أكواد الأخطاء المعروفة لرسائل عربية واضحة.
+///
+/// الداتابيز بترمي أكواد إنجليزية (`shift_previous_day_open`،
+/// `SALE_PAYMENT_LEGS_MISSING` ...) وكانت بتوصل للشاشة زي ما هي أو تتشال
+/// وتتحول لرسالة عامة. الخرايط دي هي المكان الوحيد المشترك: البانر
+/// (شيت المرتجع) والـsnack بيمروا كلهم على [userMessage].
+///
+/// المطابقة بالاحتواء وبحروف صغيرة، لأن نفس الكود بييجي أحياناً جوه رسالة
+/// أطول (`P0001 shift_previous_day_open`).
+const List<(String, String)> _knownErrorCodes = <(String, String)>[
+  (
+    'shift_previous_day_open',
+    'عندك وردية مفتوحة من يوم فات — اقفلها الأول عشان تقدر تسجل حركة كاش.',
+  ),
+  (
+    'sale_payment_legs_missing',
+    'الفاتورة من غير طرق دفع — راجع شاشة الدفع.',
+  ),
+  (
+    'standalone return without a customer must be a cash refund',
+    'المرتجع من غير عميل لازم يكون استرداد نقدي.',
+  ),
+  (
+    'cannot confirm a return without items',
+    'المرتجع من غير أصناف.',
+  ),
+];
+
+/// كود معروف → الرسالة العربية بتاعته، أو `null` لو مش معروف.
+String? knownErrorMessage(String raw) {
+  final String lower = raw.toLowerCase();
+  for (final (String code, String message) in _knownErrorCodes) {
+    if (lower.contains(code)) return message;
+  }
+  return null;
+}
+
+/// هل دي رسالة مخزون عربية جاهزة للمستخدم؟ (زي «الكمية المتاحة 22»)
+bool isArabicStockMessage(String raw) {
+  if (!RegExp(r'[\u0600-\u06FF]').hasMatch(raw)) return false;
+  final String lower = raw.toLowerCase();
+  return lower.contains('insufficient') ||
+      raw.contains('المتاح') ||
+      raw.contains('المخزون') ||
+      raw.contains('الكمية');
+}
+
 /// رسائل السيرفر التجارية اللي الداتابيز بتطلعها عربي ومقصودة للمستخدم
 /// (مثل «الوردية مطلوبة»)، بنمررها بس لو فعلاً عربي وقصيرة ومفهومة. أي حاجة
 /// تانية بتبقى رسالة عامة، عشان ما يتسرّبش نص تقني للشاشة.
 String? _businessMessage(PostgrestException error) {
   final String message = error.message.trim();
-  if (message.isEmpty || message.length > 140) return null;
+  if (message.isEmpty) return null;
+
+  // كود معروف: رسالته العربية قبل أي فلترة تانية.
+  final String? known = knownErrorMessage(message);
+  if (known != null) return known;
+
+  // خطأ مخزون عربي من السيرفر بيعدي زي ما هو: فيه الرقم المتاح.
+  if (isArabicStockMessage(message)) return message;
+
+  // كود مش معروف عندنا: بنوري النص الخام بدل رسالة عامة، عشان الفشل يبقى
+  // قابل للتشخيص بدل ما يضيع. الشرط إنه يبقى شكله كود (`shift_required`)
+  // مش نص تقني طويل.
+  if (RegExp(r'^[A-Za-z0-9_.]+( [A-Za-z0-9_.]+)*$').hasMatch(message) &&
+      message.contains('_')) {
+    return message;
+  }
+
+  if (message.length > 140) return null;
   if (!RegExp(r'[\u0600-\u06FF]').hasMatch(message)) return null;
   final String lower = message.toLowerCase();
   if (lower.contains('http') ||

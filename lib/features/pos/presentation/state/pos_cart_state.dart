@@ -45,7 +45,14 @@ class PosCartState {
 
 /// متحكم السلة — يعتمد على ValueNotifier (بدون Riverpod).
 class PosCartController extends ValueNotifier<PosCartState> {
-  PosCartController() : super(const PosCartState());
+  PosCartController({double maxDiscountPercent = _defaultMaxDiscountPercent})
+      : _maxDiscountPercent = maxDiscountPercent,
+        super(const PosCartState());
+
+  /// السقف الاحتياطي لو إعدادات الشركة ماوصلتش.
+  static const double _defaultMaxDiscountPercent = 50;
+
+  double _maxDiscountPercent;
 
   PosCartState get state => value;
 
@@ -144,8 +151,18 @@ class PosCartController extends ValueNotifier<PosCartState> {
         : value.copyWith(customer: customer);
   }
 
-  /// أقصى خصم مسموح: نص إجمالي السلة.
-  double get discountCap => value.subtotal * 0.5;
+  /// أقصى نسبة خصم مسموحة — بتيجي من `company_settings.max_discount_percent`.
+  double get maxDiscountPercent => _maxDiscountPercent;
+
+  /// بيتنادى بعد ما إعدادات الشركة تتحمّل. القيمة محصورة 0..100.
+  set maxDiscountPercent(double percent) {
+    final double safe =
+        percent.isNaN || percent.isInfinite ? _defaultMaxDiscountPercent : percent;
+    _maxDiscountPercent = safe.clamp(0.0, 100.0);
+  }
+
+  /// أقصى خصم مسموح على السلة الحالية.
+  double get discountCap => value.subtotal * (_maxDiscountPercent / 100);
 
   /// بيحط الخصم ويرجّع اللي اتطبّق فعلاً.
   ///

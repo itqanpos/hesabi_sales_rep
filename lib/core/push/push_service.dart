@@ -54,7 +54,17 @@ enum PushSupport {
 /// Android reads its Firebase configuration from `google-services.json`,
 /// which the release workflow copies into the generated `android/` project.
 /// There is nothing to configure here.
-class PushService {
+/// اللي الـregistrar محتاجه من خدمة الـpush، من غير Firebase في الاختبارات.
+abstract interface class PushRegistration {
+  Future<bool> ensureInitialised();
+  Future<PushPermission> currentPermission();
+  Future<String?> token();
+  Future<bool> registerToken(String token);
+  Future<void> unregisterToken();
+  Stream<String> get tokenRefreshes;
+}
+
+class PushService implements PushRegistration {
   PushService(this._client);
 
   final SupabaseClient? _client;
@@ -74,6 +84,10 @@ class PushService {
   /// Where the app stores tokens. Created by
   /// `supabase/migrations/202612090003_device_tokens.sql`.
   static const String tableName = 'device_tokens';
+
+  /// توكن جديد من Firebase (بيتغيّر لوحده من غير ما حد يلمس حاجة).
+  @override
+  Stream<String> get tokenRefreshes => FirebaseMessaging.instance.onTokenRefresh;
 
   PushAvailability get availability {
     if (!kIsWeb) {
@@ -291,6 +305,45 @@ class PushService {
     } on Object catch (error) {
       AppLogger.warning('Push token could not be stored: $error');
       return false;
+    }
+  }
+
+  /// بيمسح توكن الجهاز ده.
+  ///
+  /// لازم يتنادى **قبل** `signOut()`: الحذف محتاج جلسة (RLS بتقفل الصف على
+  /// صاحبه)، وبعد الخروج مفيش `currentUser` فالصف بيفضل متعلّق.
+  ///
+  /// الخطوتين مستقلين: صف القاعدة بيتشال، وتوكن Firebase بيتلغي كمان عشان
+  /// الحساب الجاي على نفس الجهاز ما يورثش إشعارات اللي قبله. أي فشل بيتسجل
+  /// وخلاص — الخروج ما يتعلّقش بسببه.
+  @override
+  Future<void> unregisterToken() async {
+    final SupabaseClient? client = _client;
+    String? token;
+
+    try {
+      if (client?.auth.currentUser != null) {
+        token = await this.token();
+      }
+    } on Object catch (error) {
+      AppLogger.warning('Could not read the push token before sign-out: $error');
+    }
+
+    if (token != null && token.isNotEmpty && client != null) {
+      try {
+        await client.from(tableName).delete().eq('token', token);
+        AppLogger.info('Push token removed for the signed-out user.');
+      } on Object catch (error) {
+        AppLogger.warning('Push token row could not be deleted: $error');
+      }
+    }
+
+    try {
+      if (_initialised) {
+        await FirebaseMessaging.instance.deleteToken();
+      }
+    } on Object catch (error) {
+      AppLogger.warning('Could not delete the local push token: $error');
     }
   }
 }

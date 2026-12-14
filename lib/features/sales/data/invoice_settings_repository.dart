@@ -18,6 +18,10 @@ class InvoiceSettings {
   final bool showCommercialRegisterOnPrint;
   final bool printDirectEnabled;
 
+  /// أقصى نسبة خصم مسموحة للكاشير، من `company_settings.max_discount_percent`.
+  /// لو الإعداد مش موجود بنرجع 50% (السلوك القديم).
+  final double maxDiscountPercent;
+
   const InvoiceSettings({
     this.logoUrl,
     required this.paperWidth,
@@ -29,7 +33,11 @@ class InvoiceSettings {
     required this.showTaxNumberOnPrint,
     required this.showCommercialRegisterOnPrint,
     required this.printDirectEnabled,
+    this.maxDiscountPercent = defaultMaxDiscountPercent,
   });
+
+  /// السقف الاحتياطي لما الإعداد مش موجود على السيرفر.
+  static const double defaultMaxDiscountPercent = 50;
 
   factory InvoiceSettings.defaults() => const InvoiceSettings(
         paperWidth: '80mm',
@@ -52,6 +60,7 @@ class InvoiceSettings {
       receiptFooter: _sanitizeFooter(
         (j['receipt_footer'] as String?) ?? 'شكرا لتعاملكم معنا',
       ),
+      maxDiscountPercent: _sanitizeDiscountPercent(j['max_discount_percent']),
       showCurrencySymbol: (j['show_currency_symbol'] as bool?) ?? false,
       showQrOnPrint: (j['show_qr_on_print'] as bool?) ?? false,
       showTaxNumberOnPrint:
@@ -83,6 +92,22 @@ class InvoiceSettings {
   bool get is58mm => paperWidth == '58mm';
   double get paperWidthMm => is58mm ? 58 : 80;
   bool get isBold => fontWeight == 'bold';
+
+  /// نسبة الخصم: أي قيمة خارج 0..100 أو مش رقم بترجع للسقف الاحتياطي،
+  /// عشان إعداد غلط على السيرفر ما يقفلش الخصم أو يفتحه بلا حدود.
+  static double _sanitizeDiscountPercent(Object? raw) {
+    final double? value = switch (raw) {
+      num n => n.toDouble(),
+      String s => double.tryParse(s.trim()),
+      _ => null,
+    };
+    if (value == null || value.isNaN || value.isInfinite) {
+      return defaultMaxDiscountPercent;
+    }
+    if (value < 0) return 0;
+    if (value > 100) return 100;
+    return value;
+  }
 
   static String? _sanitizeUrl(String? url) {
     if (url == null || url.isEmpty) return null;

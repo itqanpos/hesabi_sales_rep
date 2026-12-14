@@ -216,6 +216,8 @@ class _PosPageState extends State<PosPage> {
       final CachedResult<List<PosCustomer>> customers =
           loaded[1] as CachedResult<List<PosCustomer>>;
       _invoiceSettings = loaded[2] as InvoiceSettings;
+      // سقف الخصم من إعدادات الشركة، مش 50% مثبتة في الكود.
+      _cart.maxDiscountPercent = _invoiceSettings.maxDiscountPercent;
 
       if (userId != null && loaded.length > 3) {
         final CachedResult<CompanyHeader> header =

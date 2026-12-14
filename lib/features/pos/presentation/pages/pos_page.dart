@@ -20,6 +20,7 @@ import '../../domain/pos_product_filter.dart';
 import '../../domain/pos_models.dart';
 import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../../../visits/data/visits_repository.dart';
+import '../../domain/quantity_input.dart';
 import '../state/pos_cart_state.dart';
 import '../widgets/catalogue_issues_dialog.dart';
 import '../widgets/pos_actions_sheet.dart';
@@ -317,19 +318,26 @@ class _PosPageState extends State<PosPage> {
   static String _qtyText(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
-  bool _onQuantityChanged(int i, double q) {
-    final bool ok = _cart.updateQuantity(i, q);
-    if (ok) return true;
+  /// بيرجّع الكمية اللي اتطبّقت فعلاً.
+  ///
+  /// لو الرقم أكبر من المتاح بنثبّته على المتاح ونقول للمستخدم المتاح كام —
+  /// بدل ما الخانة ترجع لأول رقم اتكتب (كاشير يكتب 23 ويبص يلاقي 2).
+  double _onQuantityChanged(int i, double q) {
     final PosCartLine? line = (i >= 0 && i < _cart.value.lines.length)
         ? _cart.value.lines[i]
         : null;
+    final double previous = line?.quantity ?? q;
     final double? max = line?.maxQuantity;
-    _snack(
-      max == null
-          ? 'الكمية دي مش متاحة.'
-          : 'المتاح ${_qtyText(max)} ${line!.unitName} بس.',
-    );
-    return false;
+
+    final QuantityInput resolved =
+        resolveQuantityInput(requested: q, maxQuantity: max);
+    if (resolved.clamped && max != null) {
+      _snack('المتاح ${_qtyText(max)} ${line!.unitName} بس.');
+    }
+
+    return _cart.updateQuantity(i, resolved.applied)
+        ? resolved.applied
+        : previous;
   }
   void _onPriceChanged(int i, double p) => _cart.updatePrice(i, p);
   void _onRemoveLine(int i) => _cart.removeLine(i);

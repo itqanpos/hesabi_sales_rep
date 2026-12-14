@@ -5,8 +5,8 @@ import '../../domain/pos_models.dart';
 
 class PosCartLineTile extends StatefulWidget {
   final PosCartLine line;
-  /// بيرجّع `false` لو الكمية اتُرفضت (أكبر من المتاح).
-  final bool Function(double newQty) onQuantityChanged;
+  /// بيرجّع الكمية اللي اتطبّقت فعلاً (مقصوصة على المتاح لو الرقم أكبر).
+  final double Function(double newQty) onQuantityChanged;
   final ValueChanged<double> onPriceChanged;
   final VoidCallback onRemove;
 
@@ -74,13 +74,6 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
     if (widget.shouldFocus && !oldWidget.shouldFocus) {
       _requestFocus();
     }
-  }
-
-  /// بترجّع خانة الكمية لآخر قيمة مقبولة (اللي في السلة).
-  void _restoreQuantity() {
-    final String text = _fmtQty(widget.line.quantity);
-    _qtyCtrl.text = text;
-    _qtyCtrl.selection = TextSelection.collapsed(offset: text.length);
   }
 
   void _requestFocus() {
@@ -155,12 +148,19 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
               style: const TextStyle(
                   fontSize: 13, fontWeight: FontWeight.w800),
               onChanged: (v) {
-                final double n = double.tryParse(v) ?? 0;
-                if (n <= 0) return;
-                if (widget.onQuantityChanged(n)) return;
-                // الكمية أكبر من المتاح: الخانة بترجع لآخر قيمة مقبولة،
-                // والرسالة تحت بتقول المتاح كام — بدل ما رقم زي 999999 يعدّي.
-                _restoreQuantity();
+                // فاضي أو مش رقم: بنسيب الخانة زي ما هي لحد ما يكتب،
+                // وبنسيب كمية السلة زي ما هي (مش صفر).
+                final double? n = double.tryParse(v);
+                if (n == null) return;
+
+                // اللي بيرجع هو الكمية الفعلية بعد القص على المتاح.
+                final double applied = widget.onQuantityChanged(n);
+                final String text = _fmtQty(applied);
+                if (text != v) {
+                  _qtyCtrl.text = text;
+                  _qtyCtrl.selection =
+                      TextSelection.collapsed(offset: text.length);
+                }
               },
               decoration: _inputDec(),
             ),

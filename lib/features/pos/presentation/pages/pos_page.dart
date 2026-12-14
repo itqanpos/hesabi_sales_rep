@@ -35,6 +35,8 @@ import '../widgets/pos_search_field.dart';
 import '../widgets/pos_unit_selector_sheet.dart';
 import 'pos_barcode_scanner_page.dart';
 import '../../../../core/errors/user_message.dart';
+import '../widgets/catalogue_notice_card.dart';
+import '../widgets/pos_section_label.dart';
 
 enum _PostSaleAction { later, print, share }
 
@@ -98,6 +100,10 @@ class _PosPageState extends State<PosPage> {
   /// مصدر الكتالوج اللي على الشاشة: 'custody' (عهدة المندوب) أو 'branch'
   /// (كتالوج الفرع) أو 'no_custody' (مندوب من غير عهدة) أو null (مش معروف).
   String? _catalogueSource;
+
+  /// حالة عهدة المندوب نفسه من `sales_reps`: true عنده عهدة، false مندوب من
+  /// غير عهدة، null السؤال مش له معنى (مش مندوب) أو ما قدرناش نسأله.
+  bool? _hasCustody;
   String? _focusLineKey;
 
   RealtimeChannel? _customersChannel;
@@ -109,6 +115,7 @@ class _PosPageState extends State<PosPage> {
   static List<PosProduct>? _cachedProducts;
   static List<PosCustomer>? _cachedCustomers;
   static String? _cachedSource;
+  static bool? _cachedHasCustody;
 
   @override
   void initState() {
@@ -192,6 +199,7 @@ class _PosPageState extends State<PosPage> {
         _allProducts = _cachedProducts!;
         _customers = _cachedCustomers!;
         _catalogueSource = _cachedSource;
+        _hasCustody = _cachedHasCustody;
         _loading = false;
       });
       return;
@@ -220,6 +228,9 @@ class _PosPageState extends State<PosPage> {
               companyId: widget.companyId,
               userId: userId,
             ),
+          // آخر عنصر دايماً: حالة العهدة. best-effort، وnull معناها «ما نغيّرش
+          // السلوك» مش «مفيش عهدة».
+          _repo.hasActiveCustody(widget.companyId),
         ],
       );
 
@@ -231,7 +242,9 @@ class _PosPageState extends State<PosPage> {
       // سقف الخصم من إعدادات الشركة، مش 50% مثبتة في الكود.
       _cart.maxDiscountPercent = _invoiceSettings.maxDiscountPercent;
 
-      if (userId != null && loaded.length > 3) {
+      final bool? hasCustody = loaded.last as bool?;
+
+      if (userId != null && loaded.length > 4) {
         final CachedResult<CompanyHeader> header =
             loaded[3] as CachedResult<CompanyHeader>;
         _companyName = header.data.name.isEmpty ? 'شركة' : header.data.name;
@@ -261,12 +274,14 @@ class _PosPageState extends State<PosPage> {
       if (!mounted) return;
 
       _cachedSource = source;
+      _cachedHasCustody = hasCustody;
 
       setState(() {
         _allProducts = products.data;
         _customers = customers.data;
         _dataSavedAt = products.fromCache ? products.savedAt : null;
         _catalogueSource = source;
+        _hasCustody = hasCustody;
         _loading = false;
       });
       _preselectVisitCustomer();
@@ -301,21 +316,33 @@ class _PosPageState extends State<PosPage> {
         text.contains('ClientException');
   }
 
-  /// نتائج البحث في عهدة المندوب. القسم بيفتح فاضي: مفيش أصناف قبل ما
+  /// نتائج البحث في كتالوج البيع. القسم بيفتح فاضي: مفيش أصناف قبل ما
   /// المندوب يكتب حرف أو يمسح باركود (طلب محمد بعد ما شاف النسخة المنشورة).
   ///
-  /// كتالوج الفرع (مندوب من غير عهدة) مبيتعرضش هنا خالص: القسم اسمه «أصناف
-  /// عهدتك»، وأرقامه لازم تكون أرقام العهدة.
-  List<PosProduct> get _filteredProducts => custodySearchResults(
+  /// كتالوج المخزن (مندوب بلا عهدة) بيتعرض زي كتالوج العهدة، بس باسم «أصناف
+  /// المخزن» وشارة «مخزن» — قرار محمد إنه يبيع من المخزن مباشرة.
+  List<PosProduct> get _filteredProducts => catalogueSearchResults(
         query: _searchQuery,
         all: _allProducts,
-        source: _catalogueSource,
       );
 
-  /// فيه أصناف تتفرّج عليها أصلاً؟ (عهدة، ومش فاضية، ومصدرها معروف)
-  bool get _hasSearchableCatalogue =>
-      _allProducts.isNotEmpty &&
-      !catalogueSourceIsNotCustody(_catalogueSource);
+  /// الكتالوج اللي على الشاشة كتالوج عهدة؟
+  bool get _isCustodyCatalogue => isCustodyCatalogue(_effectiveSource);
+
+  /// اسم القسم: «أصناف عهدتك» أو «أصناف المخزن».
+  String get _catalogueTitle =>
+      _isCustodyCatalogue ? 'أصناف عهدتك' : 'أصناف المخزن';
+
+  /// مصدر الكتالوج اللي الشاشة بتشتغل بيه فعلاً: مصدر السيرفر، إلا لو المندوب
+  /// نفسه مالوش عهدة فبيبقى 'branch' (كتالوج المخزن) مهما كان اللي جاي مع
+  /// الصفوف.
+  String? get _effectiveSource => effectiveCatalogueSource(
+        serverSource: _catalogueSource,
+        hasCustody: _hasCustody,
+      );
+
+  /// فيه أصناف تتفرّج عليها أصلاً؟ (الكتالوج مش فاضي)
+  bool get _hasSearchableCatalogue => _allProducts.isNotEmpty;
 
   // ⬇️ إضافة المنتج + تفريغ البحث + التركيز على الكمية
   Future<void> _addProduct(PosProduct product) async {
@@ -792,7 +819,7 @@ class _PosPageState extends State<PosPage> {
     if (query.isEmpty) return;
 
     final List<PosProduct> matches =
-        custodySearchResults(query: query, all: _allProducts, source: _catalogueSource);
+        catalogueSearchResults(query: query, all: _allProducts);
 
     if (matches.isEmpty) {
       // بنسيب النص في الخانة: الكاشير يشوف اللي كتبه ومااتلقاش، مش خانة
@@ -924,16 +951,14 @@ class _PosPageState extends State<PosPage> {
               builder: (_, cart, __) {
                 final List<PosProduct> visible = _filteredProducts;
                 final String? notice = _catalogueNoticeText;
-                final bool catalogueHidden =
-                    catalogueSourceIsNotCustody(_catalogueSource);
                 return Column(
                   children: [
                     if (notice != null) _catalogueNotice(notice),
                     // الأصناف بتظهر بس بعد إدخال: بحث أو باركود. قبل كده
                     // السطر التلميحي، والسلة بتاخد باقي الشاشة.
-                    if (isSearching && !catalogueHidden) ...[
+                    if (isSearching) ...[
                       _sectionLabel(
-                          text: 'نتائج البحث',
+                          text: _catalogueTitle,
                           icon: Icons.search,
                           accent: true),
                       Flexible(
@@ -941,6 +966,7 @@ class _PosPageState extends State<PosPage> {
                         child: PosResultsList(
                           products: visible,
                           onProductTap: _addProduct,
+                          isCustody: _isCustodyCatalogue,
                         ),
                       ),
                       _thinDivider(),
@@ -989,75 +1015,42 @@ class _PosPageState extends State<PosPage> {
 
   /// رسالة فوق قسم الأصناف، أو null لو مفيش حاجة تتقال.
   ///
-  /// تلات حالات مختلفة، وكل واحدة ليها تصرّف مختلف:
-  /// - الكتالوج جاي من الفرع (مندوب من غير عهدة): مفيش أصناف تتعرض خالص.
+  /// حالات مختلفة وكل واحدة ليها تصرّف:
   /// - العهدة موجودة وفاضية: المندوب محتاج يكلّم الإدارة.
+  /// - مخزن الفرع فاضي (مندوب بلا عهدة): نفس الكلام، بتسمية المخزن.
   /// - مفيش كتالوج ولا مصدر معروف: مشكلة تحميل، إعادة المحاولة بتحلها.
   String? get _catalogueNoticeText {
-    if (catalogueSourceIsNotCustody(_catalogueSource)) {
-      return 'مفيش عهدة مفعّلة على حسابك، فمفيش أصناف للبيع. كلّم الإدارة.';
-    }
     if (_allProducts.isNotEmpty) return null;
     if (_searchQuery.trim().isNotEmpty) return null;
-    return _catalogueSource == 'custody'
-        ? 'عهدتك فاضية — كلّم الإدارة.'
-        : 'مفيش أصناف متاحة دلوقتي. حدّث الأصناف وجرّب تاني.';
+    if (_isCustodyCatalogue) return 'عهدتك فاضية — كلّم الإدارة.';
+    if (_effectiveSource == 'branch') {
+      return 'مفيش أصناف متاحة في مخزن الفرع. كلّم الإدارة.';
+    }
+    return 'مفيش أصناف متاحة دلوقتي. حدّث الأصناف وجرّب تاني.';
   }
 
-  /// الرسالة دي بتحمل تحذير لما المشكلة في العهدة نفسها، ومجرد معلومة لما
-  /// تكون مشكلة تحميل.
+  /// الرسالة دي بتحمل تحذير لما المشكلة في الكتالوج نفسه (عهدة فاضية أو مخزن
+  /// فاضي)، ومجرد معلومة لما تكون مشكلة تحميل.
   bool get _catalogueNoticeIsWarning =>
-      catalogueSourceIsNotCustody(_catalogueSource) ||
-      _catalogueSource == 'custody';
+      _isCustodyCatalogue || _effectiveSource == 'branch';
 
-  Widget _catalogueNotice(String text) {
-    final bool warning = _catalogueNoticeIsWarning;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      decoration: BoxDecoration(
-        color: warning ? _C.danger.withAlpha(18) : _C.bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: warning ? _C.danger : _C.border),
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(
-            warning ? Icons.inventory_2_outlined : Icons.info_outline,
-            color: warning ? _C.danger : _C.textSecondary,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: warning ? _C.danger : _C.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _catalogueNotice(String text) =>
+      CatalogueNoticeCard(text: text, isWarning: _catalogueNoticeIsWarning);
 
   /// سطر مكان قائمة الأصناف قبل ما المندوب يكتب حرف أو يمسح باركود.
   ///
   /// مش نفس تلميح خانة البحث («ابحث بالاسم أو الكود أو امسح الباركود») عشان
   /// ما يبقاش فيه سطرين متكررين فوق بعض.
-  Widget _searchHint() => const Padding(
-        padding: EdgeInsets.fromLTRB(16, 18, 16, 16),
+  Widget _searchHint() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Icon(Icons.search, size: 16, color: _C.textSecondary),
-            SizedBox(width: 8),
+            const Icon(Icons.search, size: 16, color: _C.textSecondary),
+            const SizedBox(width: 8),
             Text(
-              'أصناف عهدتك هتظهر هنا لما تبحث',
-              style: TextStyle(fontSize: 12.5, color: _C.textSecondary),
+              '$_catalogueTitle هتظهر هنا لما تبحث',
+              style: const TextStyle(fontSize: 12.5, color: _C.textSecondary),
             ),
           ],
         ),
@@ -1067,34 +1060,8 @@ class _PosPageState extends State<PosPage> {
     required String text,
     required IconData icon,
     bool accent = false,
-  }) {
-    final color = accent ? _C.primary : _C.textSecondary;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              height: 1.5,
-              color: color.withOpacity(0.4),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: color,
-              letterSpacing: 0.3,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Icon(icon, size: 14, color: color),
-        ],
-      ),
-    );
-  }
+  }) =>
+      PosSectionLabel(text: text, icon: icon, accent: accent);
 
   Widget _thinDivider() => Container(
         height: 1,

@@ -40,66 +40,43 @@ void main() {
     expect(visibleProducts('حاجة مش موجودة', all), isEmpty);
   });
 
-  // ── مصدر الكتالوج: عهدة ولا فرع ─────────────────────────────────────────
+  // ── مصدر الكتالوج: عهدة ولا مخزن ────────────────────────────────────────
   //
-  // الباج: السيرفر بيرجّع كتالوج الفرع لمندوب من غير عهدة، والشاشة كانت
-  // بتعرضه تحت «أصناف عهدتك» بشارة «متاح» — يعني أرصدة مخزن الفرع باسم العهدة.
+  // قرار محمد: مندوب بلا عهدة يبيع من مخزن الفرع مباشرة، بس التسمية والشارة
+  // بتفرّق. الباج القديم كان بيعرض كتالوج الفرع تحت «أصناف عهدتك».
 
   test('the section opens empty until the rep searches', () {
+    expect(catalogueSearchResults(query: '', all: all), isEmpty,
+        reason: 'الشاشة بتفتح من غير قائمة أصناف');
+    expect(catalogueSearchResults(query: '   ', all: all), isEmpty);
     expect(
-      custodySearchResults(query: '', all: all, source: 'custody'),
-      isEmpty,
-      reason: 'الشاشة بتفتح من غير قائمة أصناف',
-    );
-    expect(
-      custodySearchResults(query: '   ', all: all, source: 'custody'),
-      isEmpty,
-    );
-    expect(
-      custodySearchResults(query: 'زيت', all: all, source: 'custody')
-          .single
-          .name,
+      catalogueSearchResults(query: 'زيت', all: all).single.name,
       'زيت عافية 1 لتر',
     );
     expect(
-      custodySearchResults(query: '6221001', all: all, source: 'custody')
-          .single
-          .name,
+      catalogueSearchResults(query: '6221001', all: all).single.name,
       'زيت عافية 1 لتر',
       reason: 'الباركود بيروح لخانة البحث، فالنتيجة تطلع بنفس الطريق',
     );
   });
 
-  test('a branch catalogue is not shown under the search', () {
+  test('كتالوج المخزن بيتعرض زي كتالوج العهدة', () {
+    // مندوب بلا عهدة بيشوف أصناف المخزن ويبيع منها — البحث مش بيحجبها.
+    final List<PosProduct> warehouse = <PosProduct>[
+      _p('زيت عافية 1 لتر', barcode: '6221001'),
+    ];
     expect(
-      custodySearchResults(query: 'زيت', all: all, source: 'branch'),
-      isEmpty,
-      reason: 'مندوب من غير عهدة بياخد كتالوج الفرع من السيرفر',
-    );
-    expect(
-      custodySearchResults(query: '6221001', all: all, source: 'branch'),
-      isEmpty,
-    );
-  });
-
-  test('a no_custody source behaves like branch', () {
-    expect(
-      custodySearchResults(query: 'زيت', all: all, source: 'no_custody'),
-      isEmpty,
-    );
-  });
-
-  test('an unknown source still searches the rep catalogue', () {
-    // نسخة قديمة على الجهاز من غير العمود: البحث بيفضل شغال على كتالوج
-    // المندوب زي الأول.
-    expect(
-      custodySearchResults(query: 'زيت', all: all, source: null).single.name,
+      catalogueSearchResults(query: 'زيت', all: warehouse).single.name,
       'زيت عافية 1 لتر',
     );
-    expect(catalogueSourceIsNotCustody(null), isFalse);
-    expect(catalogueSourceIsNotCustody('custody'), isFalse);
-    expect(catalogueSourceIsNotCustody('branch'), isTrue);
-    expect(catalogueSourceIsNotCustody('no_custody'), isTrue);
+  });
+
+  test('التسمية والشارة بيفرّقوا بين العهدة والمخزن', () {
+    expect(isCustodyCatalogue('custody'), isTrue);
+    expect(isCustodyCatalogue('branch'), isFalse);
+    expect(isCustodyCatalogue('no_custody'), isFalse);
+    expect(isCustodyCatalogue(null), isFalse,
+        reason: 'مصدر مش معروف بيتعامل كمخزن، مش كعهدة');
   });
 
   test('the row source is read from the RPC payload', () {
@@ -123,5 +100,64 @@ void main() {
     expect(visibleProducts('OIL', all), isEmpty);
     // الاسم بيتطابق بالاحتواء زي الأول.
     expect(visibleProducts('عافية', all).single.name, 'زيت عافية 1 لتر');
+  });
+
+  // ---------------------------------------------------------------------------
+  // المصدر الفعّال: حالة العهدة بتحسم لما الصفوف ما تحملش المصدر
+  // ---------------------------------------------------------------------------
+
+  test('مندوب بلا عهدة = كتالوج المخزن مهما كان مصدر الصفوف', () {
+    // الحالة اللي Mohamed شافها: كتالوج الفرع وصل من غير عمود المصدر.
+    expect(
+      effectiveCatalogueSource(serverSource: null, hasCustody: false),
+      'branch',
+    );
+    expect(
+      effectiveCatalogueSource(serverSource: 'branch', hasCustody: false),
+      'branch',
+    );
+    // وحتى لو الكاش القديم بيقول عهدة.
+    expect(
+      effectiveCatalogueSource(serverSource: 'custody', hasCustody: false),
+      'branch',
+    );
+    expect(
+      isCustodyCatalogue(
+        effectiveCatalogueSource(serverSource: null, hasCustody: false),
+      ),
+      isFalse,
+      reason: 'الشارة لازم تقول «مخزن» مش «عهدة»',
+    );
+  });
+
+  test('مندوب عليه عهدة: مصدر السيرفر، وnull معناها عهدة', () {
+    expect(
+      effectiveCatalogueSource(serverSource: 'custody', hasCustody: true),
+      'custody',
+    );
+    expect(
+      effectiveCatalogueSource(serverSource: null, hasCustody: true),
+      'custody',
+      reason: 'نسخة قديمة على الجهاز من غير العمود، والمندوب عنده عهدة',
+    );
+  });
+
+  test('مستخدم مش مندوب (مصدر مش معروف): ما بنخترعش حالة عهدة', () {
+    // null = السؤال مش له معنى أو ما قدرناش نسأله: المدير بيفضل على كتالوج
+    // الفرع زي الأول، وبيتعرض باسم «أصناف المخزن».
+    expect(
+      effectiveCatalogueSource(serverSource: 'branch', hasCustody: null),
+      'branch',
+    );
+    expect(
+      effectiveCatalogueSource(serverSource: null, hasCustody: null),
+      isNull,
+    );
+    expect(
+      isCustodyCatalogue(
+        effectiveCatalogueSource(serverSource: null, hasCustody: null),
+      ),
+      isFalse,
+    );
   });
 }

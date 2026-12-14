@@ -141,6 +141,36 @@ class PosRepository {
     );
   }
 
+  /// هل المستخدم الحالي مندوب وعليه عهدة مفعّلة؟
+  ///
+  /// `true`: مندوب وله مستودع عهدة. `false`: مندوب مفعّل من غير عهدة
+  /// (`warehouse_id` فاضي أو `rep_type = no_custody`). `null`: السؤال مش له
+  /// معنى أو ما قدرناش نسأله — مستخدم مش مندوب (مدير بيفتح نقطة البيع)، أو
+  /// القاعدة أقدم من الدالة. `null` معناه «ما نغيّرش السلوك»، مش «مفيش عهدة»:
+  /// لو خلّيناها كده كان المدير هيفقد الكتالوج.
+  ///
+  /// best-effort: أي فشل بيرجع null، والشاشة بتكمل بمصدر السيرفر.
+  Future<bool?> hasActiveCustody(String companyId) async {
+    try {
+      final dynamic row = await _client
+          .rpc('get_rep_custody_dashboard', params: <String, dynamic>{
+            'p_company_id': companyId,
+          })
+          .timeout(const Duration(seconds: 5));
+      if (row is! Map) return false;
+      final Object? warehouse = row['warehouse_id'];
+      final Object? repType = row['rep_type'];
+      return warehouse is String &&
+          warehouse.isNotEmpty &&
+          repType != 'no_custody';
+    } on PostgrestException {
+      // 'Not an active rep': المستخدم مش مندوب. الدالة مش موجودة: قاعدة أقدم.
+      return null;
+    } on Object {
+      return null;
+    }
+  }
+
   /// مصدر كتالوج البيع للشهر الحالي: 'custody' (عهدة المندوب) أو 'branch'.
   ///
   /// بيتنادى بس لما الأصناف تيجي فاضية، لأن العمود اللي بيرجع مع الصفوف

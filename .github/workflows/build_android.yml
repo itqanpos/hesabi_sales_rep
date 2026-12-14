@@ -412,7 +412,7 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p build/apk
-          cp build/apk/hesabi-sales-rep.apk "build/apk/hesabi-sales-rep.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "build/apk/hesabi-sales-rep.apk"
           SIZE=$(du -h build/apk/hesabi-sales-rep.apk | cut -f1)
           echo "APK_SIZE=$SIZE" >> $GITHUB_ENV
 

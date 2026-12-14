@@ -65,7 +65,11 @@ final appRouter = GoRouter(
       path: '/custody',
       builder: (context, state) => RepContextPage(
         extra: state.extra as Map<String, dynamic>?,
-        builder: (ctx, _) => MyCustodyPage(companyId: ctx.companyId),
+        builder: (ctx, _) => MyCustodyPage(
+          companyId: ctx.companyId,
+          // الفرع بيدي كتالوج بضاعة المندوب (نفس اللي نقطة البيع بتقرا بيه).
+          branchId: ctx.branchId ?? '',
+        ),
       ),
     ),
 

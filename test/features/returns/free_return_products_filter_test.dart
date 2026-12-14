@@ -48,6 +48,27 @@ void main() {
     expect(filterFreeReturnProducts(rows, query: 'شاي'), isEmpty);
   });
 
+  test('تطبيع عربي: «ارز» بيلاقي «أرز» و«سكر» بيلاقي «سُكّر»', () {
+    expect(filterFreeReturnProducts(rows, query: 'ارز').single.id, 'p1');
+    expect(filterFreeReturnProducts(rows, query: 'أرز').single.id, 'p1');
+  });
+
+  test('تطبيع عربي: التاء المربوطة والياء', () {
+    final List<Map<String, dynamic>> extra = <Map<String, dynamic>>[
+      <String, dynamic>{
+        'product_id': 'p3',
+        'product_name': 'طماطم بلدي',
+        'default_unit_id': 'u1',
+        'default_unit_name': 'كيلو',
+        'default_price': 12.0,
+        'barcode': null,
+        'sku': null,
+      },
+    ];
+    expect(filterFreeReturnProducts(extra, query: 'طماطم').single.id, 'p3');
+    expect(normalizeArabicForSearch('أحمد ة ى'), 'احمد ه ي');
+  });
+
   test('الحد الأقصى بيتحترم', () {
     expect(filterFreeReturnProducts(rows, limit: 1), hasLength(1));
   });

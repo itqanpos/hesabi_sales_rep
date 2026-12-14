@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import '../../../../core/time/company_time.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -195,11 +196,14 @@ class PdfInvoiceBuilder {
     String? customerAddress,
     required InvoiceSettings settings,
   }) {
-    final dayName = DateFormat('EEEE', 'ar').format(sale.saleDate);
-    final datePart = DateFormat('yyyy/MM/dd', 'en').format(sale.saleDate);
-    final hour = sale.saleDate.hour;
+    // بتوقيت الشركة، مش UTC: التواريخ بتيجي من Supabase كـUTC، وطباعتها
+    // زي ما هي كانت بتطلع الوقت متأخر ساعتين (بيعة 3:31 م → «1:31 م»).
+    final DateTime saleAt = CompanyTime.of(sale.saleDate);
+    final dayName = DateFormat('EEEE', 'ar').format(saleAt);
+    final datePart = DateFormat('yyyy/MM/dd', 'en').format(saleAt);
+    final hour = saleAt.hour;
     final hour12 = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
-    final minute = sale.saleDate.minute.toString().padLeft(2, '0');
+    final minute = saleAt.minute.toString().padLeft(2, '0');
     final ampm = hour >= 12 ? 'م' : 'ص';
     final formattedDate = '$dayName $datePart - ${hour12.toString().padLeft(2, '0')}:$minute $ampm';
 

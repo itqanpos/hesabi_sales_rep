@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/time/company_time.dart';
 
 import '../../../../core/local/presentation/offline_note.dart';
 import '../../../../core/local/snapshot_cache.dart';
@@ -406,6 +407,7 @@ class _SaleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // بتوقيت الشركة (CompanyTime)، مش UTC.
     final dateFmt = DateFormat('d/M/y · h:mm a', 'ar');
     final (Color statusBg, Color statusFg, String statusLabel) = sale.isCancelled
         ? (_C.dangerLight, _C.danger, 'ملغاة')
@@ -464,7 +466,7 @@ class _SaleCard extends StatelessWidget {
                       style: const TextStyle(fontSize: 12.5, color: _C.textSecondary),
                       maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text(dateFmt.format(sale.saleDate.toLocal()),
+                  Text(dateFmt.format(CompanyTime.of(sale.saleDate)),
                       style: const TextStyle(fontSize: 11, color: _C.textSecondary)),
                 ],
               )),
@@ -761,7 +763,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
                     style: const TextStyle(fontWeight: FontWeight.bold,
                         fontSize: 16, color: _C.text)),
                 const SizedBox(height: 3),
-                Text(dateFmt.format(sale.saleDate.toLocal()),
+                Text(dateFmt.format(CompanyTime.of(sale.saleDate)),
                     style: const TextStyle(fontSize: 11.5, color: _C.textSecondary)),
               ],
             )),

@@ -692,8 +692,9 @@ class _PosPageState extends State<PosPage> {
         custodySearchResults(query: query, all: _allProducts, source: _catalogueSource);
 
     if (matches.isEmpty) {
-      _searchCtrl.clear();
-      setState(() => _searchQuery = '');
+      // بنسيب النص في الخانة: الكاشير يشوف اللي كتبه ومااتلقاش، مش خانة
+      // فاضية ورسالة عن حاجة مش باينة.
+      setState(() => _searchQuery = query);
       _snack('الصنف مش موجود: $query');
       return;
     }

@@ -166,11 +166,13 @@ abstract final class Telemetry {
     Object error,
     StackTrace? stack, {
     required String operation,
+    String severity = 'error',
   }) {
     reportError(
       error,
       stack,
       kind: 'sale_failed',
+      severity: severity,
       messageOverride: '$operation failed: ${saleFailureServerMessage(error)}',
       context: saleFailureContext(error, operation: operation),
     );

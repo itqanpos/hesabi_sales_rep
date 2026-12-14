@@ -312,18 +312,18 @@ class PosRepository {
       await queue.remove(clientUuid);
     } on Object catch (error, stackTrace) {
       if (!OperationProcessor.isTransientError(error)) {
+        // رفض من القاعدة: بنسجّل SQLSTATE واسم العملية عشان نعرف القيد اللي
+        // وقف البيعة من غير ما نفتح لوج Postgres. مفيش بيانات عميل.
+        //
         // رفض العهدة رفض متوقع (المندوب طلب أكتر من اللي معاه) وبيوصل له
-        // كرسالة عربي — مش خطأ برمجي، فمش بيتسجّل في التليمتري كـerror.
-        // أي رفض تاني من القاعدة بيتسجّل زي الأول.
-        if (!isCustodyShortfall(error)) {
-          // رفض من القاعدة: بنسجّل SQLSTATE واسم العملية عشان نعرف القيد اللي
-          // وقف البيعة من غير ما نفتح لوج Postgres. مفيش بيانات عميل.
-          Telemetry.reportSaleFailure(
-            error,
-            stackTrace,
-            operation: 'create_rep_sale',
-          );
-        }
+        // كرسالة عربي، فبيتسجّل كـwarning بنفس البصمة — عشان يفضل ظاهر في
+        // التليمتري من غير ما يتعدّ خطأ برمجي.
+        Telemetry.reportSaleFailure(
+          error,
+          stackTrace,
+          operation: 'create_rep_sale',
+          severity: isCustodyShortfall(error) ? 'warning' : 'error',
+        );
         // الخادم رفض البيعة نفسها (مخزون مش كفاية، صلاحيات، قيد). البيعة
         // محصلتش، فمش بنحطها في الطابور — بنشيلها وبنطلّع الغلط للكاشير.
         await queue.remove(clientUuid);

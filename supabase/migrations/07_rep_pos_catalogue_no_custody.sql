@@ -1,41 +1,51 @@
 -- ============================================================================
--- Migration 07 — مندوب بلا عهدة ما ياخدش كتالوج الفرع
+-- Migration 07 — مندوب بلا عهدة يبيع من مخزن الفرع مباشرة
 -- ============================================================================
 --
 -- ✅ الملف ده **متطبّقش** من التطبيق. بيتنفّذ بأمر محمد في Supabase (SQL editor
---    أو psql) زي باقي الملفات. begin/commit عشان أي خطأ يرجّع كل حاجة.
+--    أو psql). begin/commit عشان أي خطأ يرجّع كل حاجة. آمن يتنفذ أكتر من مرة.
 --
--- ليه الملف ده: `get_rep_pos_catalogue` (ميجريشن Hesaby 202612130066) لما
--- `sales_reps.warehouse_id` بيكون فاضي بترجّع كتالوج الفرع كامل بمصدر
--- `'branch'`. تطبيق المندوب كان بيعرض الصفوف دي تحت عنوان «أصناف عهدتك»
--- بشارة رصيد، فمندوب `no_custody` كان شايف أرصدة مخزن الفرع على إنها عهدته
--- (حساب d697a429 / مندوب 644c06a0: 7 أصناف مطابقة لـ inventory_balances
--- للفرع 24fa0085 رقم برقم).
+-- قرار محمد: «المندوب بدون عهدة يبيع من المخزن مباشرة». يعني:
+--   * مندوب مالوش مخزن عهدة (`sales_reps.warehouse_id` فاضي ومفيش مخزن
+--     `rep_custody` مربوط بيه): كتالوج مخزن الفرع، ومصدره `'branch'`.
+--     التطبيق بيعرضه تحت «أصناف المخزن» بشارة «مخزن»، مش «أصناف عهدتك».
+--   * مندوب عنده مخزن عهدة: كتالوج عهدته بس، ومصدره `'custody'`، زي ما هو.
+--   * مستخدم مش مندوب (مدير بيفتح نقطة البيع): كتالوج الفرع، مصدره `'branch'`.
 --
--- التطبيق اتصلّح في نفس الـPR: بيقرا `catalogue_source` اللي مع كل صف، ولو
--- `'branch'` أو `'no_custody'` مبيظهرش قسم الأصناف خالص، وبيقول للمندوب
--- «مفيش عهدة مفعّلة على حسابك». الملف ده بيمنع الصفوف من الأساس، عشان
--- السيرفر ما يبعتش بيانات مخزن الفرع لجهاز مندوب مالوش عهدة أصلًا.
+-- البيع نفسه ما بيتغيّرش: `apply_sale_status_change` بيكتب حركة `sale_out`
+-- بالفرع، و`stock_movements_fill_warehouse` بتحدد المخزن: مخزن عهدة المندوب لو
+-- موجود، وإلا **المخزن الرئيسي بتاع الفرع**. و`apply_stock_movement` بتخصم من
+-- `inventory_balances` بتاع الفرع لما المخزن مش `rep_custody`. فمندوب بلا عهدة
+-- بيبيع من مخزون الفرع فعلاً، والخصم بيحصل على نفس الرصيد اللي الشاشة بتعرضه.
 --
--- اللي بيتغيّر:
---   1) مندوب و`warehouse_id` فاضي → صفر صفوف (مش كتالوج الفرع).
---   2) `rep_pos_catalogue_source` بترجّع `'no_custody'` للحالة دي.
---   3) مستخدم مش مندوب (مدير بيفتح نقطة البيع) → كتالوج الفرع زي ما هو،
---      ومصدره `'branch'`، زي دلوقتي بالظبط.
+-- اللي بيتغيّر في الملف ده بس:
+--   1) `get_rep_pos_catalogue`: نفس الأعمدة ونفس الترتيب. اللي اتغيّر إن
+--      تحديد الكتالوج بقى بنفس قاعدة حركة المخزون بالظبط
+--      (`stock_movements_fill_warehouse` + `apply_stock_movement`): مخزن
+--      العهدة هو اللي مربوط بالمندوب في `warehouses` بـ
+--      `sales_rep_id` و`kind = 'rep_custody'` ومفعّل، وأي حاجة تانية معناها
+--      مخزن الفرع. قبل كده الكتالوج كان بيقرا `sales_reps.warehouse_id` بس،
+--      فممكن الشاشة تعرض كتالوج الفرع والخصم يروح على مخزن عهدة (أو العكس).
+--      `rep_type` لوحده مش بيغيّر حاجة — اللي بيحكم وجود مخزن عهدة، لأن ده
+--      اللي الخصم بيتبعه فعلاً.
+--   2) `rep_pos_catalogue_source`: بترجّع `'custody'` أو `'branch'` بس. الاسم
+--      `no_custody` اللي كان في النسخة اللي قبل كده اتشال، لأن مندوب بلا عهدة
+--      بقى بيبيع فعلاً، والتطبيق بيفرّق بين الحالتين بالتسمية والشارة.
 --
--- اللي مش بيتغيّر: نفس أعمدة وترتيب `get_rep_pos_catalogue` (بما فيها
--- `catalogue_source` آخر عمود)، ونفس الصلاحيات (authenticated + service_role،
--- مفيش anon)، ونفس فحص العضوية `is_company_member`، ونفس استعلام العهدة
--- (`warehouse_balances` لمخزن المندوب، أصناف برصيد > 0 بس).
---
--- ⚠️ بعد التنفيذ: مندوب `no_custody` مش هيقدر يبيع من التطبيق، وده المطلوب
---    (مفيش عهدة = مفيش أصناف). لو محمد عايز مندوب من غير عهدة يبيع من
---    المخزن، ده قرار تاني وبيتعمل بكتالوج منفصل باسم «أصناف الفرع»، مش
---    بتسمية العهدة.
+-- ملاحظة على التطبيق: بيقرا `catalogue_source` مع كل صف، ولو العمود مش
+-- موجود (نسخة قديمة على الجهاز) بيسأل `rep_pos_catalogue_source`. الاتنين
+-- بيرجعوا نفس القيمة.
 
 begin;
 
-create or replace function public.get_rep_pos_catalogue(
+-- ---------------------------------------------------------------------------
+-- 1) كتالوج البيع: عهدة المندوب أو مخزن الفرع
+-- ---------------------------------------------------------------------------
+
+-- تغيير نوع الإرجاع محتاج إعادة إنشاء الدالة، مش create or replace.
+drop function if exists public.get_rep_pos_catalogue(uuid, uuid);
+
+create function public.get_rep_pos_catalogue(
   p_company_id uuid,
   p_branch_id uuid
 )
@@ -61,28 +71,39 @@ as $function$
 declare
   v_rep uuid;
   v_wh  uuid;
+  v_kind text;
 begin
   if not public.is_company_member(p_company_id) then
     raise exception 'Permission denied: not a member of company %', p_company_id
       using errcode = '42501';
   end if;
 
-  v_rep := public.current_sales_rep_id(p_company_id);
+  select sr.id, sr.warehouse_id
+    into v_rep, v_wh
+    from public.sales_reps sr
+   where sr.id = public.current_sales_rep_id(p_company_id);
 
-  if v_rep is not null then
-    select sr.warehouse_id into v_wh
-      from public.sales_reps sr
-     where sr.id = v_rep;
-  end if;
-
-  -- مندوب من غير عهدة: مفيش كتالوج. قبل كده كان بيرجّع كتالوج الفرع،
-  -- والشاشة كانت بتعرضه تحت «أصناف عهدتك».
+  -- نفس قاعدة stock_movements_fill_warehouse: لو sales_reps.warehouse_id
+  -- فاضي، مخزن العهدة هو اللي مربوط بالمندوب في warehouses.
   if v_rep is not null and v_wh is null then
-    return;
+    select w.id into v_wh
+      from public.warehouses w
+     where w.company_id = p_company_id
+       and w.sales_rep_id = v_rep
+       and w.kind = 'rep_custody'
+       and w.is_active is not false
+     order by w.id
+     limit 1;
   end if;
 
-  -- مستخدم مش مندوب (مدير بيفتح نقطة البيع): كتالوج الفرع زي ما هو.
-  if v_rep is null then
+  -- ونفس قاعدة apply_stock_movement: الحركة بتتعامل معاملة العهدة بس لو
+  -- المخزن نفسه kind = 'rep_custody'. أي مخزن تاني = مخزون الفرع.
+  if v_wh is not null then
+    select w.kind into v_kind from public.warehouses w where w.id = v_wh;
+  end if;
+
+  -- مندوب بلا عهدة (أو مستخدم مش مندوب): كتالوج مخزن الفرع، بمصدر واضح.
+  if v_wh is null or v_kind is distinct from 'rep_custody' then
     return query
       select c.product_id, c.product_name, c.default_unit_id, c.default_unit_name,
              c.default_price, c.min_price, c.max_price, c.barcode, c.sku,
@@ -135,10 +156,12 @@ revoke all on function public.get_rep_pos_catalogue(uuid, uuid) from public, ano
 grant execute on function public.get_rep_pos_catalogue(uuid, uuid)
   to authenticated, service_role;
 
--- مصدر الكتالوج من غير صفوف. بقت تفرّق بين تلات حالات:
---   'custody'    — مندوب ليه مخزن عهدة
---   'no_custody' — مندوب مالوش مخزن عهدة (التطبيق بيعرض «مفيش عهدة»)
---   'branch'     — مش مندوب أصلًا (مدير)، بياخد كتالوج الفرع
+-- ---------------------------------------------------------------------------
+-- 2) مصدر الكتالوج من غير صفوف
+-- ---------------------------------------------------------------------------
+-- التطبيق بيناديها لما الكتالوج ييجي فاضي (مفيش صف يحمل العمود)، عشان يفرّق
+-- بين «عهدتك فاضية» و«مخزن الفرع فاضي» و«مفيش أصناف».
+
 create or replace function public.rep_pos_catalogue_source(p_company_id uuid)
 returns text
 language plpgsql
@@ -147,26 +170,37 @@ security definer
 set search_path to 'public'
 as $function$
 declare
-  v_rep uuid;
-  v_wh  uuid;
+  v_rep  uuid;
+  v_wh   uuid;
+  v_kind text;
 begin
   if not public.is_company_member(p_company_id) then
     raise exception 'Permission denied: not a member of company %', p_company_id
       using errcode = '42501';
   end if;
 
-  v_rep := public.current_sales_rep_id(p_company_id);
+  select sr.id, sr.warehouse_id
+    into v_rep, v_wh
+    from public.sales_reps sr
+   where sr.id = public.current_sales_rep_id(p_company_id);
 
-  if v_rep is null then
-    return 'branch';
+  if v_rep is not null and v_wh is null then
+    select w.id into v_wh
+      from public.warehouses w
+     where w.company_id = p_company_id
+       and w.sales_rep_id = v_rep
+       and w.kind = 'rep_custody'
+       and w.is_active is not false
+     order by w.id
+     limit 1;
   end if;
 
-  select sr.warehouse_id into v_wh
-    from public.sales_reps sr
-   where sr.id = v_rep;
+  if v_wh is not null then
+    select w.kind into v_kind from public.warehouses w where w.id = v_wh;
+  end if;
 
-  if v_wh is null then
-    return 'no_custody';
+  if v_wh is null or v_kind is distinct from 'rep_custody' then
+    return 'branch';
   end if;
 
   return 'custody';
@@ -177,10 +211,47 @@ revoke all on function public.rep_pos_catalogue_source(uuid) from public, anon;
 grant execute on function public.rep_pos_catalogue_source(uuid)
   to authenticated, service_role;
 
-commit;
+-- ---------------------------------------------------------------------------
+-- 3) تحقق
+-- ---------------------------------------------------------------------------
 
--- فحص بعد التنفيذ (اختياري، قراءة فقط):
---
--- select proname, pg_get_function_result(oid)
---   from pg_proc
---  where proname in ('get_rep_pos_catalogue', 'rep_pos_catalogue_source');
+do $$
+declare
+  v_n int;
+begin
+  -- الدالتين موجودتين بنفس التوقيع.
+  select count(*) into v_n
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public'
+     and p.proname in ('get_rep_pos_catalogue', 'rep_pos_catalogue_source');
+  if v_n <> 2 then
+    raise exception 'expected 2 catalogue functions, found %', v_n;
+  end if;
+
+  -- عمود catalogue_source لسه آخر عمود في الإرجاع (التطبيق بيقراه بالاسم،
+  -- بس الترتيب بيفضل زي ما هو عشان أي نسخة قديمة).
+  select count(*) into v_n
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public'
+     and p.proname = 'get_rep_pos_catalogue'
+     and p.proargnames[array_length(p.proargnames, 1)] = 'catalogue_source';
+  if v_n <> 1 then
+    raise exception 'catalogue_source is not the last returned column';
+  end if;
+
+  -- الصلاحيات: authenticated + service_role بس، مفيش anon.
+  if has_function_privilege('anon', 'public.get_rep_pos_catalogue(uuid,uuid)', 'execute') then
+    raise exception 'anon can execute get_rep_pos_catalogue';
+  end if;
+  if not has_function_privilege('authenticated', 'public.get_rep_pos_catalogue(uuid,uuid)', 'execute') then
+    raise exception 'authenticated cannot execute get_rep_pos_catalogue';
+  end if;
+
+  raise notice 'rep pos catalogue ready: custody for reps with a custody warehouse, branch otherwise';
+end $$;
+
+notify pgrst, 'reload schema';
+
+commit;

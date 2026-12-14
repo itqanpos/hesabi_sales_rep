@@ -6,25 +6,31 @@ class PosResultTile extends StatelessWidget {
   final PosProduct product;
   final VoidCallback onTap;
 
+  /// الرقم جنب الصنف رصيد عهدة (شارة «عهدة») ولا رصيد مخزن الفرع (شارة
+  /// «مخزن»)؟ مندوب بلا عهدة بيبيع من المخزن مباشرة، والشارة لازم تقول كده.
+  final bool isCustody;
+
   const PosResultTile({
     super.key,
     required this.product,
     required this.onTap,
+    this.isCustody = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final inStock = product.hasStock;
     final qty = product.stockQty.toInt();
-    // شارة الرصيد: «عهدة 22» / «نفد». الرقم ده رصيد عهدة المندوب، مش رصيد
-    // الفرع — الشارة القديمة كانت بتقول «متاح» والرقم رصيد الفرع.
+    // شارة الرصيد: «عهدة 22» لمندوب عنده عهدة، و«مخزن 22» لمندوب بيبيع من
+    // مخزن الفرع، و«نفد» لما الرصيد صفر. الشارة القديمة كانت بتقول «متاح».
     final bool low = qty <= 10;
     final Color badgeBg = !inStock
         ? _C.dangerLight
         : (low ? _C.warningLight : _C.successLight);
     final Color badgeFg =
         !inStock ? _C.danger : (low ? _C.warning : _C.success);
-    final String badgeText = inStock ? 'عهدة $qty' : 'نفد';
+    final String badgeText =
+        inStock ? '${isCustody ? 'عهدة' : 'مخزن'} $qty' : 'نفد';
 
     return InkWell(
       onTap: inStock ? onTap : null,

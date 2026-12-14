@@ -13,9 +13,11 @@ List<PosProduct> visibleProducts(String query, List<PosProduct> all) {
   final String q = query.trim().toLowerCase();
   if (q.isEmpty) return all;
   return all.where((PosProduct p) {
+    // الباركود والكود تطابق تام: «6221» مش باركود، وبادئة باركود مش باركود.
+    // الاسم احتواء، لأن الاسم هو اللي بيتكتب بالكلمة.
     return p.name.toLowerCase().contains(q) ||
-        (p.barcode ?? '').toLowerCase().contains(q) ||
-        (p.sku ?? '').toLowerCase().contains(q);
+        (p.barcode ?? '').trim().toLowerCase() == q ||
+        (p.sku ?? '').trim().toLowerCase() == q;
   }).toList();
 }
 

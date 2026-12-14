@@ -32,8 +32,8 @@ void main() {
 
   test('matches name, barcode and sku', () {
     expect(visibleProducts('زيت', all).single.name, 'زيت عافية 1 لتر');
-    expect(visibleProducts('6221', all).single.name, 'زيت عافية 1 لتر');
-    expect(visibleProducts('oil-1', all).single.name, 'زيت عافية 1 لتر');
+    expect(visibleProducts('6221001', all).single.name, 'زيت عافية 1 لتر');
+    expect(visibleProducts('OIL-1', all).single.name, 'زيت عافية 1 لتر');
   });
 
   test('no match is an empty list', () {
@@ -62,7 +62,7 @@ void main() {
       'زيت عافية 1 لتر',
     );
     expect(
-      custodySearchResults(query: '6221', all: all, source: 'custody')
+      custodySearchResults(query: '6221001', all: all, source: 'custody')
           .single
           .name,
       'زيت عافية 1 لتر',
@@ -77,7 +77,7 @@ void main() {
       reason: 'مندوب من غير عهدة بياخد كتالوج الفرع من السيرفر',
     );
     expect(
-      custodySearchResults(query: '6221', all: all, source: 'branch'),
+      custodySearchResults(query: '6221001', all: all, source: 'branch'),
       isEmpty,
     );
   });
@@ -115,5 +115,13 @@ void main() {
     });
     expect(p.catalogueSource, 'custody');
     expect(p.stockQty, 7);
+  });
+
+  test('الباركود والكود تطابق تام، الاسم احتواء', () {
+    // بادئة باركود مش باركود: لازم ما ترجّعش حاجة عشان ما نضيفش صنف غلط.
+    expect(visibleProducts('6221', all), isEmpty);
+    expect(visibleProducts('OIL', all), isEmpty);
+    // الاسم بيتطابق بالاحتواء زي الأول.
+    expect(visibleProducts('عافية', all).single.name, 'زيت عافية 1 لتر');
   });
 }

@@ -5,7 +5,8 @@ import '../../domain/pos_models.dart';
 
 class PosCartLineTile extends StatefulWidget {
   final PosCartLine line;
-  final ValueChanged<double> onQuantityChanged;
+  /// بيرجّع الكمية اللي اتطبّقت فعلاً (مقصوصة على المتاح لو الرقم أكبر).
+  final double Function(double newQty) onQuantityChanged;
   final ValueChanged<double> onPriceChanged;
   final VoidCallback onRemove;
 
@@ -147,8 +148,19 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
               style: const TextStyle(
                   fontSize: 13, fontWeight: FontWeight.w800),
               onChanged: (v) {
-                final n = double.tryParse(v) ?? 0;
-                if (n > 0) widget.onQuantityChanged(n);
+                // فاضي أو مش رقم: بنسيب الخانة زي ما هي لحد ما يكتب،
+                // وبنسيب كمية السلة زي ما هي (مش صفر).
+                final double? n = double.tryParse(v);
+                if (n == null) return;
+
+                // اللي بيرجع هو الكمية الفعلية بعد القص على المتاح.
+                final double applied = widget.onQuantityChanged(n);
+                final String text = _fmtQty(applied);
+                if (text != v) {
+                  _qtyCtrl.text = text;
+                  _qtyCtrl.selection =
+                      TextSelection.collapsed(offset: text.length);
+                }
               },
               decoration: _inputDec(),
             ),

@@ -86,7 +86,9 @@ class PosRepository {
     String branchId, {
     String userId = 'unknown',
   }) =>
-      'pos.catalogue.v3.$companyId.$branchId.$userId';
+      // v4: البحث بالباركود والكود بيحتاج العمودين في النسخة المحفوظة. أي
+      // نسخة قديمة على الجهاز (من غير `barcode`) بتتحول لبيانات ميتة.
+      'pos.catalogue.v4.$companyId.$branchId.$userId';
 
   /// هوية المستخدم الحالي، جزء من مفتاح الكاش.
   String get userId => _client.auth.currentUser?.id ?? 'unknown';

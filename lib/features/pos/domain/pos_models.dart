@@ -126,15 +126,36 @@ class PosCartLine {
   final double? minPrice;
   final double? maxPrice;
 
+  /// المتاح في عهدة المندوب **بالوحدة الأساسية** (قطعة)، أو `null` لو مش معروف.
+  final double? availableStock;
+
+  /// كام وحدة أساسية في وحدة السطر دي (كرتونة = 12).
+  final double conversionFactor;
+
   const PosCartLine({
     required this.productId, required this.productName,
     required this.unitId, required this.unitName,
     required this.quantity, required this.unitPrice,
     this.minPrice, this.maxPrice,
+    this.availableStock, this.conversionFactor = 1,
   });
 
   String get key => '$productId::$unitId';
   double get lineTotal => quantity * unitPrice;
+
+  /// أقصى كمية مسموحة بوحدة السطر، أو `null` لو المتاح مش معروف.
+  double? get maxQuantity {
+    final double? available = availableStock;
+    if (available == null) return null;
+    final double factor = conversionFactor <= 0 ? 1 : conversionFactor;
+    return available / factor;
+  }
+
+  /// الكمية بالوحدة الأساسية — كل مقارنة مخزون لازم تعدّي من هنا.
+  double baseQuantityOf(double qty) {
+    final double factor = conversionFactor <= 0 ? 1 : conversionFactor;
+    return qty * factor;
+  }
 
   PosCartLine copyWith({double? quantity, double? unitPrice}) => PosCartLine(
     productId: productId, productName: productName,
@@ -142,6 +163,7 @@ class PosCartLine {
     quantity: quantity ?? this.quantity,
     unitPrice: unitPrice ?? this.unitPrice,
     minPrice: minPrice, maxPrice: maxPrice,
+    availableStock: availableStock, conversionFactor: conversionFactor,
   );
 
   Map<String, dynamic> toSaleItem() => {

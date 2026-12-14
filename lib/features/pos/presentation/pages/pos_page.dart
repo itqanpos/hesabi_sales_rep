@@ -20,6 +20,7 @@ import '../../domain/pos_product_filter.dart';
 import '../../domain/pos_models.dart';
 import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../../../visits/data/visits_repository.dart';
+import '../../domain/quantity_input.dart';
 import '../state/pos_cart_state.dart';
 import '../widgets/catalogue_issues_dialog.dart';
 import '../widgets/pos_actions_sheet.dart';
@@ -298,6 +299,10 @@ class _PosPageState extends State<PosPage> {
       unitPrice: price,
       minPrice: unit.effectiveMin(product.minPrice),
       maxPrice: unit.effectiveMax(product.maxPrice),
+      // المتاح في العهدة بالوحدة الأساسية، ومعامل الوحدة المختارة — بيهم
+      // تتحدد الحماية على كمية السطر.
+      availableStock: product.stockQty,
+      conversionFactor: unit.conversionFactor,
     );
 
     _searchCtrl.clear();
@@ -307,7 +312,33 @@ class _PosPageState extends State<PosPage> {
     });
   }
 
-  void _onQuantityChanged(int i, double q) => _cart.updateQuantity(i, q);
+  /// بيرجّع `false` لما الكمية تعدّي المتاح في العهدة، مع رسالة فيها المتاح
+  /// — الخانة في السطر بترجع لآخر قيمة مقبولة.
+  /// رقم الكمية بشكل مقروء: 22 مش 22.0.
+  static String _qtyText(double v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+
+  /// بيرجّع الكمية اللي اتطبّقت فعلاً.
+  ///
+  /// لو الرقم أكبر من المتاح بنثبّته على المتاح ونقول للمستخدم المتاح كام —
+  /// بدل ما الخانة ترجع لأول رقم اتكتب (كاشير يكتب 23 ويبص يلاقي 2).
+  double _onQuantityChanged(int i, double q) {
+    final PosCartLine? line = (i >= 0 && i < _cart.value.lines.length)
+        ? _cart.value.lines[i]
+        : null;
+    final double previous = line?.quantity ?? q;
+    final double? max = line?.maxQuantity;
+
+    final QuantityInput resolved =
+        resolveQuantityInput(requested: q, maxQuantity: max);
+    if (resolved.clamped && max != null) {
+      _snack('المتاح ${_qtyText(max)} ${line!.unitName} بس.');
+    }
+
+    return _cart.updateQuantity(i, resolved.applied)
+        ? resolved.applied
+        : previous;
+  }
   void _onPriceChanged(int i, double p) => _cart.updatePrice(i, p);
   void _onRemoveLine(int i) => _cart.removeLine(i);
   void _onDiscountChanged(double d) => _cart.setDiscount(d);
@@ -676,9 +707,38 @@ class _PosPageState extends State<PosPage> {
       MaterialPageRoute(builder: (_) => const PosBarcodeScannerPage()),
     );
     if (result != null && result.isNotEmpty) {
-      _searchCtrl.text = result;
-      setState(() => _searchQuery = result);
+      await _submitSearch(result);
     }
+  }
+
+  /// Enter من قارئ باركود أو من الكيبورد: الصنف بيتضاف على طول.
+  ///
+  /// المطابقة بتبقى بالباركود/الكود/الاسم زي البحث نفسه. صفر نتيجة رسالة
+  /// واضحة، وأكتر من واحدة المستخدم يختار من القائمة بدل ما نخمّن.
+  Future<void> _submitSearch(String value) async {
+    final String query = value.trim();
+    if (query.isEmpty) return;
+
+    final List<PosProduct> matches =
+        custodySearchResults(query: query, all: _allProducts, source: _catalogueSource);
+
+    if (matches.isEmpty) {
+      // بنسيب النص في الخانة: الكاشير يشوف اللي كتبه ومااتلقاش، مش خانة
+      // فاضية ورسالة عن حاجة مش باينة.
+      setState(() => _searchQuery = query);
+      _snack('الصنف مش موجود: $query');
+      return;
+    }
+
+    if (matches.length > 1) {
+      setState(() => _searchQuery = query);
+      _snack('أكتر من صنف مطابق — اختار من القائمة');
+      return;
+    }
+
+    _searchCtrl.clear();
+    setState(() => _searchQuery = '');
+    await _addProduct(matches.first);
   }
 
   void _snack(String msg) {
@@ -776,6 +836,7 @@ class _PosPageState extends State<PosPage> {
           PosSearchField(
             controller: _searchCtrl,
             onChanged: (v) => setState(() => _searchQuery = v),
+            onSubmitted: _submitSearch,
             onScannerTap: _openScanner,
             onClear: () {
               _searchCtrl.clear();

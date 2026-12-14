@@ -31,9 +31,15 @@ void main() {
   });
 
   test('the key version moved past the branch-catalogue copies', () {
+    // مش بنثبّت رقم النسخة: كل ما نرفعها (زي v4 لما الباركود دخل الكتالوج)
+    // التست ده مايقعش، بشرط إنها تفضل أحدث من v2 اللي كانت بتحمل كتالوج
+    // الفرع ونسخة مشتركة بين المندوبين.
+    final String key = PosRepository.catalogueKey('c', 'b', userId: 'rep-a');
+    final RegExpMatch? version = RegExp(r'pos\.catalogue\.v(\d+)\.').firstMatch(key);
+    expect(version, isNotNull, reason: 'المفتاح لازم يحمل رقم نسخة');
     expect(
-      PosRepository.catalogueKey('c', 'b', userId: 'rep-a'),
-      contains('v3'),
+      int.parse(version!.group(1)!),
+      greaterThan(2),
       reason: 'v2 keys held branch catalogues and one shared rep copy',
     );
   });

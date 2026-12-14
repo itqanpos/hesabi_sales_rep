@@ -62,7 +62,8 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('+ أضف').first);
+    // الخانة الأولى بعد خانة البحث هي كمية أول صنف.
+    await tester.enterText(find.byType(TextField).at(1), '1');
     await tester.pumpAndSettle();
     expect(find.text('صنف واحد · وحدة واحدة'), findsOneWidget);
 
@@ -71,11 +72,31 @@ void main() {
     expect(find.text('صنف واحد · وحدتين'), findsOneWidget);
   });
 
+  testWidgets('الخانة بتتقصّ على المتاح لما تسيبها', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    // أرز مصري متاح 12: كتابة 20 بتتقصّ لـ12 في الموديل والملخص.
+    final Finder field = find.byType(TextField).at(1);
+    await tester.enterText(field, '20');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('بس'), findsWidgets);
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(field).controller?.text, '12');
+    expect(find.textContaining('12 وحدة'), findsOneWidget);
+  });
+
   testWidgets('search narrows the list', (WidgetTester tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'زيت');
+    // أول خانة هي خانة البحث (خانات الكميات بعدها).
+    await tester.enterText(find.byType(TextField).first, 'زيت');
     await tester.pumpAndSettle();
 
     expect(find.text('زيت عافية 1 لتر'), findsOneWidget);

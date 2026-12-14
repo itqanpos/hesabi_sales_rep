@@ -455,15 +455,31 @@ class _StepperState extends State<_Stepper> {
   @override
   void initState() {
     super.initState();
-    // أول ما الخانة تتفتح النص كله بيتحدد، فكتابة رقم بتستبدل القديم.
-    _focus.addListener(() {
-      if (_focus.hasFocus) {
-        _ctrl.selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: _ctrl.text.length,
-        );
-      }
-    });
+    _focus.addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() {
+    if (_focus.hasFocus) {
+      // أول ما الخانة تتفتح النص كله بيتحدد، فكتابة رقم بتستبدل القديم.
+      _ctrl.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _ctrl.text.length,
+      );
+      return;
+    }
+    // والخروج من الخانة: النص لازم يطابق الكمية الفعلية. لو المستخدم كتب أكتر
+    // من المتاح، الأب قصّها (وطلّع رسالة بالمتاح) — من غير المزامنة دي الخانة
+    // كانت تفضل مكتوب فيها الرقم الكبير والملخص بيقول حاجة تانية.
+    _syncTextToQuantity();
+  }
+
+  void _syncTextToQuantity() {
+    final String synced = _text(widget.quantity);
+    if (_ctrl.text == synced) return;
+    _ctrl.value = TextEditingValue(
+      text: synced,
+      selection: TextSelection.collapsed(offset: synced.length),
+    );
   }
 
   @override
@@ -471,7 +487,7 @@ class _StepperState extends State<_Stepper> {
     super.didUpdateWidget(oldWidget);
     // مزامنة الرقم لما يتغيّر من بره (+/− أو سقف المتاح) وإحنا مش بنكتب.
     if (!_focus.hasFocus && widget.quantity != oldWidget.quantity) {
-      _ctrl.text = _text(widget.quantity);
+      _syncTextToQuantity();
     }
   }
 

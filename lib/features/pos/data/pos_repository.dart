@@ -12,6 +12,7 @@ import '../../sales/domain/sales_models.dart';
 import '../../sales/data/local_invoices_repository.dart';
 import '../../sales/domain/local_invoice.dart';
 import '../domain/pos_models.dart';
+import '../domain/sale_payload.dart';
 import 'balance_payment_queue.dart';
 
 /// What a completed sale left behind.
@@ -248,14 +249,17 @@ class PosRepository {
     final Map<String, Object?> saleParams = <String, Object?>{
       'p_company_id': companyId,
       'p_client_uuid': clientUuid,
-      'p_payload': <String, Object?>{
-        'customer_id': customerId,
-        'items': lines.map((l) => l.toSaleItem()).toList(),
-        'payment_method': primaryMethod,
-        'paid_amount': appliedToSale, // لا يتجاوز saleTotal
-        'discount': discount,
-        'notes': notes,
-      },
+      'p_payload': buildRepSalePayload(
+        customerId: customerId,
+        items: lines.map((l) => l.toSaleItem()).toList(),
+        payments: <PaymentEntryLeg>[
+          for (final PaymentEntry p in payments)
+            PaymentEntryLeg(method: p.method, amount: p.amount),
+        ],
+        paidAmount: appliedToSale, // لا يتجاوز saleTotal
+        discount: discount,
+        notes: notes,
+      ),
     };
 
     final OperationQueue queue = await OfflineQueue.instance();

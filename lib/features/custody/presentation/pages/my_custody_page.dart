@@ -104,6 +104,10 @@ class _View extends ConsumerWidget {
                 ),
               );
               if (sent == true) {
+                // القائمة بتتقرا من نسخة الجهاز لما الشبكة تقطع، فلازم
+                // النسخة القديمة تتشال بعد طلب جديد.
+                final SnapshotCache cache = await LocalSnapshots.instance();
+                await cache.clear('custody.requests.$companyId');
                 ref.invalidate(myStockRequestsProvider(companyId));
               }
             },

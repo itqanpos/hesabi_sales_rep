@@ -54,9 +54,19 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
       _quantities.values.fold<double>(0, (double sum, double q) => sum + q);
 
   void _bump(WarehouseStockItem item, double delta) {
+    final double current = _quantities[item.productId] ?? 0;
+    final double next = current + delta;
+    // الطلب مش بيخصم من المخزن، بس طلب كمية أكبر من المتاح مستحيل يوافق
+    // عليه المدير بعدين (`custody_transfer_stock` هيفشل)، فبنمنعه هنا.
+    if (delta > 0 && next > item.quantityOnHand) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+          'المتاح من «${item.productName}» ${_fmt(item.quantityOnHand)} بس.',
+        ),
+      ));
+      return;
+    }
     setState(() {
-      final double current = _quantities[item.productId] ?? 0;
-      final double next = current + delta;
       if (next <= 0) {
         _quantities.remove(item.productId);
         _chosen.remove(item.productId);
@@ -69,6 +79,21 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
 
   Future<void> _submit() async {
     if (_quantities.isEmpty || _submitting) return;
+    // فحص أخير: السطر ممكن يكون اتضاف قبل ما أرصدة المخزن تتحدّث، أو المتاح
+    // نقص من جهاز تاني. `create_stock_request` مش بيفحص المتاح بالتصميم.
+    for (final MapEntry<String, double> line in _quantities.entries) {
+      final WarehouseStockItem? item = _chosen[line.key];
+      if (item == null) continue;
+      if (line.value > item.quantityOnHand) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+            'المتاح من «${item.productName}» ${_fmt(item.quantityOnHand)} بس، '
+            'وإنت طالب ${_fmt(line.value)}. عدّل الكمية قبل الإرسال.',
+          ),
+        ));
+        return;
+      }
+    }
     setState(() => _submitting = true);
     try {
       final List<Map<String, Object?>> items = _quantities.entries
@@ -273,7 +298,7 @@ class _StockRow extends StatelessWidget {
             _Stepper(
               quantity: quantity,
               onMinus: () => onBump(-1),
-              onPlus: () => onBump(1),
+              onPlus: quantity >= item.quantityOnHand ? null : () => onBump(1),
             )
           else
             OutlinedButton(
@@ -343,7 +368,9 @@ class _Stepper extends StatelessWidget {
 
   final double quantity;
   final VoidCallback onMinus;
-  final VoidCallback onPlus;
+
+  /// `null` لما الكمية توصل للمتاح: الزرار بيتقفل بدل ما يرفض بصوت.
+  final VoidCallback? onPlus;
 
   @override
   Widget build(BuildContext context) {
@@ -373,7 +400,7 @@ class _Stepper extends StatelessWidget {
           IconButton(
             onPressed: onPlus,
             icon: const Icon(Icons.add, size: 16),
-            color: _R.primary,
+            color: onPlus == null ? _R.textSecondary : _R.primary,
             visualDensity: VisualDensity.compact,
             tooltip: 'زوّد الكمية',
           ),

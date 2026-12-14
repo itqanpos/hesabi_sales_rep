@@ -1,0 +1,458 @@
+// lib/features/custody/presentation/pages/stock_request_page.dart
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/local/snapshot_cache.dart';
+import '../../../../core/utils/arabic_count.dart';
+import '../../data/custody_repository.dart' show translateCustodyError;
+import '../../domain/entities/stock_item.dart';
+import '../providers/custody_providers.dart';
+
+/// ألوان الشاشة زي التصميم المعتمد.
+abstract final class _R {
+  static const Color primary = Color(0xFF2F5BEA);
+  static const Color bg = Color(0xFFF7F8FA);
+  static const Color border = Color(0xFFE3E6EC);
+  static const Color text = Color(0xFF1A1D23);
+  static const Color textSecondary = Color(0xFF6B7280);
+  static const Color available = Color(0xFF0F8A4C);
+  static const Color availableBg = Color(0xFFE6F5EC);
+}
+
+/// صفحة «طلب بضاعة» للمندوب.
+///
+/// المندوب بيدور بالاسم أو الكود أو الباركود، بيزوّد الكمية بزرار + و−،
+/// وبيشوف المتاح في المخزن الرئيسي قبل ما يطلب. الإرسال بيروح كطلب بانتظار
+/// موافقة المدير — المندوب ما بيسحبش بضاعة بنفسه.
+class StockRequestPage extends ConsumerStatefulWidget {
+  const StockRequestPage({super.key, required this.companyId});
+
+  final String companyId;
+
+  @override
+  ConsumerState<StockRequestPage> createState() => _StockRequestPageState();
+}
+
+class _StockRequestPageState extends ConsumerState<StockRequestPage> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  final Map<String, double> _quantities = <String, double>{};
+  final Map<String, WarehouseStockItem> _chosen = <String, WarehouseStockItem>{};
+
+  String _query = '';
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  int get _lines => _quantities.length;
+
+  double get _units =>
+      _quantities.values.fold<double>(0, (double sum, double q) => sum + q);
+
+  void _bump(WarehouseStockItem item, double delta) {
+    setState(() {
+      final double current = _quantities[item.productId] ?? 0;
+      final double next = current + delta;
+      if (next <= 0) {
+        _quantities.remove(item.productId);
+        _chosen.remove(item.productId);
+        return;
+      }
+      _quantities[item.productId] = next;
+      _chosen[item.productId] = item;
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_quantities.isEmpty || _submitting) return;
+    setState(() => _submitting = true);
+    try {
+      final List<Map<String, Object?>> items = _quantities.entries
+          .map((MapEntry<String, double> e) => <String, Object?>{
+                'product_id': e.key,
+                'quantity': e.value,
+              })
+          .toList();
+      await ref
+          .read(custodyRepositoryProvider)
+          .createStockRequest(companyId: widget.companyId, items: items);
+      if (!mounted) return;
+      Navigator.pop(context, true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إرسال الطلب، بانتظار موافقة المدير')),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(translateCustodyError(error))),
+      );
+    }
+  }
+
+  List<WarehouseStockItem> _visible(List<WarehouseStockItem> all) {
+    final String q = _query.trim().toLowerCase();
+    if (q.isEmpty) return all;
+    return all.where((WarehouseStockItem item) {
+      return item.productName.toLowerCase().contains(q) ||
+          (item.sku ?? '').toLowerCase().contains(q);
+    }).toList();
+  }
+
+  /// «الأكثر طلبًا عندك»: أعلى ثلاثة أصناف متاحة في المخزن الرئيسي.
+  List<WarehouseStockItem> _suggestions(List<WarehouseStockItem> all) {
+    final List<WarehouseStockItem> sorted = List<WarehouseStockItem>.of(all)
+      ..sort((WarehouseStockItem a, WarehouseStockItem b) =>
+          b.quantityOnHand.compareTo(a.quantityOnHand));
+    return sorted.take(3).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AsyncValue<CachedResult<List<WarehouseStockItem>>> stock =
+        ref.watch(mainWarehouseStockForRepProvider(widget.companyId));
+
+    return Scaffold(
+      backgroundColor: _R.bg,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        iconTheme: const IconThemeData(color: _R.text),
+        title: const Text(
+          'طلب بضاعة',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        centerTitle: true,
+      ),
+      body: stock.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (Object e, StackTrace _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              translateCustodyError(e),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _R.textSecondary),
+            ),
+          ),
+        ),
+        data: (CachedResult<List<WarehouseStockItem>> result) {
+          final List<WarehouseStockItem> all = result.data;
+          final List<WarehouseStockItem> visible = _visible(all);
+          final List<WarehouseStockItem> suggestions = _suggestions(all);
+
+          return Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (String v) => setState(() => _query = v),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'ابحث بالاسم أو امسح الباركود',
+                    prefixIcon: const Icon(Icons.qr_code_scanner, size: 20),
+                    suffixIcon: const Icon(Icons.search, size: 20),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: _R.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: _R.border),
+                    ),
+                  ),
+                ),
+              ),
+              if (_query.trim().isEmpty && suggestions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          'الأكثر طلبًا عندك',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: _R.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        height: 34,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: suggestions.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(width: 8),
+                          itemBuilder: (BuildContext _, int i) {
+                            final WarehouseStockItem item = suggestions[i];
+                            return ActionChip(
+                              label: Text(item.productName,
+                                  style: const TextStyle(fontSize: 12)),
+                              onPressed: () {
+                                _searchCtrl.text = item.productName;
+                                setState(() => _query = item.productName);
+                              },
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(color: _R.border),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: visible.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'مفيش صنف بالاسم ده',
+                          style: TextStyle(color: _R.textSecondary),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                        itemCount: visible.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (BuildContext _, int i) => _StockRow(
+                          item: visible[i],
+                          quantity: _quantities[visible[i].productId] ?? 0,
+                          onBump: (double delta) => _bump(visible[i], delta),
+                        ),
+                      ),
+              ),
+              _BottomBar(
+                lines: _lines,
+                units: _units,
+                busy: _submitting,
+                onSubmit: _submit,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _StockRow extends StatelessWidget {
+  const _StockRow({
+    required this.item,
+    required this.quantity,
+    required this.onBump,
+  });
+
+  final WarehouseStockItem item;
+  final double quantity;
+  final ValueChanged<double> onBump;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _R.border),
+      ),
+      child: Row(
+        children: <Widget>[
+          if (quantity > 0)
+            _Stepper(
+              quantity: quantity,
+              onMinus: () => onBump(-1),
+              onPlus: () => onBump(1),
+            )
+          else
+            OutlinedButton(
+              onPressed: () => onBump(1),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: _R.primary),
+                foregroundColor: _R.primary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text('+ أضف'),
+            ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                Text(
+                  item.productName,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: _R.text,
+                  ),
+                ),
+                if (item.unitName != null)
+                  Text(
+                    item.unitName!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: _R.textSecondary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: _R.availableBg,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'المتاح ${_fmt(item.quantityOnHand)}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: _R.available,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.quantity,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  final double quantity;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _R.primary.withAlpha(14),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          IconButton(
+            onPressed: onMinus,
+            icon: const Icon(Icons.remove, size: 16),
+            color: _R.primary,
+            visualDensity: VisualDensity.compact,
+            tooltip: 'قلّل الكمية',
+          ),
+          Text(
+            _fmt(quantity),
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: _R.primary,
+            ),
+          ),
+          IconButton(
+            onPressed: onPlus,
+            icon: const Icon(Icons.add, size: 16),
+            color: _R.primary,
+            visualDensity: VisualDensity.compact,
+            tooltip: 'زوّد الكمية',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({
+    required this.lines,
+    required this.units,
+    required this.busy,
+    required this.onSubmit,
+  });
+
+  final int lines;
+  final double units;
+  final bool busy;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: _R.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    '${arabicCount(lines, ArabicNoun.product)} · '
+                    '${arabicQuantity(units, ArabicNoun.unit)}',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: _R.text,
+                    ),
+                  ),
+                  const Text(
+                    'آخر طلب: النهاردة',
+                    style: TextStyle(fontSize: 11, color: _R.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            FilledButton.icon(
+              onPressed: lines == 0 || busy ? null : onSubmit,
+              icon: busy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send, size: 18),
+              label: const Text('إرسال الطلب'),
+              style: FilledButton.styleFrom(
+                backgroundColor: _R.primary,
+                minimumSize: const Size(150, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _fmt(double value) =>
+    value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toString();

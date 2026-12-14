@@ -16,7 +16,7 @@ import '../../domain/entities/stock_item.dart';
 import '../../domain/entities/stock_request.dart';
 import '../../domain/entities/custody_ledger_entry.dart';
 import '../providers/custody_providers.dart';
-import '../widgets/create_stock_request_dialog.dart';
+import 'stock_request_page.dart';
 import '../../../../core/errors/user_message.dart';
 
 class MyCustodyPage extends ConsumerWidget {
@@ -95,7 +95,18 @@ class _View extends ConsumerWidget {
           _DrawerSection(companyId: companyId),
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: () => showDialog(context: context, builder: (_) => CreateStockRequestDialog(companyId: companyId)),
+            // صفحة كاملة بدل الديالوج: قايمة الأصناف بالكميات والبحث محتاجة
+            // مساحة، والديالوج كان بيحشرها في مربع 400 بكسل.
+            onPressed: () async {
+              final bool? sent = await Navigator.of(context).push<bool>(
+                MaterialPageRoute<bool>(
+                  builder: (_) => StockRequestPage(companyId: companyId),
+                ),
+              );
+              if (sent == true) {
+                ref.invalidate(myStockRequestsProvider(companyId));
+              }
+            },
             icon: const Icon(Icons.add_shopping_cart),
             label: const Text('طلب توريد بضاعة جديدة'),
           ),

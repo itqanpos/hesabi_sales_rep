@@ -1,16 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
+import '../../../../core/session/rep_context.dart';
 import '../../data/returns_repository.dart';
 import '../../domain/return_models.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
 import '../../../../core/errors/user_message.dart';
 
-class NewReturnSheet extends StatefulWidget {
+class NewReturnSheet extends ConsumerStatefulWidget {
   final String companyId;
   final ReturnsRepository repo;
   final ReturnableSale? initialSale;
@@ -24,12 +26,12 @@ class NewReturnSheet extends StatefulWidget {
   });
 
   @override
-  State<NewReturnSheet> createState() => _NewReturnSheetState();
+  ConsumerState<NewReturnSheet> createState() => _NewReturnSheetState();
 }
 
 enum _Mode { picker, linked, free }
 
-class _NewReturnSheetState extends State<NewReturnSheet> {
+class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
   _Mode _mode = _Mode.picker;
   bool _saving = false;
 
@@ -252,8 +254,12 @@ class _NewReturnSheetState extends State<NewReturnSheet> {
       _searchingQuery = q;
     });
     try {
+      // الفرع من سياق المندوب — كتالوج نقطة البيع بياخده بارامتر.
+      final String branchId =
+          ref.read(repContextProvider).valueOrNull?.branchId ?? '';
       final list = await widget.repo.searchFreeReturnProducts(
         companyId: widget.companyId,
+        branchId: branchId,
         query: q,
         limit: 60,
       );

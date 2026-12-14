@@ -199,3 +199,41 @@ const kReturnReasons = <String>[
   'انتهاء الصلاحية',
   'أخرى',
 ];
+
+/// فلترة منتجات «المرتجع الحر» بعد ما تيجي من كتالوج نقطة البيع.
+///
+/// بتطابق الاسم **أو** الباركود **أو** الـSKU — البحث بالباركود لازم يلاقي
+/// الصنف زي شاشة البيع بالظبط. المطابقة مش حساسة لحالة الحروف، والباركود
+/// والـSKU بيتطابقوا بالكامل الأول وبعدين بالاحتواء.
+List<FreeReturnProduct> filterFreeReturnProducts(
+  List<Map<String, dynamic>> rows, {
+  String query = '',
+  int limit = 60,
+}) {
+  final String q = query.trim().toLowerCase();
+
+  bool matches(Map<String, dynamic> row) {
+    if (q.isEmpty) return true;
+    final String name = (row['product_name'] as String? ?? '').toLowerCase();
+    final String barcode = (row['barcode'] as String? ?? '').toLowerCase();
+    final String sku = (row['sku'] as String? ?? '').toLowerCase();
+    return name.contains(q) || barcode == q || sku == q ||
+        barcode.contains(q) || sku.contains(q);
+  }
+
+  final List<FreeReturnProduct> out = <FreeReturnProduct>[];
+  for (final Map<String, dynamic> row in rows) {
+    if (!matches(row)) continue;
+    final String? id = row['product_id'] as String?;
+    if (id == null || id.isEmpty) continue;
+    out.add(FreeReturnProduct(
+      id: id,
+      name: (row['product_name'] as String?) ?? '',
+      unitId: row['default_unit_id'] as String?,
+      unitName: (row['default_unit_name'] as String?) ?? '',
+      price: (row['default_price'] as num?)?.toDouble() ?? 0,
+    ));
+    if (out.length >= limit) break;
+  }
+  return out;
+}

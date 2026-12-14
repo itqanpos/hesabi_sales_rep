@@ -341,7 +341,16 @@ class _PosPageState extends State<PosPage> {
   }
   void _onPriceChanged(int i, double p) => _cart.updatePrice(i, p);
   void _onRemoveLine(int i) => _cart.removeLine(i);
-  void _onDiscountChanged(double d) => _cart.setDiscount(d);
+  void _onDiscountChanged(double d) {
+    final double applied = _cart.setDiscount(d);
+    // الخصم فوق السقف بيتقص — لازم الكاشير يشوف ده، مش يتفاجئ بالصافي.
+    if (applied != d) {
+      _snack(
+        'الحد الأقصى للخصم ${_qtyText(applied)} ج.م '
+        '(50% من إجمالي السلة).',
+      );
+    }
+  }
 
   void _onClearCart() {
     showDialog(

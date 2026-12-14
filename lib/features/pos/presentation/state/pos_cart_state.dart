@@ -144,11 +144,19 @@ class PosCartController extends ValueNotifier<PosCartState> {
         : value.copyWith(customer: customer);
   }
 
-  void setDiscount(double discount) {
-    final max = value.subtotal * 0.5;
-    value = value.copyWith(
-      discount: discount < 0 ? 0 : (discount > max ? max : discount),
-    );
+  /// أقصى خصم مسموح: نص إجمالي السلة.
+  double get discountCap => value.subtotal * 0.5;
+
+  /// بيحط الخصم ويرجّع اللي اتطبّق فعلاً.
+  ///
+  /// لو المطلوب أكبر من السقف بيرجع السقف — والواجهة لازم تقول للكاشير إن
+  /// الخصم اتقص، مش تبهبدل الرقم في الخانة بصمت.
+  double setDiscount(double discount) {
+    final double max = discountCap;
+    final double applied =
+        discount < 0 ? 0 : (discount > max ? max : discount);
+    value = value.copyWith(discount: applied);
+    return applied;
   }
 
   void clear() => value = const PosCartState();

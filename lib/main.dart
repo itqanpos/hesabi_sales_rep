@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/config/app_config.dart';
+import 'core/push/push_service.dart';
 import 'core/routing/app_router.dart';
 import 'core/telemetry/telemetry.dart';
 import 'core/network/offline_queue.dart';
@@ -41,6 +42,20 @@ Future<void> main() async {
       return Telemetry.registerDevice();
     }
   }));
+
+  // الإشعارات: تسجيل الجهاز بهدوء بعد الدخول (أو لو الجلسة محفوظة)، من غير
+  // أي برومبت — البرومبت في كارت صفحة الإشعارات.
+  final PushService push = PushService(Supabase.instance.client);
+  if (Supabase.instance.client.auth.currentUser != null) {
+    unawaited(push.registerIfPermitted());
+  }
+  Supabase.instance.client.auth.onAuthStateChange.listen((
+    AuthState state,
+  ) {
+    if (state.event == AuthChangeEvent.signedIn) {
+      unawaited(push.registerIfPermitted());
+    }
+  });
 
   // الربط بعد الإنشاء: المراقب بيقرا المسار الحالي من الراوتر وقت التنقّل.
   telemetryRouteObserver.attachRouter(appRouter);

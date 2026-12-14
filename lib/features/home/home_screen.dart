@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/push/push_service.dart';
 import '../../core/local/master_data_warmup.dart';
 import '../notifications/presentation/widgets/notifications_bell.dart';
 
@@ -253,7 +254,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _logout() async {
-    await Supabase.instance.client.auth.signOut();
+    // قبل الخروج: الجهاز المشترك مايفضلش يستقبل إشعارات الحساب اللي خرج.
+      await PushService(Supabase.instance.client).unregisterCurrentToken();
+      await Supabase.instance.client.auth.signOut();
     if (mounted) context.go('/login');
   }
 

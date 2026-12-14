@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/push/push_service.dart';
 import '../../../sales/data/invoice_settings_repository.dart';
 import '../../../sales/presentation/widgets/bluetooth_printer_service.dart';
 import '../../../sales/presentation/widgets/direct_invoice_printer.dart';
@@ -805,6 +806,8 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     if (ok == true) {
+      // قبل الخروج: الجهاز المشترك مايفضلش يستقبل إشعارات الحساب اللي خرج.
+      await PushService(Supabase.instance.client).unregisterCurrentToken();
       await Supabase.instance.client.auth.signOut();
       if (mounted) {
         Navigator.of(context)

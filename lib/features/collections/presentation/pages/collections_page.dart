@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/local/snapshot_cache.dart';
 import '../../data/collections_repository.dart';
 import '../../domain/collection_models.dart';
+import '../../../visits/data/visits_repository.dart';
 import '../widgets/new_payment_sheet.dart';
 import '../../../../core/errors/user_message.dart';
 
@@ -17,11 +18,19 @@ class CollectionsPage extends StatefulWidget {
   /// اختبارات بس: مستودع بيرد بدل العميل الحي.
   final CollectionsRepository? repository;
 
+  /// لو الشاشة اتفتحت من زيارة: الدفعة اللي هتتعمل هتتربط بالزيارة دي.
+  final String? visitId;
+
+  /// العميل اللي الزيارة بتاعته، بيتحدد في شيت الدفعة على طول.
+  final String? initialCustomerId;
+
   const CollectionsPage({
     super.key,
     required this.companyId,
     required this.salesRepId,
     this.repository,
+    this.visitId,
+    this.initialCustomerId,
   });
 
   @override
@@ -95,16 +104,34 @@ class _CollectionsPageState extends State<CollectionsPage> {
   double get _total => _entries.fold(0.0, (s, e) => s + (e.amount));
 
   Future<void> _openNewPayment() async {
-    final saved = await showModalBottomSheet<bool>(
+    final PaymentCreationResult? result =
+        await showModalBottomSheet<PaymentCreationResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => NewPaymentSheet(
         companyId: widget.companyId,
         repo: _repo,
+        initialCustomerId: widget.initialCustomerId,
       ),
     );
-    if (saved == true) _load();
+    if (result == null) return;
+
+    final String? visitId = widget.visitId;
+    if (visitId != null && result.paymentId != null) {
+      await _attachVisitPayment(visitId, result.paymentId!);
+    }
+    await _load();
+  }
+
+  /// ربط الإيصال بالزيارة اللي الشاشة اتفتحت منها. best-effort.
+  Future<void> _attachVisitPayment(String visitId, String paymentId) async {
+    try {
+      await VisitsRepository(Supabase.instance.client)
+          .attachResult(visitId: visitId, paymentId: paymentId);
+    } catch (_) {
+      // الربط مش حرج: الإيصال محفوظ، والزيارة مسجلة بنتيجتها.
+    }
   }
 
   @override

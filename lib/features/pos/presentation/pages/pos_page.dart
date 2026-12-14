@@ -19,6 +19,7 @@ import '../../domain/cart_catalogue_guard.dart';
 import '../../domain/pos_product_filter.dart';
 import '../../domain/pos_models.dart';
 import '../../../customers/presentation/widgets/customer_balance_label.dart';
+import '../../../visits/data/visits_repository.dart';
 import '../state/pos_cart_state.dart';
 import '../widgets/catalogue_issues_dialog.dart';
 import '../widgets/pos_actions_sheet.dart';
@@ -39,11 +40,20 @@ class PosPage extends StatefulWidget {
   final String branchId;
   final String? branchName;
 
+  /// لو الشاشة اتفتحت من زيارة في تطبيق المندوب: الفاتورة اللي هتتعمل
+  /// هتتربط بالزيارة دي.
+  final String? visitId;
+
+  /// العميل اللي الزيارة بتاعته، بيتحط في السلة على طول.
+  final String? initialCustomerId;
+
   const PosPage({
     super.key,
     required this.companyId,
     required this.branchId,
     this.branchName,
+    this.visitId,
+    this.initialCustomerId,
   });
 
   @override
@@ -242,6 +252,7 @@ class _PosPageState extends State<PosPage> {
         _catalogueSource = source;
         _loading = false;
       });
+      _preselectVisitCustomer();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -324,6 +335,33 @@ class _PosPageState extends State<PosPage> {
     );
   }
 
+  /// العميل اللي جاي من زيارة بيتحط في السلة، فالمندوب يبدأ يضيف أصناف على
+  /// طول بدل ما يدور على العميل تاني.
+  void _preselectVisitCustomer() {
+    final String? id = widget.initialCustomerId;
+    if (id == null) return;
+    if (_cart.state.customer?.id == id) return;
+    for (final PosCustomer c in _customers) {
+      if (c.id == id) {
+        _cart.setCustomer(c);
+        return;
+      }
+    }
+  }
+
+  /// ربط الفاتورة بالزيارة اللي الشاشة اتفتحت منها. best-effort: لو فشل
+  /// الربط الفاتورة نفسها زي ما هي.
+  Future<void> _attachVisit(String saleId) async {
+    final String? visitId = widget.visitId;
+    if (visitId == null) return;
+    try {
+      await VisitsRepository(Supabase.instance.client)
+          .attachResult(visitId: visitId, saleId: saleId);
+    } catch (_) {
+      // الربط مش حرج: الزيارة محفوظة، والسجل بيوريك النتيجة.
+    }
+  }
+
   // ⬇️ حفظ حالة السلة قبل التفريغ لاستخدامها في الطباعة
   Future<void> _openPayment() async {
     final cartBeforeClear = _cart.state;
@@ -351,6 +389,9 @@ class _PosPageState extends State<PosPage> {
     );
     if (result != null) {
       _cart.clear();
+      if (widget.visitId != null && !result.isPending && result.saleId.isNotEmpty) {
+        unawaited(_attachVisit(result.saleId));
+      }
       // أي دفعة زيادة قديمة لسه مش متسجلة على الخادم بتتحاول تاني دلوقتي.
       unawaited(BalancePaymentQueue.instance.flush());
       // الإيصال لازم يعرض كل اللي اتقبض، مش الجزء اللي على الفاتورة بس:

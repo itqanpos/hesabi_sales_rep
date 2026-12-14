@@ -90,6 +90,9 @@ final appRouter = GoRouter(
         builder: (ctx, extra) => PosPage(
           companyId: ctx.companyId,
           branchId: ctx.branchId ?? '',
+          // لو الشاشة اتفتحت من زيارة: العميل جاهز والزيارة هتتربط بالفاتورة.
+          visitId: extra?['visitId'] as String?,
+          initialCustomerId: extra?['customerId'] as String?,
         ),
       ),
     ),
@@ -113,9 +116,12 @@ final appRouter = GoRouter(
       path: '/collections',
       builder: (context, state) => RepContextPage(
         extra: state.extra as Map<String, dynamic>?,
-        builder: (ctx, _) => CollectionsPage(
+        builder: (ctx, extra) => CollectionsPage(
           companyId: ctx.companyId,
           salesRepId: ctx.salesRepId!,
+          // لو الشاشة اتفتحت من زيارة: العميل جاهز والإيصال هيتنسب للزيارة.
+          visitId: extra?['visitId'] as String?,
+          initialCustomerId: extra?['customerId'] as String?,
         ),
       ),
     ),

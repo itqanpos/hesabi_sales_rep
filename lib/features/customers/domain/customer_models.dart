@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import '../../../core/time/company_time.dart';
 
 class CustomerSummary {
   final String id;
@@ -117,12 +118,12 @@ String fmtMoney(double v) {
   return '${f.format(v)} ج.م';
 }
 
-String fmtDate(DateTime d) => DateFormat('yyyy/MM/dd', 'en').format(d);
+String fmtDate(DateTime d) => DateFormat('yyyy/MM/dd', 'en').format(CompanyTime.of(d));
 
 /// الكشف بيرجّع التوقيت UTC، ولو عرضناه زي ما هو بيبان فرق ساعات عن ساعة
 /// الجهاز (فاتورة الساعة 11:42 كانت بتتعرض 09:42). بنحوّله لتوقيت الجهاز.
 String fmtDateTime(DateTime d) =>
-    DateFormat('yyyy/MM/dd HH:mm', 'en').format(d.toLocal());
+    DateFormat('yyyy/MM/dd HH:mm', 'en').format(CompanyTime.of(d));
 
 /// الرصيد اللي كان على العميل قبل [before] بالظبط: بنجمع تأثير كل سطر قبله،
 /// وبنستبعد المستند نفسه بالـid عشان مايتحسبش في رصيده السابق.

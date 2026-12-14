@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../../../../core/time/company_time.dart';
 
 import '../../../sales/data/invoice_settings_repository.dart';
 import '../../domain/customer_models.dart';
@@ -215,7 +216,7 @@ class StatementPdfBuilder {
     ];
 
     for (final entry in entries) {
-      final dateStr = DateFormat('yyyy/MM/dd', 'en').format(entry.date.toLocal());
+      final dateStr = DateFormat('yyyy/MM/dd', 'en').format(CompanyTime.of(entry.date));
       final isSale = entry.isSale;
       final desc = isSale ? 'فاتورة #${entry.refNumber ?? ''}' : 'دفعة ${entry.methodLabel}';
 

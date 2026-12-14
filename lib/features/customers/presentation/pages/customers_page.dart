@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';          // ⬅️ السطر المضاف
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/time/company_time.dart';
 
 import '../../data/customers_repository.dart';
 import '../../domain/customer_models.dart';
@@ -450,5 +451,5 @@ String fmtMoney(double v) {
   return '${f.format(v)} ج.م';
 }
 
-String fmtDate(DateTime d) => DateFormat('yyyy/MM/dd', 'en').format(d);
-String fmtDateTime(DateTime d) => DateFormat('yyyy/MM/dd HH:mm', 'en').format(d);
+String fmtDate(DateTime d) => DateFormat('yyyy/MM/dd', 'en').format(CompanyTime.of(d));
+String fmtDateTime(DateTime d) => DateFormat('yyyy/MM/dd HH:mm', 'en').format(CompanyTime.of(d));

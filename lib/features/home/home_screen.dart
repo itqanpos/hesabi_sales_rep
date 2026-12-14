@@ -81,21 +81,31 @@ class _HomeScreenState extends State<HomeScreen> {
       _userName =
           user.userMetadata?['full_name'] as String? ?? user.email ?? '';
 
-      final memberships = await client
-          .from('company_members')
-          .select('company_id, role, companies(name)')
-          .eq('user_id', user.id)
-          .eq('is_active', true);
+      final memberships = await _fetchMemberships(client, user.id);
 
-      if ((memberships as List).isEmpty) {
-        setState(() {
-          _error = 'لا توجد شركة نشطة لهذا الحساب';
-          _loading = false;
-        });
-        return;
+      if (memberships.isEmpty) {
+        // جلسة محفوظة وتوكنها بايت: الطلب بيرجع صفر صفوف من غير أي خطأ
+        // (RLS بتمنع الكل)، فالشاشة كانت بتقول «لا توجد شركة نشطة» غلط.
+        // بنجدد التوكن ونحاول تاني مرة واحدة قبل ما نعلن المشكلة.
+        await _refreshSessionQuietly(client);
+        final List<dynamic> retry = await _fetchMemberships(client, user.id);
+        if (retry.isEmpty) {
+          if (client.auth.currentSession == null) {
+            await client.auth.signOut();
+            if (mounted) context.go('/login');
+            return;
+          }
+          setState(() {
+            _error = 'مش لاقيين شركة مرتبطة بالحساب. جرّب «إعادة المحاولة»، '
+                'ولو فضلت المشكلة سجّل خروج وادخل تاني.';
+            _loading = false;
+          });
+          return;
+        }
+        _memberships = retry.cast<Map<String, dynamic>>();
+      } else {
+        _memberships = memberships.cast<Map<String, dynamic>>();
       }
-
-      _memberships = memberships.cast<Map<String, dynamic>>();
       final first = _memberships.first;
       _selectedCompanyId = first['company_id'] as String;
       _selectedRole = first['role'] as String?;
@@ -110,6 +120,23 @@ class _HomeScreenState extends State<HomeScreen> {
           _loading = false;
         });
       }
+    }
+  }
+
+  Future<List<dynamic>> _fetchMemberships(
+      SupabaseClient client, String userId) async {
+    return await client
+        .from('company_members')
+        .select('company_id, role, companies(name)')
+        .eq('user_id', userId)
+        .eq('is_active', true);
+  }
+
+  Future<void> _refreshSessionQuietly(SupabaseClient client) async {
+    try {
+      await client.auth.refreshSession();
+    } catch (_) {
+      // فشل التجديد مش مشكلة هنا، اللي بعده هو اللي هيقول.
     }
   }
 

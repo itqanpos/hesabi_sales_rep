@@ -12,6 +12,7 @@ Future<VisitCustomer?> showVisitCustomerPicker(
   required String companyId,
   required VisitsRepository repo,
   String title = 'اختيار عميل',
+  Set<String> plannedCustomerIds = const <String>{},
 }) {
   return showModalBottomSheet<VisitCustomer?>(
     context: context,
@@ -21,6 +22,7 @@ Future<VisitCustomer?> showVisitCustomerPicker(
       companyId: companyId,
       repo: repo,
       title: title,
+      plannedCustomerIds: plannedCustomerIds,
     ),
   );
 }
@@ -30,10 +32,15 @@ class _VisitCustomerPicker extends StatefulWidget {
   final VisitsRepository repo;
   final String title;
 
+  /// عملاء موجودين بالفعل في خطة النهاردة — بيتعلموا وبيتعطلوا
+  /// بدل ما المندوب يضيفهم تاني وياخد خطأ من السيرفر.
+  final Set<String> plannedCustomerIds;
+
   const _VisitCustomerPicker({
     required this.companyId,
     required this.repo,
     required this.title,
+    this.plannedCustomerIds = const <String>{},
   });
 
   @override
@@ -134,7 +141,8 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
             Expanded(
               child: _loading
                   ? const Center(
-                      child: CircularProgressIndicator(color: Color(0xFF00897B)))
+                      child:
+                          CircularProgressIndicator(color: Color(0xFF00897B)))
                   : _list.isEmpty
                       ? const Center(
                           child: Text('لا يوجد عملاء',
@@ -145,22 +153,62 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
                           separatorBuilder: (_, __) => const Divider(height: 1),
                           itemBuilder: (_, int i) {
                             final VisitCustomer c = _list[i];
-                            return ListTile(
-                              onTap: () => Navigator.pop(context, c),
-                              title: Text(c.name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700)),
-                              subtitle: c.phone != null
-                                  ? Text(c.phone!)
-                                  : null,
-                              trailing: c.balance > 0
-                                  ? Text(
-                                      '${formatVisitMoney(c.balance)} ج',
-                                      style: const TextStyle(
-                                          color: Color(0xFFC62828),
-                                          fontWeight: FontWeight.w700),
-                                    )
-                                  : null,
+                            final bool planned =
+                                widget.plannedCustomerIds.contains(c.id);
+                            return Material(
+                              color: Colors.transparent,
+                              child: ListTile(
+                                enabled: !planned,
+                                onTap: planned
+                                    ? null
+                                    : () => Navigator.pop(context, c),
+                                title: Row(
+                                  children: <Widget>[
+                                    Flexible(
+                                      child: Text(c.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              color: planned
+                                                  ? const Color(0xFF9E9E9E)
+                                                  : const Color(0xFF212121))),
+                                    ),
+                                    if (planned) ...<Widget>[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE0F2F1),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: const Text(
+                                          'في الخطة',
+                                          style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: Color(0xFF00695C)),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                subtitle:
+                                    c.phone != null ? Text(c.phone!) : null,
+                                trailing: planned
+                                    ? const Icon(Icons.check_circle,
+                                        size: 18, color: Color(0xFF00897B))
+                                    : c.balance > 0
+                                        ? Text(
+                                            '${formatVisitMoney(c.balance)} ج',
+                                            style: const TextStyle(
+                                                color: Color(0xFFC62828),
+                                                fontWeight: FontWeight.w700),
+                                          )
+                                        : null,
+                              ),
                             );
                           },
                         ),

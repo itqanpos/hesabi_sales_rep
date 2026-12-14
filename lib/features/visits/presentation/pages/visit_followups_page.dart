@@ -18,10 +18,14 @@ class VisitFollowupsPage extends StatefulWidget {
   final String companyId;
   final String salesRepId;
 
+  /// للاختبارات: بنمرر مستودع جاهز بدل ما نبني واحد من Supabase.
+  final VisitsRepository? repo;
+
   const VisitFollowupsPage({
     super.key,
     required this.companyId,
     required this.salesRepId,
+    this.repo,
   });
 
   @override
@@ -40,7 +44,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
   @override
   void initState() {
     super.initState();
-    _repo = VisitsRepository(Supabase.instance.client);
+    _repo = widget.repo ?? VisitsRepository(Supabase.instance.client);
     _load();
   }
 
@@ -136,7 +140,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
             Container(
               width: double.infinity,
               padding: EdgeInsets.fromLTRB(
-                  16, MediaQuery.of(context).padding.top + 12, 16, 14),
+                  16, MediaQuery.of(context).padding.top + 12, 16, 18),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: <Color>[_C.purple, Color(0xFF4A148C)],
@@ -170,6 +174,25 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
                       _Stat(
                         label: 'فلوس متأخرة',
                         value: '${formatVisitMoney(dueMoney)} ج',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Icon(Icons.info_outline,
+                          size: 13, color: Colors.white70),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'عملاء «خطة النهاردة» مش محسوبين هنا — تابعهم من تاب '
+                          'الخطة. الصفحة دي للحاجات اللي برة الخطة أو اللي فايتة.',
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              color: Colors.white.withOpacity(0.85),
+                              height: 1.6),
+                        ),
                       ),
                     ],
                   ),
@@ -223,7 +246,9 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
                   style: TextStyle(
                       color: _C.text, fontSize: 14, fontWeight: FontWeight.w800)),
               SizedBox(height: 6),
-              Text('كل العملاء اتزاروا في ميعادهم ومفيش خطط فاتت.',
+              Text(
+                  'مفيش حاجة برة خطة النهاردة محتاجة متابعة. لو فيه عملاء على '
+                  'خطة النهاردة لسه ما اتزاروش، هتلاقيهم في تاب «خطة النهاردة».',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: _C.textSecondary, fontSize: 11)),
             ],

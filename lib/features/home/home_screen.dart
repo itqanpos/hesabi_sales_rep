@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/push/push_service.dart';
 
 import '../../core/local/master_data_warmup.dart';
 import '../notifications/presentation/widgets/notifications_bell.dart';
@@ -253,6 +254,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _logout() async {
+    // مسح التوكن قبل الخروج (الحذف محتاج الجلسة).
+    await PushService(Supabase.instance.client).unregisterToken();
     await Supabase.instance.client.auth.signOut();
     if (mounted) context.go('/login');
   }

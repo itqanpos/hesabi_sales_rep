@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/push/push_service.dart';
 
 import '../../../sales/data/invoice_settings_repository.dart';
 import '../../../sales/presentation/widgets/bluetooth_printer_service.dart';
@@ -805,6 +806,9 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     if (ok == true) {
+      // التوكن بيتمسح **قبل** الخروج: الحذف محتاج الجلسة، وبعدها الصف
+      // بيفضل متعلّق والجهاز بيفضل ياخد إشعارات الحساب القديم.
+      await PushService(Supabase.instance.client).unregisterToken();
       await Supabase.instance.client.auth.signOut();
       if (mounted) {
         Navigator.of(context)

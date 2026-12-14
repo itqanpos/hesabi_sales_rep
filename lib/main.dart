@@ -9,6 +9,8 @@ import 'core/config/app_config.dart';
 import 'core/routing/app_router.dart';
 import 'core/telemetry/telemetry.dart';
 import 'core/network/offline_queue.dart';
+import 'core/push/push_registrar.dart';
+import 'core/push/push_service.dart';
 import 'features/pos/data/balance_payment_queue.dart';
 
 Future<void> main() async {
@@ -41,6 +43,13 @@ Future<void> main() async {
       return Telemetry.registerDevice();
     }
   }));
+
+  // توكن الإشعارات: تسجيل تلقائي بعد الدخول (أو فتح التطبيق بجلسة محفوظة)،
+  // ومسح عند الخروج. المستمع بيعيش مع التطبيق كله.
+  PushRegistrar(
+    PushService(Supabase.instance.client),
+    Supabase.instance.client.auth.onAuthStateChange,
+  ).start();
 
   // الربط بعد الإنشاء: المراقب بيقرا المسار الحالي من الراوتر وقت التنقّل.
   telemetryRouteObserver.attachRouter(appRouter);

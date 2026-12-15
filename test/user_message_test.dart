@@ -81,11 +81,16 @@ void main() {
       userMessage(const PostgrestException(message: 'permission denied', code: '42501')),
       contains('صلاحية'),
     );
-    // 23xxx (غير التكرار) بقى بيقول للمندوب يعمل إيه بدل «البيانات مش
-    // متوافقة»: رفض العهدة هو أهم حالة من العيلة دي.
+    // رفض العهدة (نص فيه custody) ليه رسالته اللي بتقول للمندوب يعمل إيه.
+    expect(
+      userMessage(const PostgrestException(
+          message: 'Insufficient custody stock', code: '23514')),
+      contains('عهدتك'),
+    );
+    // وقيد تاني من نفس العيلة ما بينسبش للمندوب سبب مش موجود.
     expect(
       userMessage(const PostgrestException(message: 'null value', code: '23502')),
-      contains('عهدتك'),
+      isNot(contains('عهدتك')),
     );
     expect(
       userMessage(const PostgrestException(message: 'boom', code: '500')),

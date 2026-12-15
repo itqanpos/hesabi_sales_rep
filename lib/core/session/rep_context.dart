@@ -1,5 +1,7 @@
 // lib/core/session/rep_context.dart
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -25,8 +27,17 @@ class RepContext {
   final String? role;
 }
 
-final repContextProvider = FutureProvider<RepContext?>((ref) async {
+/// الشركة والمندوب بيتحسبوا مرة واحدة ويفضلوا محفوظين. من غير اللي تحت،
+/// الخروج والدخول بحساب تاني بيسيب نفس اللقطة: الشاشات تفضل تنادي
+/// `sales_rep_id` بتاع الحساب اللي قبله، والقاعدة ترفضها («الوصول لمبيعات
+/// المندوب ده مش مسموح لحسابك») — وقبل حراس 106 كانت بترجّع مبيعات مندوب
+/// تاني من غير ما حد ياخد باله. `autoDispose` + إلغاء التخزين مع أي تغيير في
+/// حالة الدخول بيضمنوا إن اللقطة بتتحسب للحساب اللي فاتح دلوقتي.
+final repContextProvider = FutureProvider.autoDispose<RepContext?>((ref) async {
   final client = Supabase.instance.client;
+  final StreamSubscription<AuthState> authSub =
+      client.auth.onAuthStateChange.listen((_) => ref.invalidateSelf());
+  ref.onDispose(authSub.cancel);
   final user = client.auth.currentUser;
   if (user == null) return null;
 

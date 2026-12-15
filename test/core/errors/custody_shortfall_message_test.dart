@@ -35,16 +35,29 @@ void main() {
     );
   });
 
-  test('another constraint failure uses the same clear sentence', () {
+  test('paid more than the total says so instead of blaming custody', () {
+    final PostgrestException error = PostgrestException(
+      message: 'new row for relation "sales" violates check constraint '
+          '"sales_paid_amount_not_exceeding_total"',
+      code: '23514',
+    );
+
+    final String message = userMessage(error);
+
+    expect(message, 'المبلغ المدفوع أكبر من إجمالي الفاتورة. راجع مبلغ الدفع وجرّب تاني.');
+    expect(message.contains('عهدتك'), isFalse);
+  });
+
+  test('an unrelated constraint failure does not claim a custody shortfall', () {
     final PostgrestException error = PostgrestException(
       message: 'insert or update on table "sales" violates foreign key constraint',
       code: '23503',
     );
 
-    expect(
-      userMessage(error),
-      'الصنف مش متاح في عهدتك أو رصيده خلص. حدّث الأصناف وجرّب تاني.',
-    );
+    final String message = userMessage(error);
+
+    expect(message.contains('عهدتك'), isFalse);
+    expect(message, contains('مش متوافقة'));
   });
 
   test('a duplicate invoice keeps its own message', () {

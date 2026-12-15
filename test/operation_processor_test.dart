@@ -115,12 +115,19 @@ void main() {
     expect(after.transientFailures, 0);
   });
 
-  test('عملية فشلت 20 مرة لسبب بيئي بتتوقف مش بتفضل تحاول للأبد', () {
+  test('فشل بيئي كتير ما بيستهلكش ميزانية المحاولات', () {
+    // السلوك القديم: العملية كانت بتتركن failed بعد 20 فشل بيئي. ده كان
+    // بيمنع أي إعادة محاولة لما النت يرجع، فبقى الفشل البيئي ما بيلمسش
+    // ميزانية المحاولات خالص؛ الحد ليه بقى عدد الجولات في التشغيلة الواحدة
+    // (OperationProcessor.maxTransientRoundsPerRun).
     final PendingOperation parked = operation('u5').copyWith(
       transientFailures: PendingOperation.maxTransientAttempts,
+      lastErrorTransient: true,
     );
-    expect(parked.hasRetriesLeft, isFalse);
+    expect(parked.hasRetriesLeft, isTrue,
+        reason: 'الشبكة مش غلطة في العملية');
     expect(parked.attemptCount, 0);
+    expect(OperationProcessor.maxTransientRoundsPerRun, greaterThan(0));
   });
 
   test('العدادات بتتحفظ وتترجع من القرص', () async {

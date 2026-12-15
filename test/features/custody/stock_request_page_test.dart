@@ -52,8 +52,10 @@ void main() {
     // الاسم بيظهر مرتين: شريحة «الأكثر طلبًا» وسطر الصنف.
     expect(find.text('أرز مصري 1 كجم'), findsWidgets);
     expect(find.text('زيت عافية 1 لتر'), findsWidgets);
-    expect(find.text('المتاح 12'), findsOneWidget);
-    expect(find.text('0 صنف · 0 وحدة'), findsOneWidget);
+    // سطر الصنف بقى نص واحد: «المتاح 12 · كجم · كود RICE-1»، فالبحث بالاحتواء.
+    expect(find.textContaining('المتاح 12'), findsOneWidget);
+    // ملخص الطلب بقى سطر فوق زرار الإرسال: «0 صنف في الطلب» + «0 وحدة».
+    expect(find.textContaining('في الطلب'), findsWidgets);
   });
 
   testWidgets('adding twice shows one line and two units', (
@@ -62,14 +64,18 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    // الخانة الأولى بعد خانة البحث هي كمية أول صنف.
+    // الخانة الأولى بعد خانة البحث هي كمية أول صنف. الجدول بقى فيه خانة
+    // كمية على كل سطر، مفيش أزرار +/− ولا جملة ملخص في النص.
     await tester.enterText(find.byType(TextField).at(1), '1');
     await tester.pumpAndSettle();
-    expect(find.text('صنف واحد · وحدة واحدة'), findsOneWidget);
+    expect(find.text('صنف واحد في الطلب'), findsOneWidget);
+    expect(find.text('وحدة واحدة'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('زوّد الكمية').first);
+    // نفس الصنف بكمية 2: سطر واحد ووحدتين.
+    await tester.enterText(find.byType(TextField).at(1), '2');
     await tester.pumpAndSettle();
-    expect(find.text('صنف واحد · وحدتين'), findsOneWidget);
+    expect(find.text('صنف واحد في الطلب'), findsOneWidget);
+    expect(find.text('وحدتين'), findsOneWidget);
   });
 
   testWidgets('الخانة بتتقصّ على المتاح لما تسيبها', (

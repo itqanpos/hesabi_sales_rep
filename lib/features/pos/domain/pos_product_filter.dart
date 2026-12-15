@@ -10,15 +10,39 @@ import 'pos_models.dart';
 ///
 /// المطابقة بالاسم أو الباركود أو الكود، وبتتجاهل حالة الحروف.
 List<PosProduct> visibleProducts(String query, List<PosProduct> all) {
-  final String q = query.trim().toLowerCase();
+  final String q = _normalizeQuery(query);
   if (q.isEmpty) return all;
   return all.where((PosProduct p) {
     // الباركود والكود تطابق تام: «6221» مش باركود، وبادئة باركود مش باركود.
     // الاسم احتواء، لأن الاسم هو اللي بيتكتب بالكلمة.
-    return p.name.toLowerCase().contains(q) ||
-        (p.barcode ?? '').trim().toLowerCase() == q ||
-        (p.sku ?? '').trim().toLowerCase() == q;
+    return _normalizeQuery(p.name).contains(q) ||
+        _normalizeQuery(p.barcode ?? '') == q ||
+        _normalizeQuery(p.sku ?? '') == q;
   }).toList();
+}
+
+/// تطبيع نص البحث **ونص الصنف** قبل المقارنة.
+///
+/// مشكلة QA 515: خالد عنده 10 أصناف في عهدته، بحث بـ«1» ورجع «لا توجد
+/// نتائج» — لأن الأصناف مكتوبة «أرز مصري 1 كجم» (أرقام لاتينية) والكيبورد
+/// العربي بيكتب «١». المقارنة الحرفية كانت بتفشل.
+///
+/// بنحوّل الأرقام العربية-الهندية (٠-٩) والفارسية (۰-۹) للاتينية، وبنوحّد
+/// المسافات، وبنشيل التشكيل والتطويل — كلها اختلافات كتابة مش اختلافات صنف.
+String _normalizeQuery(String value) {
+  final StringBuffer out = StringBuffer();
+  for (final int rune in value.runes) {
+    int c = rune;
+    if (c >= 0x0660 && c <= 0x0669) {
+      c = 0x30 + (c - 0x0660); // ٠..٩
+    } else if (c >= 0x06F0 && c <= 0x06F9) {
+      c = 0x30 + (c - 0x06F0); // ۰..۹
+    } else if ((c >= 0x064B && c <= 0x0652) || c == 0x0640) {
+      continue; // تشكيل وتطويل
+    }
+    out.writeCharCode(c);
+  }
+  return out.toString().trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 }
 
 /// الكتالوج اللي السيرفر رجّعه مش عهدة المندوب.

@@ -36,6 +36,18 @@ void main() {
     expect(visibleProducts('OIL-1', all).single.name, 'زيت عافية 1 لتر');
   });
 
+  test('الأرقام العربية-الهندية واللاتينية بتلاقي نفس الصنف', () {
+    // QA 515: البحث بـ«1» رجّع لا يوجد نتائج والأصناف مكتوبة بـ«1».
+    expect(visibleProducts('1', all).length, 2);
+    expect(visibleProducts('١', all).length, 2);
+    expect(visibleProducts('۱', all).length, 2); // فارسية
+  });
+
+  test('المسافات الزيادة والتشكيل ما بيمنعوش المطابقة', () {
+    expect(visibleProducts('زيت   عافية', all).single.name, 'زيت عافية 1 لتر');
+    expect(visibleProducts('زَيْت', all).single.name, 'زيت عافية 1 لتر');
+  });
+
   test('no match is an empty list', () {
     expect(visibleProducts('حاجة مش موجودة', all), isEmpty);
   });

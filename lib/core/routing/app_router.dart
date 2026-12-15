@@ -87,35 +87,14 @@ final appRouter = GoRouter(
       builder: (context, state) => RepManagementScreen(
           companyId: state.extra as String?),
     ),
-    GoRoute(
-      path: '/pos',
-      builder: (context, state) => RepContextPage(
-        extra: state.extra as Map<String, dynamic>?,
-        builder: (ctx, extra) => PosPage(
-          companyId: ctx.companyId,
-          branchId: ctx.branchId ?? '',
-          // لو الشاشة اتفتحت من زيارة: العميل جاهز والزيارة هتتربط بالفاتورة.
-          visitId: extra?['visitId'] as String?,
-          initialCustomerId: extra?['customerId'] as String?,
-        ),
-      ),
-    ),
-    GoRoute(
-      path: '/sales',
-      builder: (context, state) => RepContextPage(
-        extra: state.extra as Map<String, dynamic>?,
-        builder: (ctx, _) => SalesHistoryPage(
-          companyId: ctx.companyId,
-          salesRepId: ctx.salesRepId!,
-        ),
-      ),
-    ),
-    // بعض اللينكات القديمة بتفتح /invoices، وشاشة الفواتير في التطبيق هي
-    // /sales (فيها فواتير الجهاز). المسار ده بيوصّلها هناك بدل Page Not Found.
-    GoRoute(
-      path: '/invoices',
-      redirect: (_, __) => '/sales',
-    ),
+    GoRoute(path: '/pos', builder: _sellScreen),
+    // «بيع» في التاب السفلي بيفتح /pos. المسار ده لللينكات المباشرة
+    // (`#/sell`) والاختصارات اللي بتحفظ المسار بدل ما تفتح Page Not Found.
+    GoRoute(path: '/sell', builder: _sellScreen),
+    GoRoute(path: '/sales', builder: _salesHistoryScreen),
+    // بعض اللينكات القديمة بتحفظ /invoices. بيفتح نفس شاشة الفواتير، بس من
+    // غير ما الـhash يتغيّر لـ/sales: اللينك اللي المستخدم حفظه يفضل هو هو.
+    GoRoute(path: '/invoices', builder: _salesHistoryScreen),
     GoRoute(
       path: '/collections',
       builder: (context, state) => RepContextPage(
@@ -205,3 +184,30 @@ final appRouter = GoRouter(
     ),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Builders shared by more than one path
+// ---------------------------------------------------------------------------
+
+/// شاشة البيع. مسارين بيوصلوا لها: `/pos` (التاب السفلي) و`/sell` (لينك
+/// مباشر)، والاتنين لازم يفتحوا نفس الحاجة بالحرف.
+Widget _sellScreen(BuildContext context, GoRouterState state) => RepContextPage(
+      extra: state.extra as Map<String, dynamic>?,
+      builder: (ctx, extra) => PosPage(
+        companyId: ctx.companyId,
+        branchId: ctx.branchId ?? '',
+        // لو الشاشة اتفتحت من زيارة: العميل جاهز والزيارة هتتربط بالفاتورة.
+        visitId: extra?['visitId'] as String?,
+        initialCustomerId: extra?['customerId'] as String?,
+      ),
+    );
+
+/// سجل الفواتير. مسارين بيوصلوا له: `/sales` و`/invoices`.
+Widget _salesHistoryScreen(BuildContext context, GoRouterState state) =>
+    RepContextPage(
+      extra: state.extra as Map<String, dynamic>?,
+      builder: (ctx, _) => SalesHistoryPage(
+        companyId: ctx.companyId,
+        salesRepId: ctx.salesRepId!,
+      ),
+    );

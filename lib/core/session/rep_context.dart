@@ -35,10 +35,27 @@ class RepContext {
 /// حالة الدخول بيضمنوا إن اللقطة بتتحسب للحساب اللي فاتح دلوقتي.
 final repContextProvider = FutureProvider.autoDispose<RepContext?>((ref) async {
   final client = Supabase.instance.client;
-  final StreamSubscription<AuthState> authSub =
-      client.auth.onAuthStateChange.listen((_) => ref.invalidateSelf());
-  ref.onDispose(authSub.cancel);
   final user = client.auth.currentUser;
+  final String? snapshotUserId = user?.id;
+
+  // `onAuthStateChange` بيسلّم حالة الجلسة الحالية لكل مستمع جديد كأول حدث
+  // (`initialSession`)، فالإلغاء على كل حدث كان بيولّع حلقة مقفولة: بناء ←
+  // اشتراك ← initialSession ← invalidateSelf ← بناء… والشبكة بتكرر نفس الطلب
+  // والشاشة تلف على الفاضي. بنلغي بس لما صاحب الجلسة نفسه يتغير: الخروج
+  // (المستخدم بيبقى null) أو الدخول بحساب تاني. تجديد التوكن مش تغيير مستخدم.
+  var disposed = false;
+  final StreamSubscription<AuthState> authSub =
+      client.auth.onAuthStateChange.listen((state) {
+    if (disposed) return;
+    if (state.session?.user.id != snapshotUserId) {
+      ref.invalidateSelf();
+    }
+  });
+  ref.onDispose(() {
+    disposed = true;
+    authSub.cancel();
+  });
+
   if (user == null) return null;
 
   final memberships = await client

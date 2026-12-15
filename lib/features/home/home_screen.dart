@@ -8,6 +8,7 @@ import '../../../../core/push/push_service.dart';
 
 import '../../core/local/master_data_warmup.dart';
 import '../../core/time/company_time.dart';
+import 'domain/activity_time_label.dart';
 import '../notifications/presentation/widgets/notifications_bell.dart';
 
 // ============================================================
@@ -681,10 +682,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final color = isSale ? _C.success : _C.warning;
     final icon = isSale ? Icons.receipt_long : Icons.payments;
     final date = DateTime.tryParse(a['date']?.toString() ?? '');
-    // السيرفر بيرجّع timestamptz (UTC)؛ العرض لازم بتوقيت الشركة زي باقي
-    // الشاشات، وإلا الساعة تطلع فرق ساعتين.
-    final timeStr =
-        date != null ? DateFormat('HH:mm', 'en').format(CompanyTime.of(date)) : '';
+    // السيرفر بيرجّع timestamptz (UTC)؛ العرض بتوقيت الشركة، وبالتاريخ لما
+    // الحركة تكون مش من النهاردة — الساعة لوحدها كانت بتخلي حركة من 13
+    // ديسمبر تبان كأنها النهاردة (QA 515).
+    final timeStr = date != null ? activityWhenLabel(date) : '';
     final amount = (a['amount'] as num?)?.toDouble() ?? 0;
 
     return Padding(

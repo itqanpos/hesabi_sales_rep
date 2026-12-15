@@ -58,6 +58,7 @@ class PendingOperation extends Equatable {
     this.status = PendingOperationStatus.pending,
     this.attemptCount = 0,
     this.transientFailures = 0,
+    this.lastErrorTransient = false,
     this.lastError,
     this.lastAttemptAt,
   });
@@ -94,6 +95,14 @@ class PendingOperation extends Equatable {
   /// stops being retried instead of looping forever.
   final int transientFailures;
 
+  /// Whether the last failure came from the environment (no network, timeout,
+  /// 5xx) rather than from the operation itself. Such a failure never consumes
+  /// the retry budget and never parks the operation.
+  final bool lastErrorTransient;
+
+  /// Alias used by the processor.
+  bool get lastErrorWasTransient => lastErrorTransient;
+
   /// Human-readable error from the last failed attempt (localized later).
   final String? lastError;
 
@@ -126,8 +135,9 @@ class PendingOperation extends Equatable {
       (status == PendingOperationStatus.processing && attemptCount == 0);
 
   /// Whether the operation still has retries left after a failure.
-  bool get hasRetriesLeft =>
-      attemptCount < maxAttempts && transientFailures < maxTransientAttempts;
+  /// Environment failures do not count here: an operation that only ever fails
+  /// because the device is offline still has all its retries left.
+  bool get hasRetriesLeft => attemptCount < maxAttempts;
 
   // ---------------------------------------------------------------------------
   // Copy
@@ -137,6 +147,7 @@ class PendingOperation extends Equatable {
     PendingOperationStatus? status,
     int? attemptCount,
     int? transientFailures,
+    bool? lastErrorTransient,
     Object? lastError = _sentinel,
     Object? lastAttemptAt = _sentinel,
   }) {
@@ -149,6 +160,7 @@ class PendingOperation extends Equatable {
       status: status ?? this.status,
       attemptCount: attemptCount ?? this.attemptCount,
       transientFailures: transientFailures ?? this.transientFailures,
+      lastErrorTransient: lastErrorTransient ?? this.lastErrorTransient,
       lastError: identical(lastError, _sentinel)
           ? this.lastError
           : lastError as String?,
@@ -172,6 +184,7 @@ class PendingOperation extends Equatable {
         status,
         attemptCount,
         transientFailures,
+        lastErrorTransient,
         lastError,
         lastAttemptAt,
       ];
@@ -198,6 +211,7 @@ class PendingOperation extends Equatable {
       'status': status.name,
       'attempt_count': attemptCount,
       'transient_failures': transientFailures,
+      'last_error_transient': lastErrorTransient,
       if (lastError != null) 'last_error': lastError,
       if (lastAttemptAt != null)
         'last_attempt_at': lastAttemptAt!.toUtc().toIso8601String(),
@@ -250,6 +264,7 @@ class PendingOperation extends Equatable {
       attemptCount: attemptsRaw is int ? attemptsRaw : 0,
       transientFailures:
           json['transient_failures'] is int ? json['transient_failures']! as int : 0,
+      lastErrorTransient: json['last_error_transient'] == true,
       lastError: json['last_error'] as String?,
       lastAttemptAt: json['last_attempt_at'] is String
           ? DateTime.parse(json['last_attempt_at']! as String).toLocal()

@@ -80,6 +80,25 @@ class OperationProcessor {
     Duration(seconds: 8),
   ];
 
+  /// Backoff after a failure caused by the environment (no network, timeout,
+  /// 5xx). Keyed on how many environment failures the operation has seen, not
+  /// on the retry budget: a network failure never consumes that budget, so
+  /// keying the wait on `attemptCount` produced a zero delay and the run
+  /// hammered the sender up to the loop cap.
+  static const List<Duration> _transientBackoff = <Duration>[
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+  ];
+
+  /// How many environment failures in a row end the current run. The operation
+  /// stays `pending`, so the next flush (app resume, cold start, or the timer
+  /// in [OfflineQueue]) retries it — it is never parked as failed for being
+  /// offline.
+  static const int maxTransientRoundsPerRun = 3;
+
   bool _isRunning = false;
 
   bool get isRunning => _isRunning;
@@ -98,6 +117,7 @@ class OperationProcessor {
 
       const int safetyCap = 200;
       int iterations = 0;
+      int transientRounds = 0;
 
       while (iterations < safetyCap) {
         iterations++;
@@ -124,7 +144,26 @@ class OperationProcessor {
           continue;
         }
 
-        // Still pending → wait the prescribed backoff and try again.
+        // Still pending. A network-caused failure keeps the operation pending
+        // forever, so the run must not keep hammering: wait a real backoff, and
+        // stop after a few rounds. The next flush picks it up.
+        final bool transient = updated.lastErrorWasTransient;
+        if (transient) {
+          transientRounds++;
+          if (transientRounds >= maxTransientRoundsPerRun) {
+            AppLogger.info(
+              'OperationProcessor: environment is down — stopping this run '
+              'with ${updated.clientUuid} still pending.',
+            );
+            break;
+          }
+          await Future<void>.delayed(
+            _transientBackoffFor(updated.transientFailures),
+          );
+          continue;
+        }
+
+        // Permanent failure with budget left → wait and retry.
         final Duration wait = _backoffFor(updated.attemptCount);
         if (wait > Duration.zero) {
           await Future<void>.delayed(wait);
@@ -173,7 +212,9 @@ class OperationProcessor {
       op.copyWith(
         status: PendingOperationStatus.pending,
         attemptCount: 0,
+        transientFailures: 0,
         lastError: null,
+        lastErrorTransient: false,
       ),
     );
 
@@ -226,28 +267,22 @@ class OperationProcessor {
           ? processing.transientFailures + 1
           : processing.transientFailures;
 
-      final bool hasRetries = !transient
-          ? newAttemptCount < PendingOperation.maxAttempts
-          : newTransientCount < PendingOperation.maxTransientAttempts;
-      final PendingOperationStatus newStatus = hasRetries
-          ? PendingOperationStatus.pending
-          : PendingOperationStatus.failed;
+      // A failure caused by the environment never parks the operation: it
+      // stays pending so it goes out when the network is back. Only the
+      // operation's own faults (bad payload, permission, constraint) spend the
+      // retry budget and can end as `failed`.
+      final bool hasRetries = newAttemptCount < PendingOperation.maxAttempts;
+      final PendingOperationStatus newStatus =
+          transient || hasRetries
+              ? PendingOperationStatus.pending
+              : PendingOperationStatus.failed;
 
       if (transient) {
         AppLogger.warning(
-          'OperationProcessor: transient failure on '
-          '${processing.clientUuid} '
-          '($newTransientCount/${PendingOperation.maxTransientAttempts}) '
-          '— will retry without consuming budget. $message',
+          'OperationProcessor: environment failure on '
+          '${processing.clientUuid} (attempt $newTransientCount) — stays '
+          'pending, no budget used. $message',
         );
-        if (!hasRetries) {
-          AppLogger.error(
-            'OperationProcessor: operation ${processing.clientUuid} '
-            'parked after too many environment failures.',
-            error,
-            stackTrace,
-          );
-        }
       } else {
         AppLogger.warning(
           'OperationProcessor: operation ${processing.clientUuid} '
@@ -270,6 +305,7 @@ class OperationProcessor {
           attemptCount: newAttemptCount,
           transientFailures: newTransientCount,
           lastError: message,
+          lastErrorTransient: transient,
         ),
       );
       return false;
@@ -376,6 +412,13 @@ class OperationProcessor {
         'operation(s).',
       );
     }
+  }
+
+  static Duration _transientBackoffFor(int transientFailures) {
+    if (transientFailures <= 0) return _transientBackoff.first;
+    final int index = transientFailures - 1;
+    if (index >= _transientBackoff.length) return _transientBackoff.last;
+    return _transientBackoff[index];
   }
 
   static Duration _backoffFor(int attemptCount) {

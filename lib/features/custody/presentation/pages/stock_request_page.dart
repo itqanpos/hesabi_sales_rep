@@ -17,8 +17,8 @@ abstract final class _R {
   static const Color border = Color(0xFFE3E6EC);
   static const Color text = Color(0xFF1A1D23);
   static const Color textSecondary = Color(0xFF6B7280);
-  static const Color available = Color(0xFF0F8A4C);
-  static const Color availableBg = Color(0xFFE6F5EC);
+  /// خلفية السطر اللي في الطلب: نفس تدرّج الهوية بتاع التطبيق.
+  static const Color selectedBg = Color(0xFFF1F7F4);
 }
 
 /// صفحة «طلب بضاعة» للمندوب.
@@ -38,6 +38,9 @@ class StockRequestPage extends ConsumerStatefulWidget {
 class _StockRequestPageState extends ConsumerState<StockRequestPage> {
   final TextEditingController _searchCtrl = TextEditingController();
   final Map<String, double> _quantities = <String, double>{};
+
+  /// «كل الأصناف» أو «في الطلب» — الفلتر اللي فوق الجدول.
+  bool _onlySelected = false;
   final Map<String, WarehouseStockItem> _chosen = <String, WarehouseStockItem>{};
 
   String _query = '';
@@ -54,29 +57,6 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
   double get _units =>
       _quantities.values.fold<double>(0, (double sum, double q) => sum + q);
 
-  void _bump(WarehouseStockItem item, double delta) {
-    final double current = _quantities[item.productId] ?? 0;
-    final double next = current + delta;
-    // الطلب مش بيخصم من المخزن، بس طلب كمية أكبر من المتاح مستحيل يوافق
-    // عليه المدير بعدين (`custody_transfer_stock` هيفشل)، فبنمنعه هنا.
-    if (delta > 0 && next > item.quantityOnHand) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
-          'المتاح من «${item.productName}» ${_fmt(item.quantityOnHand)} بس.',
-        ),
-      ));
-      return;
-    }
-    setState(() {
-      if (next <= 0) {
-        _quantities.remove(item.productId);
-        _chosen.remove(item.productId);
-        return;
-      }
-      _quantities[item.productId] = next;
-      _chosen[item.productId] = item;
-    });
-  }
 
   /// كتابة الكمية يدويًا. نفس سقف المتاح اللي `_bump` بيفرضه.
   void _setQuantity(WarehouseStockItem item, double value) {
@@ -165,9 +145,15 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
   }
 
   List<WarehouseStockItem> _visible(List<WarehouseStockItem> all) {
+    final List<WarehouseStockItem> scoped = _onlySelected
+        ? all
+            .where((WarehouseStockItem item) =>
+                (_quantities[item.productId] ?? 0) > 0)
+            .toList()
+        : all;
     final String q = _query.trim().toLowerCase();
-    if (q.isEmpty) return all;
-    return all.where((WarehouseStockItem item) {
+    if (q.isEmpty) return scoped;
+    return scoped.where((WarehouseStockItem item) {
       // الباركود والكود تطابق تام: بادئة باركود مش باركود. الاسم احتواء،
       // لأن الاسم هو اللي بيتكتب بالكلمة.
       return item.productName.toLowerCase().contains(q) ||
@@ -292,6 +278,56 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                     ],
                   ),
                 ),
+              // فلتر سريع + رأس جدول: المندوب بيشوف المطلوب بس أو الكل،
+              // والجدول بيقول له إيه اللي هو بيكتبه فين.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: Row(
+                  children: <Widget>[
+                    _FilterChip(
+                      label: 'كل الأصناف',
+                      selected: !_onlySelected,
+                      onTap: () => setState(() => _onlySelected = false),
+                    ),
+                    const SizedBox(width: 8),
+                    _FilterChip(
+                      label: _lines == 0 ? 'في الطلب' : 'في الطلب $_lines',
+                      selected: _onlySelected,
+                      onTap: () => setState(() => _onlySelected = true),
+                    ),
+                  ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(14, 12, 14, 6),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        'الصنف · المتاح بالمخزن',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: _R.textSecondary,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 96,
+                      child: Text(
+                        'الكمية المطلوبة',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: _R.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               Expanded(
                 child: visible.isEmpty
                     ? Center(
@@ -307,13 +343,13 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                         ),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                        padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
                         itemCount: visible.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        separatorBuilder: (_, __) =>
+                            const Divider(height: 1, color: _R.border),
                         itemBuilder: (BuildContext _, int i) => _StockRow(
                           item: visible[i],
                           quantity: _quantities[visible[i].productId] ?? 0,
-                          onBump: (double delta) => _bump(visible[i], delta),
                           onSetQuantity: (double value) =>
                               _setQuantity(visible[i], value),
                         ),
@@ -337,88 +373,100 @@ class _StockRow extends StatelessWidget {
   const _StockRow({
     required this.item,
     required this.quantity,
-    required this.onBump,
     required this.onSetQuantity,
   });
 
   final WarehouseStockItem item;
   final double quantity;
-  final ValueChanged<double> onBump;
   final ValueChanged<double> onSetQuantity;
 
   @override
   Widget build(BuildContext context) {
+    final bool selected = quantity > 0;
+    // سطر جدول: الاسم وتفاصيله على اليمين وخانة الكمية على الشمال، والسطر
+    // اللي في الطلب بياخد خلفية فاتحة عشان يبان وسط القايمة.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _R.border),
-      ),
+      color: selected ? _R.selectedBg : Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: <Widget>[
-          // الكمية بتتكتب في الخانة على طول: مفيش زرار «+ أضف».
-          // صفر أو خانة فاضية = الصنف مش في الطلب، و−/+ لسه موجودين للتعديل.
-          _Stepper(
-            quantity: quantity,
-            onMinus: () => onBump(-1),
-            onPlus: quantity >= item.quantityOnHand ? null : () => onBump(1),
-            onSet: onSetQuantity,
-          ),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
                   item.productName,
                   textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: _R.text,
                   ),
                 ),
-                if (item.unitName != null)
-                  Text(
-                    item.unitName!,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: _R.textSecondary,
-                    ),
+                const SizedBox(height: 2),
+                Text(
+                  <String>[
+                    'المتاح ${_fmt(item.quantityOnHand)}',
+                    if (item.unitName != null) item.unitName!,
+                    if ((item.sku ?? '').isNotEmpty) 'كود ${item.sku}',
+                  ].join(' · '),
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: _R.textSecondary,
                   ),
-                // الباركود تحت الاسم: المندوب يتأكد إنه بيطلب الصنف الصح
-                // لما يمسح أو يكتب رقم.
-                if ((item.barcode ?? '').isNotEmpty)
-                  Text(
-                    item.barcode!,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      color: _R.textSecondary,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: _R.availableBg,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              'المتاح ${_fmt(item.quantityOnHand)}',
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: _R.available,
-              ),
-            ),
+          const SizedBox(width: 12),
+          _Stepper(
+            quantity: quantity,
+            onSet: onSetQuantity,
+            highlighted: selected,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// فلتر صغير فوق الجدول (كل الأصناف / في الطلب).
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? _R.primary.withAlpha(18) : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: selected ? _R.primary : _R.border),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? _R.primary : _R.textSecondary,
+          ),
+        ),
       ),
     );
   }
@@ -427,19 +475,17 @@ class _StockRow extends StatelessWidget {
 class _Stepper extends StatefulWidget {
   const _Stepper({
     required this.quantity,
-    required this.onMinus,
-    required this.onPlus,
     required this.onSet,
+    this.highlighted = false,
   });
 
   final double quantity;
-  final VoidCallback onMinus;
-
-  /// `null` لما الكمية توصل للمتاح: الزرار بيتقفل بدل ما يرفض بصوت.
-  final VoidCallback? onPlus;
 
   /// الكتابة اليدوية للرقم: «12» مرة واحدة بدل 12 دوسة على +.
   final ValueChanged<double> onSet;
+
+  /// السطر اللي في الطلب: الخانة بتاخد إطار بلون التطبيق.
+  final bool highlighted;
 
   @override
   State<_Stepper> createState() => _StepperState();
@@ -516,67 +562,53 @@ class _StepperState extends State<_Stepper> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _R.primary.withAlpha(14),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          IconButton(
-            onPressed: widget.onMinus,
-            icon: const Icon(Icons.remove, size: 16),
-            color: _R.primary,
-            visualDensity: VisualDensity.compact,
-            tooltip: 'قلّل الكمية',
+    return SizedBox(
+      width: 96,
+      child: TextField(
+        controller: _ctrl,
+        focusNode: _focus,
+        textAlign: TextAlign.center,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.done,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+          color: widget.highlighted ? _R.primary : _R.text,
+        ),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: '0',
+          hintStyle: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w400,
+            color: _R.textSecondary,
           ),
-          SizedBox(
-            width: 44,
-            child: TextField(
-              controller: _ctrl,
-              focusNode: _focus,
-              textAlign: TextAlign.center,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.done,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: _R.primary,
-              ),
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: '0',
-                hintStyle: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                  color: _R.textSecondary,
-                ),
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-              ),
-              onChanged: (String v) {
-                final String clean = v.trim().replaceAll(',', '.');
-                if (clean.isEmpty) {
-                  widget.onSet(0);
-                  return;
-                }
-                final double? value = double.tryParse(clean);
-                if (value != null) widget.onSet(value <= 0 ? 0 : value);
-              },
-              onSubmitted: _commit,
-              onEditingComplete: () => _commit(_ctrl.text),
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(
+              color: widget.highlighted ? _R.primary : _R.border,
+              width: widget.highlighted ? 1.6 : 1,
             ),
           ),
-          IconButton(
-            onPressed: widget.onPlus,
-            icon: const Icon(Icons.add, size: 16),
-            color: widget.onPlus == null ? _R.textSecondary : _R.primary,
-            visualDensity: VisualDensity.compact,
-            tooltip: 'زوّد الكمية',
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: _R.primary, width: 1.6),
           ),
-        ],
+        ),
+        onChanged: (String v) {
+          final String clean = v.trim().replaceAll(',', '.');
+          if (clean.isEmpty) {
+            widget.onSet(0);
+            return;
+          }
+          final double? value = double.tryParse(clean);
+          if (value != null) widget.onSet(value <= 0 ? 0 : value);
+        },
+        onSubmitted: _commit,
+        onEditingComplete: () => _commit(_ctrl.text),
       ),
     );
   }
@@ -605,44 +637,51 @@ class _BottomBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    '${arabicCount(lines, ArabicNoun.product)} · '
-                    '${arabicQuantity(units, ArabicNoun.unit)}',
+            // سطر واحد فوق الزرار: المندوب يشوف عدد الأصناف قبل ما يرسل،
+            // والزرار نفسه بعرض الشاشة.
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    '${arabicCount(lines, ArabicNoun.product)} في الطلب',
                     style: const TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800,
                       color: _R.text,
                     ),
                   ),
-                  const Text(
-                    'آخر طلب: النهاردة',
-                    style: TextStyle(fontSize: 11, color: _R.textSecondary),
+                ),
+                Text(
+                  arabicQuantity(units, ArabicNoun.unit),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: _R.textSecondary,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            FilledButton.icon(
-              onPressed: lines == 0 || busy ? null : onSubmit,
-              icon: busy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.send, size: 18),
-              label: const Text('إرسال الطلب'),
-              style: FilledButton.styleFrom(
-                backgroundColor: _R.primary,
-                minimumSize: const Size(150, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: lines == 0 || busy ? null : onSubmit,
+                icon: busy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send, size: 18),
+                label: const Text('إرسال الطلب'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _R.primary,
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),

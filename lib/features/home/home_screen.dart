@@ -922,7 +922,9 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: _openSalesHistory,
         ),
         _buildKpiCard(
-          title: 'تحصيلات اليوم',
+          // دفعات العملاء (تحصيل ديون) مش نقدية البيع — التسمية كانت مضلّلة
+          // جنب «مبيعات اليوم» (QA 515: بيع نقدي 64 و«تحصيلات اليوم» 0).
+          title: 'تحصيل ديون اليوم',
           value: _todayCollections.toStringAsFixed(0),
           suffix: 'ج.م',
           icon: Icons.payments,

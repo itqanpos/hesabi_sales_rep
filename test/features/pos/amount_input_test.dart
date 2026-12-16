@@ -26,6 +26,24 @@ void main() {
     expect(fine.message, isNull);
   });
 
+  test('لصق رقم أطول من الحد مرة واحدة بيرجّع النص القديم زي ما كان', () {
+    final AmountInput paste = readAmountInput(
+      previous: '32.00',
+      next: '32.00123456789',
+    );
+    expect(paste.text, '32.00');
+    expect(paste.amount, 32);
+    // ٩ أرقام مرة واحدة مش ممكن تتفرّق عن مسحة قارئ، فالرسالة رسالة المسحة.
+    expect(paste.message, isNotNull);
+
+    final AmountInput fromEmpty = readAmountInput(
+      previous: '',
+      next: '123456789',
+    );
+    expect(fromEmpty.text, '');
+    expect(fromEmpty.message, isNotNull);
+  });
+
   test('مسحة باركود في خانة المبلغ بترجع الرقم وبتطلع رسالة', () {
     final AmountInput scan = readAmountInput(
       previous: '32.00',

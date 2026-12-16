@@ -283,10 +283,14 @@ class PdfInvoiceBuilder {
       ));
     }
 
+    // المجموع الفرعي = مجموع البنود **قبل** الخصم والضريبة، زي ما القاعدة
+    // بتخزّنه (create_offline_sale: subtotal = Σ qty×price، و
+    // total = subtotal − discount + tax). قبل كده كان بيطبع `sale.total` هنا،
+    // فالبند يطلع 64 والصف يقول 59 من غير سطر خصم يفسّر الفرق.
     rows.add(pw.TableRow(
       decoration: const pw.BoxDecoration(color: PdfColors.grey100),
       children: [
-        _cell(_money(sale.total, settings), settings: settings, center: true, bold: true),
+        _cell(_money(sale.subtotal, settings), settings: settings, center: true, bold: true),
         _cell('', settings: settings),
         _cell(_formatQty(totalQuantity), settings: settings, center: true, bold: true),
         _cell('المجموع الفرعي', settings: settings, bold: true, right: true),
@@ -294,11 +298,40 @@ class PdfInvoiceBuilder {
       ],
     ));
 
+    // الخصم والضريبة بينهم وبين الإجمالي: من غيرهم الورق بيبقى فيه رقمين
+    // مختلفين لنفس الحاجة، والعميل بيشوف 64 في البند و59 في الإجمالي.
+    if (sale.discount.abs() > 0.005) {
+      rows.add(_amountRow('خصم', '- ${_money(sale.discount, settings)}',
+          settings: settings));
+    }
+    if (sale.taxAmount.abs() > 0.005) {
+      rows.add(_amountRow('ضريبة', _money(sale.taxAmount, settings),
+          settings: settings));
+    }
+
     return pw.Table(
       border: pw.TableBorder.all(color: PdfColors.grey700, width: 0.4),
       defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
       columnWidths: columnWidths,
       children: rows,
+    );
+  }
+
+  /// سطر مبلغ في نفس جدول البنود (الخصم والضريبة): المبلغ في عمود
+  /// «الإجمالي» والاسم في عمود «الصنف».
+  static pw.TableRow _amountRow(
+    String label,
+    String value, {
+    required InvoiceSettings settings,
+  }) {
+    return pw.TableRow(
+      children: [
+        _cell(value, settings: settings, center: true, bold: true),
+        _cell('', settings: settings),
+        _cell('', settings: settings),
+        _cell(label, settings: settings, bold: true, right: true),
+        _cell('', settings: settings),
+      ],
     );
   }
 

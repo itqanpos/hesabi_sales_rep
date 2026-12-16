@@ -10,6 +10,9 @@ import 'package:hesabi_sales_rep/features/sales/presentation/widgets/invoice_tot
 SaleDetail _sale({
   String? customerId = 'c1',
   double total = 85.73,
+  double? subtotal,
+  double discount = 0,
+  double taxAmount = 0,
   double paid = 85.73,
   String paymentStatus = 'paid',
   double? previousBalance,
@@ -26,9 +29,9 @@ SaleDetail _sale({
     saleDate: DateTime(2026, 12, 10, 8, 37),
     status: 'confirmed',
     paymentStatus: paymentStatus,
-    subtotal: total,
-    discount: 0,
-    taxAmount: 0,
+    subtotal: subtotal ?? total,
+    discount: discount,
+    taxAmount: taxAmount,
     total: total,
     paidAmount: paid,
     items: const <SaleItemLine>[],
@@ -77,6 +80,7 @@ void main() {
     );
 
     expect(_texts(tester), <String>[
+      'المجموع الفرعي', '82.35 ج.م',
       'إجمالي الفاتورة', '82.35 ج.م',
       'طريقة الدفع', 'نقدي',
       'المدفوع', '82.35 ج.م',
@@ -103,6 +107,7 @@ void main() {
     );
 
     expect(_texts(tester), <String>[
+      'المجموع الفرعي', '85.73 ج.م',
       'إجمالي الفاتورة', '85.73 ج.م',
       'الرصيد السابق', '32.35 ج.م',
       'المطلوب', '118.08 ج.م',
@@ -131,7 +136,8 @@ void main() {
       ),
     );
 
-    expect(find.text('82.35 ج.م'), findsNWidgets(2)); // الإجمالي + المدفوع
+    // المجموع الفرعي + الإجمالي + المدفوع
+    expect(find.text('82.35 ج.م'), findsNWidgets(3));
     expect(find.text('90.00 ج.م'), findsNothing);
   });
 
@@ -146,7 +152,7 @@ void main() {
     expect(find.text('المطلوب'), findsNothing);
     expect(find.text('الرصيد الجديد'), findsNothing);
     expect(find.textContaining('مش محفوظة'), findsOneWidget);
-    expect(find.text('85.73 ج.م'), findsNWidgets(2)); // الإجمالي + المدفوع
+    expect(find.text('85.73 ج.م'), findsNWidgets(3)); // الفرعي + الإجمالي + المدفوع
   });
 
   testWidgets('عميل نقدي بدون snapshot: مفيش تنبيه ولا رصيد جديد',
@@ -164,5 +170,91 @@ void main() {
     expect(find.textContaining('مش محفوظة'), findsNothing);
     expect(find.text('الرصيد الجديد'), findsNothing);
     expect(find.text('نقدي'), findsOneWidget);
+  });
+
+  testWidgets('فاتورة بخصم: المجموع الفرعي قبل الخصم وسطر الخصم ظاهر',
+      (tester) async {
+    // INV-2026-5357 اللي الـQA قفشها: بند 2 × 32 = 64، خصم 5، الإجمالي 59.
+    await _pump(
+      tester,
+      InvoiceTotalsCard(
+        sale: _sale(
+          subtotal: 64,
+          discount: 5,
+          total: 59,
+          paid: 59,
+          previousBalance: 0,
+          totalRequired: 59,
+          paidAtSale: 59,
+          newBalance: 0,
+        ),
+        payments: const <PaymentEntry>[
+          PaymentEntry(method: 'cash', amount: 59),
+        ],
+      ),
+    );
+
+    expect(_texts(tester), <String>[
+      'المجموع الفرعي', '64.00 ج.م',
+      'خصم', '-5.00 ج.م',
+      'إجمالي الفاتورة', '59.00 ج.م',
+      'طريقة الدفع', 'نقدي',
+      'المدفوع', '59.00 ج.م',
+      'الرصيد الجديد', '0.00 ج.م',
+    ]);
+  });
+
+  testWidgets('من غير خصم مفيش سطر خصم', (tester) async {
+    await _pump(
+      tester,
+      InvoiceTotalsCard(
+        sale: _sale(
+          subtotal: 32,
+          total: 32,
+          paid: 32,
+          previousBalance: 0,
+          totalRequired: 32,
+          paidAtSale: 32,
+          newBalance: 0,
+        ),
+        payments: const <PaymentEntry>[
+          PaymentEntry(method: 'cash', amount: 32),
+        ],
+      ),
+    );
+
+    expect(find.text('خصم'), findsNothing);
+    expect(find.text('ضريبة'), findsNothing);
+    expect(find.text('32.00 ج.م'), findsNWidgets(3));
+  });
+
+  testWidgets('الضريبة بتظهر بس لما تكون أكبر من صفر', (tester) async {
+    await _pump(
+      tester,
+      InvoiceTotalsCard(
+        sale: _sale(
+          subtotal: 100,
+          taxAmount: 14,
+          total: 114,
+          paid: 114,
+          previousBalance: 0,
+          totalRequired: 114,
+          paidAtSale: 114,
+          newBalance: 0,
+        ),
+        payments: const <PaymentEntry>[
+          PaymentEntry(method: 'cash', amount: 114),
+        ],
+      ),
+    );
+
+    expect(_texts(tester), <String>[
+      'المجموع الفرعي', '100.00 ج.م',
+      'ضريبة', '14.00 ج.م',
+      'إجمالي الفاتورة', '114.00 ج.م',
+      'طريقة الدفع', 'نقدي',
+      'المدفوع', '114.00 ج.م',
+      'الرصيد الجديد', '0.00 ج.م',
+    ]);
   });
 }

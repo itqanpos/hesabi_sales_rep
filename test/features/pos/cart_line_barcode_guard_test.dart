@@ -34,6 +34,7 @@ class _Harness extends StatefulWidget {
 
 class _HarnessState extends State<_Harness> {
   late PosCartLine line = _line();
+  final ValueNotifier<bool> scannerMode = ValueNotifier<bool>(false);
   final List<String> forwarded = <String>[];
   int quantityCalls = 0;
   int priceCalls = 0;
@@ -44,6 +45,7 @@ class _HarnessState extends State<_Harness> {
       home: Scaffold(
         body: PosCartLineTile(
           line: line,
+          scannerMode: scannerMode,
           onBarcodeScanned: forwarded.add,
           onQuantityChanged: (double q) {
             quantityCalls++;
@@ -97,6 +99,28 @@ void main() {
     expect(state.forwarded, <String>[_barcode]);
     expect(state.line.unitPrice, 32);
     expect(state.priceCalls, 0);
+  });
+
+  testWidgets('مسحة شغالة: الخانة بترفض كل حرف والأرقام بتتبعت',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const _Harness());
+    await tester.pumpAndSettle();
+
+    final _HarnessState state =
+        tester.state<_HarnessState>(find.byType(_Harness));
+    // الالتقاط من فوق الشاشة عرف إن مسحة شغالة: الخانة بترفض أي إدخال.
+    state.scannerMode.value = true;
+    await tester.pump();
+
+    final Finder qtyField = find.byType(TextField).first;
+    await tester.enterText(qtyField, '26');
+    await tester.pump();
+
+    expect(state.forwarded, <String>['6'],
+        reason: 'الحرف الجديد بس، مش القيمة كلها');
+    expect(state.line.quantity, 2,
+        reason: 'الأرقام اللي بتتسرّب أثناء المسحة ما تتراكمش في الكمية');
+    expect(tester.widget<TextField>(qtyField).controller!.text, '2');
   });
 
   testWidgets('رقم قصير في الكمية بيتعامل ككمية عادية مش باركود',

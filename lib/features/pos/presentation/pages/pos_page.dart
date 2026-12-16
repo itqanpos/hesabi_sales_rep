@@ -39,6 +39,7 @@ import '../widgets/pos_keyboard_dismiss.dart';
 import '../widgets/pos_payment_sheet.dart';
 import '../widgets/pos_results_list.dart';
 import '../widgets/pos_search_field.dart';
+import '../widgets/scanner_burst_capture.dart';
 import '../widgets/pos_unit_selector_sheet.dart';
 import 'pos_barcode_scanner_page.dart';
 import '../../../../core/errors/user_message.dart';
@@ -130,6 +131,27 @@ class _PosPageState extends State<PosPage> {
   Timer? _balanceRefreshTimer;
   bool _refreshingCustomers = false;
 
+  /// مسحة شغالة على الشاشة دلوقتي: كل خانة بترفض الإدخال لحد ما تخلص.
+  final ValueNotifier<bool> _scannerMode = ValueNotifier<bool>(false);
+
+  /// الالتقاط من فوق الشاشة: بيعرف المسحة من سرعة الحروف مهما كان التركيز
+  /// فين، وبيوجّهها لخانة البحث.
+  late final ScannerBurstCapture _scannerCapture = ScannerBurstCapture(
+    onBarcode: _deliverScan,
+    onBurstChanged: (bool active) => _scannerMode.value = active,
+    isPaused: () => _modalOpen,
+  );
+
+  /// فيه شاشة فوق (شيت الدفع): المسحة هناك بتاعته هو.
+  bool _modalOpen = false;
+
+  /// أرقام المسحة اللي وصلت من الخانات نفسها (لما الإدخال يجي مرة واحدة،
+  /// أو أبطأ من نافذة الالتقاط).
+  final StringBuffer _fieldScanBuf = StringBuffer();
+  Timer? _fieldScanSettle;
+  String? _lastDelivered;
+  DateTime? _lastDeliveredAt;
+
   // Cache
   static DateTime? _lastLoad;
   static List<PosProduct>? _cachedProducts;
@@ -145,6 +167,7 @@ class _PosPageState extends State<PosPage> {
     _loadData();
     _subscribeToBalances();
     _loadHeldCart();
+    _scannerCapture.attach();
   }
 
   /// Follows `public.customers` for this company, so a balance that moves
@@ -206,6 +229,9 @@ class _PosPageState extends State<PosPage> {
     _customersChannel?.unsubscribe();
     _cart.dispose();
     _barcodeDebounce?.cancel();
+    _fieldScanSettle?.cancel();
+    _scannerCapture.detach();
+    _scannerMode.dispose();
     _searchCtrl.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -549,12 +575,13 @@ class _PosPageState extends State<PosPage> {
       }
     }
 
+    _modalOpen = true;
     final SaleCreationResult? result = await PosPaymentSheet.show(
       context,
       companyId: widget.companyId,
       cart: cartBeforeClear,
       repo: _repo,
-    );
+    ).whenComplete(() => _modalOpen = false);
     if (result != null) {
       _cart.clear();
       if (widget.visitId != null && !result.isPending && result.saleId.isNotEmpty) {
@@ -572,12 +599,29 @@ class _PosPageState extends State<PosPage> {
         balancePaid: result.balancePaidAmount,
         pendingBalance: result.balancePendingAmount,
       );
+      // البيعة اللي اتقال إنها معلّقة: بنحاول نتأكد قبل ما نقول للكاشير إنها
+      // لسه ما اتزامنتش. كتير من الحالات دي السيرفر سجّلها والرد هو اللي ضاع،
+      // والمزامنة بتحصل في ثانية — فالديالوج كان بيقول «معلّقة» والفاتورة
+      // موجودة برقمها النهائي في القايمة.
+      bool isPending = result.isPending;
+      String saleId = result.saleId;
+      SaleDetail? localDetail = result.localDetail;
+      if (isPending) {
+        final SaleDetail? synced = await _syncedDetailFor(result.saleId)
+            .timeout(const Duration(seconds: 4), onTimeout: () => null);
+        if (synced != null) {
+          isPending = false;
+          saleId = synced.id;
+          localDetail = null;
+        }
+      }
       await _showSuccessDialog(
-        result.saleId,
+        saleId,
         pendingBalance: result.balancePendingAmount,
         pendingError: await _pendingBalanceError(result.balancePendingAmount),
-        isPending: result.isPending,
-        localDetail: result.localDetail,
+        isPending: isPending,
+        localDetail: localDetail,
+        localRef: result.localRef,
         settlement: settlement,
       );
     }
@@ -601,6 +645,7 @@ class _PosPageState extends State<PosPage> {
       String? pendingError,
       bool isPending = false,
       SaleDetail? localDetail,
+      String? localRef,
       ReceiptSettlement? settlement}) async {
     final action = await showDialog<_PostSaleAction>(
       context: context,
@@ -619,9 +664,10 @@ class _PosPageState extends State<PosPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(isPending
-                ? 'الفاتورة اتسجلت على الجهاز بمرجع مؤقت: ${saleId.substring(0, 8)}. '
-                    'لسه ما اتزامنتش مع السيرفر. لو طبعت دلوقتي، الورقة بتطلع بالمرجع '
-                    'المؤقت ومكتوب عليها إنه مؤقت، وبعد المزامنة تاخد رقمها النهائي.'
+                ? 'الفاتورة على الجهاز ولسه ما اتزامنتش مع السيرفر. مرجعها '
+                    'المؤقت ${localRef ?? saleId.substring(0, 8)} — وهو اللي '
+                    'بيتطبع على الورق، ومكتوب عليه إنه مؤقت. أول ما تتزامن '
+                    'بتاخد رقمها النهائي.'
                 : 'هل تريد طباعة أو مشاركة الإيصال؟'),
             if (pendingBalance > 0) ...<Widget>[
               const SizedBox(height: 12),
@@ -693,11 +739,13 @@ class _PosPageState extends State<PosPage> {
     }
   }
 
-  /// الفاتورة اللي هتطلع على الورق أو تتشارك. البيعة اللي على السيرفر
-  /// بنقراها منه (رقمها النهائي)، والبيعة اللي لسه على الجهاز بنحاول
-  /// نزامنها الأول؛ ولو ما اتزامنتش بنطبع نسخة الجهاز، وعليها سطر بيقول إن
-  /// المرجع مؤقت.
-  Future<SaleDetail?> _detailToPrint(
+  /// الفاتورة اللي هتطلع على الورق أو تتشارك، وهل الورقة شايلة مرجع مؤقت.
+  ///
+  /// البيعة اللي على السيرفر بنقراها منه (رقمها النهائي)، والبيعة اللي لسه
+  /// على الجهاز بنحاول نزامنها الأول؛ ولو ما اتزامنتش بنطبع نسخة الجهاز،
+  /// وعليها سطر بيقول إن المرجع مؤقت. سطر «مرجع مؤقت» بيتبع الورقة نفسها —
+  /// مش الحالة اللي الكاشير شافها في الديالوج — عشان ما يطلعش مع رقم INV.
+  Future<({SaleDetail? sale, bool temporary})> _detailToPrint(
     String saleId, {
     SaleDetail? localDetail,
     bool isPending = false,
@@ -705,10 +753,10 @@ class _PosPageState extends State<PosPage> {
     if (isPending) {
       // بنحاول نزامنها الأول: لو الرقم النهائي وصل، الورق يطلع بيه.
       final SaleDetail? synced = await _syncedDetailFor(saleId);
-      if (synced != null) return synced;
+      if (synced != null) return (sale: synced, temporary: _isTemporary(synced));
       // لسه على الجهاز: بنطبع بالمرجع المؤقت ومعاه سطر بيقول إنه مؤقت.
       // منع الورقة خالص كان هيخلّي المندوب في الشارع من غير إيصال.
-      return localDetail;
+      return (sale: localDetail, temporary: localDetail != null);
     }
     try {
       final SaleDetail? fresh = (await _salesRepo.getSaleDetail(
@@ -716,11 +764,17 @@ class _PosPageState extends State<PosPage> {
         companyId: widget.companyId,
       ))
           .data;
-      if (fresh != null) return fresh;
+      if (fresh != null) return (sale: fresh, temporary: _isTemporary(fresh));
     } on Object {
       // مفيش نت: بنكمل بالنسخة اللي معانا.
     }
-    return localDetail;
+    return (sale: localDetail, temporary: localDetail != null);
+  }
+
+  /// الورقة شايلة مرجع مؤقت؟ يعني مفيش رقم فاتورة نهائي عليها.
+  static bool _isTemporary(SaleDetail sale) {
+    final String? number = sale.invoiceNumber;
+    return number == null || number.trim().isEmpty;
   }
 
   /// فاتورة لسه على الجهاز: بنحاول نزامنها، وبعد كده بنقراها من السيرفر
@@ -760,15 +814,16 @@ class _PosPageState extends State<PosPage> {
       ReceiptSettlement? settlement,
       bool isPending = false}) async {
     try {
-      final SaleDetail? saleDetail = await _detailToPrint(
+      final ({SaleDetail? sale, bool temporary}) found =
+          await _detailToPrint(
         saleId,
         localDetail: localDetail,
         isPending: isPending,
       );
+      final SaleDetail? saleDetail = found.sale;
       if (!mounted) return;
       if (saleDetail == null) {
-        // الطباعة اتوقفت: السبب اتقال في _detailToPrint.
-        if (!isPending) _snack('تعذر تحميل الفاتورة للطباعة');
+        _snack('تعذر تحميل الفاتورة للطباعة');
         return;
       }
 
@@ -790,7 +845,7 @@ class _PosPageState extends State<PosPage> {
       await InvoicePrinter.print(
         context: context,
         sale: saleDetail,
-        temporaryNote: isPending ? _temporaryRefNote : null,
+        temporaryNote: found.temporary ? _temporaryRefNote : null,
         companyName: _companyName,
         branchName: widget.branchName ?? 'الفرع الرئيسي',
         companyPhone: _companyPhone,
@@ -811,14 +866,16 @@ class _PosPageState extends State<PosPage> {
       ReceiptSettlement? settlement,
       bool isPending = false}) async {
     try {
-      final SaleDetail? saleDetail = await _detailToPrint(
+      final ({SaleDetail? sale, bool temporary}) found =
+          await _detailToPrint(
         saleId,
         localDetail: localDetail,
         isPending: isPending,
       );
+      final SaleDetail? saleDetail = found.sale;
       if (!mounted) return;
       if (saleDetail == null) {
-        if (!isPending) _snack('تعذر تحميل الفاتورة للمشاركة');
+        _snack('تعذر تحميل الفاتورة للمشاركة');
         return;
       }
 
@@ -838,7 +895,7 @@ class _PosPageState extends State<PosPage> {
       await InvoicePrinter.share(
         context: context,
         sale: saleDetail,
-        temporaryNote: isPending ? _temporaryRefNote : null,
+        temporaryNote: found.temporary ? _temporaryRefNote : null,
         companyName: _companyName,
         branchName: widget.branchName ?? 'الفرع الرئيسي',
         companyPhone: _companyPhone,
@@ -854,12 +911,13 @@ class _PosPageState extends State<PosPage> {
   }
 
   Future<void> _openCustomerPicker() async {
-    final picked = await showModalBottomSheet<PosCustomer>(
+    _modalOpen = true;
+    final PosCustomer? picked = await showModalBottomSheet<PosCustomer>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => CustomerPickerSheet(customers: _customers),
-    );
+    ).whenComplete(() => _modalOpen = false);
     if (picked != null) _cart.setCustomer(picked);
   }
 
@@ -933,10 +991,11 @@ class _PosPageState extends State<PosPage> {
   }
 
   Future<void> _openScanner() async {
+    _modalOpen = true;
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => const PosBarcodeScannerPage()),
-    );
+    ).whenComplete(() => _modalOpen = false);
     if (result != null && result.isNotEmpty) {
       await _submitSearch(result);
     }
@@ -1042,22 +1101,53 @@ class _PosPageState extends State<PosPage> {
     unawaited(HapticFeedback.heavyImpact());
   }
 
-  /// مسحة باركود وقعت في خانة كمية أو سعر سطر (التركيز كان هناك بعد إضافة
-  /// من الكتالوج). القارئ بيبعت لمكان التركيز، والخانتين دول مش مكان
-  /// الباركود: كمية 44 وإجمالي 1408 من مسحة واحدة.
+  /// أرقام مسحة وصلت من خانة (كمية، سعر، أو مبلغ) بدل ما تروح لخانة البحث.
   ///
-  /// بنوجّه المسحة لخانة البحث — اللي هي مكانها — والسطر بيرجع لقيمته.
-  void _onBarcodeTypedInCart(String value) {
-    final String scanned = value.trim();
+  /// الخانة بترفضها وترجّع قيمتها، والجزء الجديد بيوصل هنا. بنلمّ الأجزاء
+  /// ونستنى سكون قصير، لأن الإدخال ممكن يوصل حرف حرف (قارئ) أو مرة واحدة
+  /// (لصق/أداة اختبار).
+  void _onFieldBarcode(String chunk) {
+    if (chunk.isEmpty) return;
+    _fieldScanBuf.write(chunk);
+    _scannerMode.value = true;
+    _fieldScanSettle?.cancel();
+    _fieldScanSettle = Timer(const Duration(milliseconds: 400), () {
+      final String code = _fieldScanBuf.toString();
+      _fieldScanBuf.clear();
+      _scannerMode.value = false;
+      if (code.trim().length >= kMinBarcodeDigits) _deliverScan(code);
+    });
+  }
+
+  /// المسحة كاملة: بتتنقل لخانة البحث، والتركيز بيروح لها، والكاشير بيعرف
+  /// إن الأرقام راحت هناك.
+  void _deliverScan(String code) {
+    final String scanned = code.trim();
     if (scanned.isEmpty) return;
-    // بننقل الأرقام لخانة البحث وبنركّز عليها. باقي المسحة — وEnter اللي
-    // القارئ بيبعته في آخرها — بيروحوا للخانة دي، فهي اللي بتكمّل الرقم
-    // وتبحث. مش بنبعت البحث من هنا: اللي وصلنا جزء من الرقم.
+
+    // نفس المسحة ممكن توصل من الالتقاط ومن الخانة: بنسلّمها مرة واحدة.
+    final DateTime now = DateTime.now();
+    final DateTime? last = _lastDeliveredAt;
+    if (_lastDelivered == scanned &&
+        last != null &&
+        now.difference(last) < const Duration(milliseconds: 600)) {
+      return;
+    }
+    _lastDelivered = scanned;
+    _lastDeliveredAt = now;
+
+    _fieldScanSettle?.cancel();
+    _fieldScanBuf.clear();
+    _scannerMode.value = false;
+
+    if (!mounted) return;
     _searchFocus.requestFocus();
     _searchCtrl.text = scanned;
     _searchCtrl.selection =
         TextSelection.collapsed(offset: scanned.length);
     setState(() => _searchQuery = scanned);
+    _snack('دي مسحة باركود — راحت لخانة البحث');
+    unawaited(_submitSearch(scanned));
   }
 
   /// أول دوسة على خانة البحث بعد اختيار صنف: النص بيتحدد كله، فأول حرف
@@ -1210,7 +1300,8 @@ class _PosPageState extends State<PosPage> {
                         flex: 3,
                         child: PosCartList(
                           lines: cart.lines,
-                          onBarcodeScanned: _onBarcodeTypedInCart,
+                          onBarcodeScanned: _onFieldBarcode,
+                          scannerMode: _scannerMode,
                           focusLineKey: _focusLineKey,
                           onFocusConsumed: () {
                             if (_focusLineKey != null) {

@@ -10,6 +10,9 @@ class PosCartList extends StatelessWidget {
   final void Function(int index, double newPrice) onPriceChanged;
   final void Function(int index) onRemove;
 
+  /// مسحة باركود وقعت في خانة كمية/سعر سطر.
+  final ValueChanged<String>? onBarcodeScanned;
+
   /// مفتاح السطر الذي يجب التركيز عليه (`productId::unitId`)
   final String? focusLineKey;
   final VoidCallback? onFocusConsumed;
@@ -20,6 +23,7 @@ class PosCartList extends StatelessWidget {
     required this.onQuantityChanged,
     required this.onPriceChanged,
     required this.onRemove,
+    this.onBarcodeScanned,
     this.focusLineKey,
     this.onFocusConsumed,
   });
@@ -60,6 +64,7 @@ class PosCartList extends StatelessWidget {
           onQuantityChanged: (q) => onQuantityChanged(i, q),
           onPriceChanged: (p) => onPriceChanged(i, p),
           onRemove: () => onRemove(i),
+          onBarcodeScanned: onBarcodeScanned,
         );
       },
     );

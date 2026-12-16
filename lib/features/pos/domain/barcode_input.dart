@@ -57,8 +57,15 @@ SearchAfterAdd searchAfterAddFor(String enteredText) => looksLikeBarcode(
 bool shouldClearAfterFailedSubmit(String value) {
   final String text = value.trim();
   if (text.isEmpty) return false;
+  return hasBarcodeDigitsAtEnd(text);
+}
+
+/// مسحة اتضافت على نص قديم: «79» في خانة المبلغ + «6221031040115» من القارئ
+/// = «796221031040115». مش باركود لوحده، بس آخره أرقام مسحة.
+bool hasBarcodeDigitsAtEnd(String value) {
+  final String text = value.trim();
+  if (text.isEmpty) return false;
   if (looksLikeBarcode(text)) return true;
-  // مسحة اتضافت على آخر نص قديم: بنعدّ الأرقام في آخره.
   int trailingDigits = 0;
   for (final int rune in text.runes.toList().reversed) {
     if (!_isDigit(rune)) break;

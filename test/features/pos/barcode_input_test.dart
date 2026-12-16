@@ -60,4 +60,13 @@ void main() {
     expect(shouldClearAfterFailedSubmit('سكر'), isFalse);
     expect(shouldClearAfterFailedSubmit('6221001'), isFalse);
   });
+
+  test('مسحة اتضافت على رقم قديم: آخر النص أرقام مسحة', () {
+    // «79» في خانة المبلغ + مسحة = «796221031040115».
+    expect(hasBarcodeDigitsAtEnd('796221031040115'), isTrue);
+    expect(hasBarcodeDigitsAtEnd('64.006221031040115'), isTrue);
+    // مبلغ عادي بأرقام قليلة: مش مسحة.
+    expect(hasBarcodeDigitsAtEnd('150000'), isFalse);
+    expect(hasBarcodeDigitsAtEnd('79.00'), isFalse);
+  });
 }

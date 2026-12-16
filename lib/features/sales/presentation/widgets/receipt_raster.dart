@@ -80,6 +80,9 @@ class ReceiptRaster {
     ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     Uint8List? logoBytes,
+    /// سطر بيقول إن رقم الفاتورة مؤقت — بيتطبع بس لما البيعة لسه على الجهاز
+    /// ومرجعها المحلي («م-4») هو اللي على الورق.
+    String? temporaryNote,
     double pixelRatio = 1.0,
   }) async {
     await _ensureFonts(fontFamily);
@@ -115,6 +118,7 @@ class ReceiptRaster {
           settlement ?? ReceiptSettlement.simple(collected: sale.paidAmount),
       payments: payments,
       logo: logo,
+      temporaryNote: temporaryNote,
     );
     logo?.dispose();
 
@@ -243,6 +247,7 @@ class _Painter {
     String? repName,
     List<PaymentEntry>? payments,
     ui.Image? logo,
+    String? temporaryNote,
   }) {
     _currency = settings.showCurrencySymbol ? 'ج.م' : '';
     canvas.drawRect(
@@ -263,6 +268,16 @@ class _Painter {
     );
     _gap(_sectionGap);
     _meta(sale, repName: repName);
+    if (temporaryNote != null) {
+      _gap(_sectionGap * 0.5);
+      _text(
+        temporaryNote,
+        fontSize: _font(15),
+        emphasized: true,
+        color: const Color(0xFFC62828),
+        align: TextAlign.center,
+      );
+    }
     _gap(_sectionGap);
     _doubleDivider();
     _gap(_sectionGap);

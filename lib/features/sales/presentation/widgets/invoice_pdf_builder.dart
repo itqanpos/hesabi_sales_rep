@@ -60,6 +60,9 @@ class PdfInvoiceBuilder {
     ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     String? customerAddress,
+    /// سطر بيقول إن رقم الفاتورة مؤقت (بيعة لسه على الجهاز). null في الطباعة
+    /// العادية.
+    String? temporaryReferenceNote,
   }) async {
     final fontRegular = await _loadRegularFont();
     final fontBold = await _loadBoldFont();
@@ -71,8 +74,10 @@ class PdfInvoiceBuilder {
     final lineCount = sale.items.length;
     // +25mm of blank paper under the footer so the slip can be cut or torn
     // without clipping the last line.
-    final baseMm =
-        205.0 + (lineCount * 14.0) + (payments != null ? payments.length * 5 : 0);
+    final baseMm = 205.0 +
+        (lineCount * 14.0) +
+        (payments != null ? payments.length * 5 : 0) +
+        (temporaryReferenceNote != null ? 14.0 : 0);
     final pageFormat = PdfPageFormat(
       settings.paperWidthMm * PdfPageFormat.mm,
       baseMm * PdfPageFormat.mm,
@@ -111,6 +116,10 @@ class PdfInvoiceBuilder {
                 customerAddress: customerAddress,
                 settings: settings,
               ),
+              if (temporaryReferenceNote != null) ...[
+                pw.SizedBox(height: 6),
+                _buildTemporaryNote(temporaryReferenceNote, settings),
+              ],
               pw.SizedBox(height: 6),
               _divider(),
               pw.SizedBox(height: 6),
@@ -155,6 +164,26 @@ class PdfInvoiceBuilder {
       // فالكلمات العربية بتطلع ملزوقة («أرزمصري»). الضرب في 2.5 بيرجّعها
       // لعرض طبيعي — مقاس على PDF مطبوع ومقارن بمسافات الإيصال الحراري.
       wordSpacing: _wordSpacing,
+    );
+  }
+
+  /// إطار أحمر بسطر واحد: المرجع المؤقت مش رقم الفاتورة النهائي.
+  static pw.Widget _buildTemporaryNote(
+    String note,
+    InvoiceSettings settings,
+  ) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: PdfColors.red700, width: 0.8),
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(2)),
+      ),
+      child: pw.Text(
+        note,
+        textAlign: pw.TextAlign.center,
+        style: _style(baseSize: 8, settings: settings, forceBold: true)
+            .copyWith(color: PdfColors.red700),
+      ),
     );
   }
 

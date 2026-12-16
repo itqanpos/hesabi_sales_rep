@@ -15,6 +15,10 @@ class PosSearchField extends StatelessWidget {
   /// المكتوب، واللي بينادي هو اللي يقرر يضيف الصنف على طول ولا لأ.
   final ValueChanged<String>? onSubmitted;
 
+  /// دوسة على الخانة. الشاشة بتستخدمها عشان تحدد النص كله بعد ما تختار صنف،
+  /// فأول حرف جديد بيمسح القديم.
+  final VoidCallback? onTap;
+
   const PosSearchField({
     super.key,
     required this.controller,
@@ -23,6 +27,7 @@ class PosSearchField extends StatelessWidget {
     this.onScannerTap,
     this.onClear,
     this.onSubmitted,
+    this.onTap,
   });
 
   /// بدل السلوك الافتراضي اللي بيشيل التركيز بعد Enter: بنسيب التركيز على
@@ -42,6 +47,7 @@ class PosSearchField extends StatelessWidget {
         focusNode: focusNode,
         onChanged: onChanged,
         onSubmitted: onSubmitted,
+        onTap: onTap,
         // Enter على الخانة (قارئ باركود أو كيبورد) بيخلي Flutter نفسه يشيل
         // التركيز من الخانة **قبل** ما onSubmitted تشتغل، فالمسح اللي بعده
         // بيروح للفراغ وبيضيع من غير رسالة. وجود onEditingComplete بيلغي

@@ -16,6 +16,7 @@ import '../../../sales/domain/sales_models.dart';
 import '../../../sales/data/sales_history_repository.dart';
 import '../../../sales/presentation/widgets/invoice_printer.dart';
 import '../../data/balance_payment_queue.dart';
+import '../../data/held_cart_store.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/cart_catalogue_guard.dart';
 import '../../domain/pos_product_filter.dart';
@@ -124,6 +125,7 @@ class _PosPageState extends State<PosPage> {
     _salesRepo = SalesHistoryRepository(Supabase.instance.client);
     _loadData();
     _subscribeToBalances();
+    _loadHeldCart();
   }
 
   /// Follows `public.customers` for this company, so a balance that moves
@@ -731,19 +733,44 @@ class _PosPageState extends State<PosPage> {
     if (picked != null) _cart.setCustomer(picked);
   }
 
-  void _holdCart() {
-    if (_cart.state.isEmpty) return;
-    setState(() => _heldCart = _cart.state);
-    _cart.clear();
-    _snack('تم تعليق الفاتورة');
+  /// السلة المعلّقة بتتحفظ على الجهاز، فمش بتضيع لما الشاشة تتقفل أو المندوب
+  /// يتنقّل لتاب تانية ويرجع.
+  Future<void> _loadHeldCart() async {
+    try {
+      final PosCartState? held = await (await HeldCartStore.instance()).load();
+      if (!mounted || held == null) return;
+      // لو المستخدم علّق سلة قبل ما القراءة تخلص، اللي في إيده هو الأحدث.
+      if (_heldCart != null) return;
+      setState(() => _heldCart = held);
+    } on Object {
+      // مفيش نسخة محفوظة أو اتلفت: الشاشة تفتح عادي من غير سلة معلقة.
+    }
   }
 
-  void _restoreCart() {
+  Future<void> _holdCart() async {
+    if (_cart.state.isEmpty) return;
+    final PosCartState snapshot = _cart.state;
+    setState(() => _heldCart = snapshot);
+    _cart.clear();
+    _snack('تم تعليق الفاتورة');
+    try {
+      await (await HeldCartStore.instance()).save(snapshot);
+    } on Object {
+      // الحفظ على الجهاز فشل: السلة لسه معلقة في الشاشة الحالية.
+    }
+  }
+
+  Future<void> _restoreCart() async {
     final held = _heldCart;
     if (held == null) return;
     _cart.restore(held);
     setState(() => _heldCart = null);
     _snack('تم استعادة الفاتورة');
+    try {
+      await (await HeldCartStore.instance()).clear();
+    } on Object {
+      // لو المسح فشل، السلة القديمة ترجع تظهر بعد إعادة فتح الشاشة.
+    }
   }
 
   void _openActions() {

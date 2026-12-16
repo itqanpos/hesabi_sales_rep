@@ -54,7 +54,14 @@ class PosSearchField extends StatelessWidget {
         // السلوك الافتراضي ده، والتركيز بيفضل على الخانة — والشاشة هي اللي
         // بتنقل التركيز لحقل الكمية لما تحتاجه.
         onEditingComplete: _keepFocusOnSubmit,
-        textInputAction: TextInputAction.search,
+        // مش `search` عن قصد. مع `TextInputAction.search` بينادي Flutter
+        // `_finalizeEditing(shouldUnfocus: true)`، وده على الويب بيقفل اتصال
+        // الإدخال ويعيد فتحه — والنتيجة إن التركيز بيروح للـview، وخانة
+        // البحث بتبقى ميتة (الكتابة بتروح لـinput مخفي وFlutter مش شايفها)،
+        // وأي مسح بعد كده بيضيع. `none` بيخلّي `shouldUnfocus: false`،
+        // فالاتصال بيفضل مفتوح والمسح اللي بعده بيشتغل. Enter لسه بينادي
+        // onSubmitted زي ما هو.
+        textInputAction: TextInputAction.none,
         style: const TextStyle(fontSize: 14, color: _C.text),
         decoration: InputDecoration(
           hintText: 'ابحث بالاسم أو الكود أو امسح الباركود',

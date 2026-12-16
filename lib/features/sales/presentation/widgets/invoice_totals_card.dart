@@ -6,11 +6,14 @@ import 'package:intl/intl.dart';
 import '../../../pos/domain/pos_models.dart' show PaymentEntry;
 import '../../domain/sales_models.dart';
 
-/// The invoice's totals, in the same six rows and the same order as the
-/// printed invoice, because the rep holds the paper next to the phone.
+/// The invoice's totals, in the same rows and the same order as the printed
+/// invoice, because the rep holds the paper next to the phone.
 ///
-/// إجمالي الفاتورة → الرصيد السابق → المطلوب → طريقة الدفع → المدفوع →
-/// الرصيد الجديد.
+/// المجموع الفرعي → خصم → ضريبة → إجمالي الفاتورة → الرصيد السابق → المطلوب
+/// → طريقة الدفع → المدفوع → الرصيد الجديد.
+///
+/// المجموع الفرعي هو مجموع البنود **قبل** الخصم والضريبة (زي ما القاعدة
+/// بتخزّنه)، والخصم والضريبة بيظهروا بس لما يكونوا أكبر من صفر.
 ///
 /// Every balance figure comes from the snapshot frozen on the invoice when it
 /// was confirmed, never from the customer's current ledger: an invoice printed
@@ -58,6 +61,21 @@ class InvoiceTotalsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            _row('المجموع الفرعي', sale.subtotal),
+
+            // من غير السطرين دول، إجمالي الفاتورة بيبقى أقل من مجموع البنود
+            // من غير أي تفسير — العميل بيشوف 64 في البند و59 في الإجمالي.
+            if (sale.discount.abs() > 0.005) ...<Widget>[
+              _divider(),
+              _row('خصم', -sale.discount),
+            ],
+
+            if (sale.taxAmount.abs() > 0.005) ...<Widget>[
+              _divider(),
+              _row('ضريبة', sale.taxAmount),
+            ],
+
+            _divider(),
             _row('إجمالي الفاتورة', sale.total),
 
             if (hasPrevious) ...<Widget>[

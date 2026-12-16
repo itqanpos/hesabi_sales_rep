@@ -26,6 +26,22 @@ void main() {
     expect(fine.message, isNull);
   });
 
+  test('الرفض بيرجّع القيمة اللي كانت قبل التعديل مش البادئة', () {
+    // الكاشير كتب 13 رقم حرف ورا حرف: كل خطوة بترفض، والرجوع لازم يكون
+    // لـ32.00 (قبل التعديل) مش لآخر نص مقبول (1234567).
+    String field = '32.00';
+    const String snapshot = '32.00';
+    for (final String digit in '1234567890123'.split('')) {
+      final AmountInput step = readAmountInput(
+        previous: field,
+        next: '$field$digit',
+        restore: snapshot,
+      );
+      field = step.text;
+    }
+    expect(field, '32.00', reason: 'الخانة ما تسيبش رقمًا أكبر من الحد');
+  });
+
   test('لصق رقم أطول من الحد مرة واحدة بيرجّع النص القديم زي ما كان', () {
     final AmountInput paste = readAmountInput(
       previous: '32.00',

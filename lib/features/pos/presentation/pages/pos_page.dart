@@ -981,15 +981,13 @@ class _PosPageState extends State<PosPage> {
                 return Column(
                   children: [
                     if (notice != null) _catalogueNotice(notice),
-                    // الأصناف بتظهر أول ما الشاشة تفتح، والبحث بيفلتر جواها.
-                    // مفيش كتالوج؟ الرسالة فوق هي اللي بتقول للمندوب يعمل إيه.
-                    if (_hasSearchableCatalogue) ...[
+                    // الأصناف بتظهر بس بعد إدخال: بحث أو باركود. قبل كده
+                    // السطر التلميحي، والسلة بتاخد باقي الشاشة.
+                    if (isSearching) ...[
                       _sectionLabel(
                           text: _catalogueTitle,
                           icon: Icons.search,
-                          // أثناء البحث العنوان بيتلوّن، عشان يبان إن القائمة
-                          // بتتفلتر مش إنها اتغيرت.
-                          accent: isSearching),
+                          accent: true),
                       Flexible(
                         flex: 2,
                         child: PosResultsList(
@@ -999,7 +997,8 @@ class _PosPageState extends State<PosPage> {
                         ),
                       ),
                       _thinDivider(),
-                    ],
+                    ] else if (!isSearching && _hasSearchableCatalogue)
+                      _searchHint(),
                     _sectionLabel(
                         text: 'السلة',
                         icon: Icons.shopping_cart_outlined),
@@ -1069,6 +1068,21 @@ class _PosPageState extends State<PosPage> {
   ///
   /// مش نفس تلميح خانة البحث («ابحث بالاسم أو الكود أو امسح الباركود») عشان
   /// ما يبقاش فيه سطرين متكررين فوق بعض.
+  Widget _searchHint() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            const Icon(Icons.search, size: 16, color: _C.textSecondary),
+            const SizedBox(width: 8),
+            Text(
+              '$_catalogueTitle هتظهر هنا لما تبحث',
+              style: const TextStyle(fontSize: 12.5, color: _C.textSecondary),
+            ),
+          ],
+        ),
+      );
+
   Widget _sectionLabel({
     required String text,
     required IconData icon,

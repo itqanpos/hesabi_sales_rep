@@ -66,6 +66,21 @@ void main() {
       loader.addFont(Future<ByteData>.value(ByteData.view(bytes.buffer)));
     }
     await loader.load();
+
+    // خط أيقونات Material بيتحمّل من الـSDK نفسه. `flutter test` بيحدد
+    // FLUTTER_ROOT تلقائيًا، فمفيش أي خطوة يدوية على أي جهاز أو في الـCI.
+    // من غيره الأيقونات بتطلع مربعات فاضية في الصور.
+    final String? flutterRoot = Platform.environment['FLUTTER_ROOT'];
+    if (flutterRoot != null) {
+      final File iconFont = File(
+          '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      if (iconFont.existsSync()) {
+        final Uint8List iconBytes = iconFont.readAsBytesSync();
+        final FontLoader iconLoader = FontLoader('MaterialIcons')
+          ..addFont(Future<ByteData>.value(ByteData.view(iconBytes.buffer)));
+        await iconLoader.load();
+      }
+    }
   });
 
   testWidgets('شيت نتيجة الزيارة بدون موقع', (WidgetTester tester) async {

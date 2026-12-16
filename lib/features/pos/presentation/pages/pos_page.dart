@@ -18,6 +18,7 @@ import '../../../sales/presentation/widgets/invoice_printer.dart';
 import '../../data/balance_payment_queue.dart';
 import '../../data/held_cart_store.dart';
 import '../../data/pos_repository.dart';
+import '../../domain/barcode_input.dart';
 import '../../domain/cart_catalogue_guard.dart';
 import '../../domain/pos_product_filter.dart';
 import '../../domain/pos_models.dart';
@@ -354,17 +355,17 @@ class _PosPageState extends State<PosPage> {
 
   // ⬇️ إضافة المنتج للسلة.
   //
-  // [keepSearch] `true` لما المندوب يختار الصنف من نتايج البحث: نص البحث
-  // بيفضل زي ما هو، محدّد كله، والكيبورد بيرجع على الخانة — فأول حرف جديد
-  // بيمسح النص القديم ويكتب مكانه (قرار محمد 16/12/2026: البحث ميتفضّاش بعد
-  // اختيار المنتج).
-  //
-  // `false` في مسار الباركود وEnter: الخانة بتتفضّى قبل الإضافة عشان المسح
-  // اللي بعده يبدأ نضيف (قارئ الباركود بيبعت Enter ورا الأرقام على طول)،
-  // والتركيز بيروح لحقل الكمية زي الأول.
+  // [afterAdd] بيحدد مصير خانة البحث والتركيز بعد الإضافة، والفرق ده هو اللي
+  // بيخلي المسح المتكرر يشتغل:
+  // - اختيار من النتايج: النص بيفضل محدّد والكيبورد على الخانة (قرار محمد
+  //   16/12/2026: البحث ميتفضّاش بعد اختيار المنتج).
+  // - باركود: الخانة بتتفضّى والكيبورد يفضل على البحث، لأن القارئ بيبعت
+  //   أرقام المسح الجاي للمكان اللي عليه التركيز — لو راح للكمية، الكمية
+  //   بتبقى غلط والمسح بيضيع.
+  // - بحث بالاسم: الخانة بتتفضّى والتركيز يروح لحقل الكمية.
   Future<void> _addProduct(
     PosProduct product, {
-    bool keepSearch = true,
+    SearchAfterAdd afterAdd = SearchAfterAdd.keepText,
   }) async {
     // وحدة بيع واحدة: مفيش حاجة نسأل عنها، فبيتضاف على طول. المنتج اللي ليه
     // أكتر من وحدة بيفضل يفتح الشيت زي ما هو.
@@ -391,18 +392,30 @@ class _PosPageState extends State<PosPage> {
     );
 
     if (!mounted) return;
-    if (keepSearch) {
-      // النص مش بيتفضّى: القايمة اللي بيدور فيها لسه قدامه، والكيبورد على
-      // الخانة عشان يكتب الصنف اللي بعده على طول. ومن غير ما نطلب تركيز
-      // حقل الكمية، عشان ما يسحبش التركيز من خانة البحث.
-      keepSearchTextSelected(controller: _searchCtrl, focusNode: _searchFocus);
-      setState(() => _focusLineKey = null);
-    } else {
-      _searchCtrl.clear();
-      setState(() {
-        _searchQuery = '';
-        _focusLineKey = lineKey;
-      });
+    switch (afterAdd) {
+      case SearchAfterAdd.keepText:
+        // النص مش بيتفضّى: القايمة اللي بيدور فيها لسه قدامه، والكيبورد على
+        // الخانة عشان يكتب الصنف اللي بعده على طول. ومن غير ما نطلب تركيز
+        // حقل الكمية، عشان ما يسحبش التركيز من خانة البحث.
+        keepSearchTextSelected(
+            controller: _searchCtrl, focusNode: _searchFocus);
+        setState(() => _focusLineKey = null);
+      case SearchAfterAdd.clearKeepSearchFocus:
+        // الخانة بتتفضّى عشان المسح اللي بعده يبدأ نضيف، والكيبورد بيفضل
+        // (أو بيرجع) على البحث — المسح الجاي بيروح للمكان اللي عليه التركيز.
+        _searchCtrl.clear();
+        setState(() {
+          _searchQuery = '';
+          _focusLineKey = null;
+        });
+        _searchFocus.requestFocus();
+      case SearchAfterAdd.clearFocusQuantity:
+        // بحث بالاسم: اللي بيدوّر بالاسم بيكتب الكمية بعد ما يختار.
+        _searchCtrl.clear();
+        setState(() {
+          _searchQuery = '';
+          _focusLineKey = lineKey;
+        });
     }
   }
 
@@ -851,6 +864,10 @@ class _PosPageState extends State<PosPage> {
 
     _barcodeDebounce = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
+      // الخانة اتغيّرت أو اتفضّت بعد ما المؤقت اتظبط؟ يعني Enter من القارئ
+      // (أو أي مسار تاني) ضاف الصنف قبل كده — الإضافة التانية دي بتخلي
+      // الكمية 2 من مسحة واحدة.
+      if (_searchCtrl.text.trim() != value) return;
       final List<PosProduct> exact = _allProducts
           .where((PosProduct p) =>
               (p.barcode ?? '').trim() == value ||
@@ -860,7 +877,8 @@ class _PosPageState extends State<PosPage> {
 
       _searchCtrl.clear();
       setState(() => _searchQuery = '');
-      unawaited(_addProduct(exact.first, keepSearch: false));
+      unawaited(_addProduct(exact.first,
+          afterAdd: SearchAfterAdd.clearKeepSearchFocus));
     });
   }
 
@@ -891,7 +909,7 @@ class _PosPageState extends State<PosPage> {
 
     _searchCtrl.clear();
     setState(() => _searchQuery = '');
-    await _addProduct(matches.first, keepSearch: false);
+    await _addProduct(matches.first, afterAdd: searchAfterAddFor(query));
   }
 
   void _snack(String msg) {

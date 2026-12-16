@@ -68,6 +68,9 @@ jobs:
       # ⬇️ بدون --web-renderer (أُزيل من Flutter 3.29+)
       - name: Build Web
         run: |
+          # مكتبة الـPDF الافتراضية (bidi) بتسقط حروف آخر الكلمة في العربي
+          # («مصري» تطلع «مص»، «شاي» تطلع «شا») وبتلزق الكلمات. مسار
+          # use_arabic هو اللي بيطلع النص صح، ومقاس على PDF مطبوع.
           flutter build web --release \
             --base-href=/hesabi_sales_rep/ \
             --build-name=1.0 \
@@ -75,7 +78,8 @@ jobs:
             --tree-shake-icons \
             --pwa-strategy=offline-first \
             --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
-            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
+            --dart-define=use_arabic=true
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -384,12 +384,16 @@ jobs:
           # compile error or a test failure must still fail on the first try.
           # The Gradle cache above is the real fix; this is the second layer.
           build() {
+            # مكتبة الـPDF الافتراضية (bidi) بتسقط حروف آخر الكلمة في العربي
+            # («مصري» تطلع «مص»، «شاي» تطلع «شا») وبتلزق الكلمات. مسار
+            # use_arabic هو اللي بيطلع النص صح، ومقاس على PDF مطبوع.
             flutter build apk --release \
               --build-name=${{ env.VERSION_NAME }} \
               --build-number=${{ github.run_number }} \
               --target-platform=android-arm64,android-arm \
               --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
-              --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+              --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
+              --dart-define=use_arabic=true
           }
 
           for attempt in 1 2 3 4; do

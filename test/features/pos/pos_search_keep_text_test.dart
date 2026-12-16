@@ -1,8 +1,11 @@
 // test/features/pos/pos_search_keep_text_test.dart
 //
-// قرار محمد (16/12/2026): بعد اختيار صنف، نص البحث بيفضل زي ما هو ومحدّد
-// كله، فأول حرف جديد بيمسحه ويكتب مكانه. والدوسة على فراغ الشاشة بتقفل
-// الكيبورد من غير ما تأثر على خانة البحث ولا على نتايج الأصناف.
+// قرار محمد (16/12/2026): بعد اختيار صنف، نص البحث بيفضل زي ما هو (مش بيتفضّى)
+// ومحدّد كله، فأول حرف جديد بيمسحه ويكتب مكانه.
+// وطلب الكاشير: التركيز بعد الاختيار بيروح لحقل الكمية عشان يكتب الرقم على طول.
+// فالاتنين مع بعض: النص بيفضل محدّد، والكيبورد على الكمية، وأول دوسة على
+// خانة البحث بتحدد النص تاني.
+// والدوسة على فراغ الشاشة بتقفل الكيبورد.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,12 +32,11 @@ PosProduct _product({bool multiUnit = false}) => PosProduct(
           : const <PosProductUnit>[],
     );
 
-/// شاشة مصغّرة بنفس ترتيب شاشة البيع: خانة بحث فوق، ونتايج أصناف تحتها.
-/// اختيار الصنف بينادي نفس الدالة اللي الشاشة بتناديها.
+/// شاشة مصغّرة بنفس ترتيب شاشة البيع: خانة بحث فوق، ونتايج أصناف، وحقل كمية
+/// للسطر اللي بيتضاف. اختيار الصنف بينادي نفس الدوال اللي الشاشة بتناديها.
 class _Harness extends StatefulWidget {
   const _Harness({this.multiUnit = false});
 
-  /// الصنف ليه أكتر من وحدة: الشاشة بتفتح شيت اختيار الوحدة قبل الإضافة.
   final bool multiUnit;
 
   @override
@@ -44,27 +46,38 @@ class _Harness extends StatefulWidget {
 class _HarnessState extends State<_Harness> {
   final TextEditingController controller = TextEditingController();
   final FocusNode focusNode = FocusNode();
+  final FocusNode qtyFocus = FocusNode();
   final List<String> added = <String>[];
   String query = '';
+  bool pendingSearchSelectAll = false;
 
   @override
   void dispose() {
     controller.dispose();
     focusNode.dispose();
+    qtyFocus.dispose();
     super.dispose();
   }
 
   Future<void> _pickProduct() async {
     final PosProduct product = _product(multiUnit: widget.multiUnit);
-    // نفس اللي بتعمله شاشة البيع: منتج بوحدة واحدة بيتضاف على طول، ومنتج
-    // بأكتر من وحدة بيسأل الأول.
     final PosProductUnit? unit =
         product.singleUnit ?? await PosUnitSelectorSheet.show(context, product);
     if (unit == null) return;
 
     added.add(product.name);
-    keepSearchTextSelected(controller: controller, focusNode: focusNode);
-    setState(() {});
+    selectAllSearchText(controller);
+    setState(() => pendingSearchSelectAll = true);
+    // نفس اللي بيعمله سطر السلة: بيطلب التركيز على الكمية في الإطار اللي بعده.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) qtyFocus.requestFocus();
+    });
+  }
+
+  void _onSearchTap() {
+    if (!pendingSearchSelectAll) return;
+    pendingSearchSelectAll = false;
+    selectAllSearchText(controller);
   }
 
   @override
@@ -76,6 +89,7 @@ class _HarnessState extends State<_Harness> {
             PosSearchField(
               controller: controller,
               focusNode: focusNode,
+              onTap: _onSearchTap,
               onChanged: (String v) => setState(() => query = v),
             ),
             Expanded(
@@ -88,6 +102,14 @@ class _HarnessState extends State<_Harness> {
                       onTap: _pickProduct,
                     ),
                 ],
+              ),
+            ),
+            SizedBox(
+              width: 60,
+              child: TextField(
+                key: const Key('qty'),
+                focusNode: qtyFocus,
+                keyboardType: TextInputType.number,
               ),
             ),
           ],
@@ -104,14 +126,14 @@ Future<void> _pump(WidgetTester tester, {bool multiUnit = false}) =>
     tester.pumpWidget(MaterialApp(home: _Harness(multiUnit: multiUnit)));
 
 Future<void> _searchAndPick(WidgetTester tester) async {
-  await tester.enterText(find.byType(TextField), 'أرز');
+  await tester.enterText(find.byType(TextField).first, 'أرز');
   await tester.pump();
   await tester.tap(find.byKey(const Key('result')));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('اختيار صنف بيسيب نص البحث زي ما هو ومحدّد كله',
+  testWidgets('اختيار صنف: النص بيفضل محدّد والتركيز بيروح للكمية',
       (WidgetTester tester) async {
     await _pump(tester);
     await _searchAndPick(tester);
@@ -123,17 +145,27 @@ void main() {
       state.controller.selection,
       const TextSelection(baseOffset: 0, extentOffset: 3),
     );
-    expect(state.focusNode.hasFocus, isTrue);
+    expect(state.focusNode.hasFocus, isFalse);
+    expect(state.qtyFocus.hasFocus, isTrue,
+        reason: 'الكاشير بيكتب الكمية بعد ما يختار الصنف');
   });
 
-  testWidgets('أول حرف بعد الاختيار بيمسح النص القديم ويكتب مكانه',
+  testWidgets('الدوسة على خانة البحث بتحدد النص، وأول حرف بيمسح القديم',
       (WidgetTester tester) async {
     await _pump(tester);
     await _searchAndPick(tester);
 
+    await tester.tap(find.byType(TextField).first);
+    await tester.pumpAndSettle();
+
     final _HarnessState state = _state(tester);
-    // الكيبورد بيمسح النص المحدّد ويكتب الحرف الجديد — ده اللي بيوصل للخانة
-    // فعلاً لما المستخدم يكتب على نص محدّد.
+    expect(state.focusNode.hasFocus, isTrue);
+    expect(
+      state.controller.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 3),
+    );
+
+    // الكيبورد بيمسح النص المحدّد ويكتب الحرف الجديد.
     tester.testTextInput.updateEditingValue(
       state.controller.value.replaced(state.controller.selection, 'س'),
     );
@@ -143,10 +175,10 @@ void main() {
     expect(state.query, 'س');
   });
 
-  testWidgets('الاختيار بعد شيت الوحدة بيسيب النص محدّد والكيبورد على الخانة',
+  testWidgets('الاختيار بعد شيت الوحدة بنفس السلوك',
       (WidgetTester tester) async {
     await _pump(tester, multiUnit: true);
-    await tester.enterText(find.byType(TextField), 'أرز');
+    await tester.enterText(find.byType(TextField).first, 'أرز');
     await tester.pump();
     await tester.tap(find.byKey(const Key('result')));
     await tester.pumpAndSettle();
@@ -162,34 +194,31 @@ void main() {
       state.controller.selection,
       const TextSelection(baseOffset: 0, extentOffset: 3),
     );
-    expect(state.focusNode.hasFocus, isTrue,
-        reason: 'الكيبورد المفروض يرجع على خانة البحث بعد الشيت');
+    expect(state.qtyFocus.hasFocus, isTrue);
   });
 
-  testWidgets('الدوسة على فراغ الشاشة بتقفل الكيبورد',
+  testWidgets('الدوسة على فراغ الشاشة بتقفل الكيبورد والنص بيفضل',
       (WidgetTester tester) async {
     await _pump(tester);
     await _searchAndPick(tester);
-    expect(_state(tester).focusNode.hasFocus, isTrue);
+    expect(_state(tester).qtyFocus.hasFocus, isTrue);
 
-    // دوسة على مكان فاضي جوه القايمة نفسها، مش على صنف ولا على الخانة.
     final Rect list = tester.getRect(find.byType(ListView));
     await tester.tapAt(Offset(list.center.dx, list.bottom - 40));
     await tester.pumpAndSettle();
 
-    expect(_state(tester).focusNode.hasFocus, isFalse);
-    // النص محدّد زي ما هو — الدوسة على الفراغ بتقفل الكيبورد بس.
+    expect(_state(tester).qtyFocus.hasFocus, isFalse);
     expect(_state(tester).controller.text, 'أرز');
   });
 
   testWidgets('الدوسة على خانة البحث مش بتقفل الكيبورد',
       (WidgetTester tester) async {
     await _pump(tester);
-    await tester.tap(find.byType(TextField));
+    await tester.tap(find.byType(TextField).first);
     await tester.pumpAndSettle();
     expect(_state(tester).focusNode.hasFocus, isTrue);
 
-    await tester.tap(find.byType(TextField));
+    await tester.tap(find.byType(TextField).first);
     await tester.pumpAndSettle();
 
     expect(_state(tester).focusNode.hasFocus, isTrue);

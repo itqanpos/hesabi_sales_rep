@@ -172,4 +172,34 @@ void main() {
       isFalse,
     );
   });
+
+  test('الهمزات والألف بتتوحّد: «ارز» بيلاقي «أرز»', () {
+    final List<PosProduct> products = <PosProduct>[
+      _p('أرز مصري 1 كجم'),
+      _p('إبريق شاي'),
+      _p('آلة حاسبة'),
+    ];
+    expect(visibleProducts('ارز', products).single.name, 'أرز مصري 1 كجم');
+    expect(visibleProducts('ابريق', products).single.name, 'إبريق شاي');
+    expect(visibleProducts('اله حاسبة', products).single.name, 'آلة حاسبة');
+  });
+
+  test('التاء المربوطة والهاء بتتوحّد', () {
+    final List<PosProduct> products = <PosProduct>[_p('علبة شاي')];
+    expect(visibleProducts('علبه', products).single.name, 'علبة شاي');
+    expect(visibleProducts('علبة', products).single.name, 'علبة شاي');
+  });
+
+  test('الياء والألف المقصورة بتتوحّد', () {
+    final List<PosProduct> products = <PosProduct>[_p('شاى العروسة')];
+    expect(visibleProducts('شاي', products).single.name, 'شاى العروسة');
+  });
+
+  test('توحيد الحروف مش بيبوّظ مطابقة الباركود', () {
+    final List<PosProduct> products = <PosProduct>[
+      _p('أرز', barcode: '6221000100001'),
+    ];
+    expect(visibleProducts('6221000100001', products).single.name, 'أرز');
+    expect(visibleProducts('6221000100002', products), isEmpty);
+  });
 }

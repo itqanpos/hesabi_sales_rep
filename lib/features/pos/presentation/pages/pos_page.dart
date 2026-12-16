@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/network/operation_processor.dart';
@@ -77,6 +78,10 @@ class _PosPageState extends State<PosPage> {
   /// كيبورد خانة البحث. بعد اختيار صنف النص بيفضل محدّد والتركيز بيرجع
   /// هنا، فأول حرف جديد بيمسح النص القديم ويكتب مكانه.
   final _searchFocus = FocusNode();
+
+  /// النص اللي في خانة البحث محدد كله من اختيار صنف، ومستني أول دوسة على
+  /// الخانة عشان يتحدد تاني قبل ما المستخدم يكتب.
+  bool _pendingSearchSelectAll = false;
 
   /// مؤقت مسح الباركود: قارئ الباركود بيكتب الأرقام حرف ورا حرف، فلو ضفنا
   /// على أول تطابق كامل كنا هنضيف الصنف قبل ما آخر رقم يوصل.
@@ -394,21 +399,29 @@ class _PosPageState extends State<PosPage> {
     if (!mounted) return;
     switch (afterAdd) {
       case SearchAfterAdd.keepText:
-        // النص مش بيتفضّى: القايمة اللي بيدور فيها لسه قدامه، والكيبورد على
-        // الخانة عشان يكتب الصنف اللي بعده على طول. ومن غير ما نطلب تركيز
-        // حقل الكمية، عشان ما يسحبش التركيز من خانة البحث.
-        keepSearchTextSelected(
-            controller: _searchCtrl, focusNode: _searchFocus);
-        setState(() => _focusLineKey = null);
+        // النص مش بيتفضّى (قرار محمد: البحث ميتفضّاش بعد اختيار المنتج)،
+        // ومحدّد كله، والتركيز بيروح لحقل الكمية عشان الكاشير يكتب الرقم على
+        // طول. أول دوسة على الخانة بعد كده بتحدد النص تاني، فأول حرف جديد
+        // بيمسح القديم ويكتب مكانه.
+        selectAllSearchText(_searchCtrl);
+        setState(() {
+          _focusLineKey = lineKey;
+          _pendingSearchSelectAll = true;
+        });
       case SearchAfterAdd.clearKeepSearchFocus:
-        // الخانة بتتفضّى عشان المسح اللي بعده يبدأ نضيف، والكيبورد بيفضل
-        // (أو بيرجع) على البحث — المسح الجاي بيروح للمكان اللي عليه التركيز.
-        _searchCtrl.clear();
+        // الخانة بتتفضّى عشان المسح اللي بعده يبدأ نضيف، والتركيز بيرجع
+        // عليها — المسح الجاي بيروح للمكان اللي عليه التركيز. على الويب
+        // التركيز بيروح للـview بعد Enter، فالفصل والطلب التاني في الإطار
+        // اللي بعده هو اللي بيفتح اتصال إدخال نضيف.
         setState(() {
           _searchQuery = '';
           _focusLineKey = null;
         });
-        _searchFocus.requestFocus();
+        resetSearchField(
+          controller: _searchCtrl,
+          focusNode: _searchFocus,
+          alive: () => mounted,
+        );
       case SearchAfterAdd.clearFocusQuantity:
         // بحث بالاسم: اللي بيدوّر بالاسم بيكتب الكمية بعد ما يختار.
         _searchCtrl.clear();
@@ -877,9 +890,13 @@ class _PosPageState extends State<PosPage> {
         // مسحة باركود مش موجودة: الخانة بتتفضّى عشان المسحة اللي بعدها تبدأ
         // نضيفة، وإلا النص بيتجمّع عليه المسح الجديد وكل المسحات تضيع.
         if (exact.isEmpty && looksLikeBarcode(value)) {
-          _searchCtrl.clear();
           setState(() => _searchQuery = '');
-          _snack('الصنف مش موجود: $value');
+          _notFoundFeedback(value);
+          resetSearchField(
+            controller: _searchCtrl,
+            focusNode: _searchFocus,
+            alive: () => mounted,
+          );
         }
         return;
       }
@@ -903,20 +920,23 @@ class _PosPageState extends State<PosPage> {
         catalogueSearchResults(query: query, all: _allProducts);
 
     if (matches.isEmpty) {
+      _notFoundFeedback(query);
       if (shouldClearAfterFailedSubmit(query)) {
-        // مسحة باركود مش موجودة: الخانة بتتفضّى، عشان المسحة اللي بعدها تبدأ
-        // نضيفة — وإلا المسح بيتجمّع على النص القديم («سكر6221000100001»)
-        // وكل مسحة بعدها تضيع من غير رسالة.
-        _searchCtrl.clear();
+        // مسحة باركود مش موجودة: الخانة بتتفضّى وتستعد للمسحة الجاية — وإلا
+        // المسح بيتجمّع على النص القديم («سكر6221000100001») وكل مسحة بعدها
+        // تضيع من غير رسالة.
         setState(() => _searchQuery = '');
+        resetSearchField(
+          controller: _searchCtrl,
+          focusNode: _searchFocus,
+          alive: () => mounted,
+        );
       } else {
         // بحث بالاسم: بنسيب النص في الخانة، الكاشير يشوف اللي كتبه
-        // ومااتلقاش.
+        // ومااتلقاش، والتركيز يفضل عليه عشان يصححه.
         setState(() => _searchQuery = query);
+        _searchFocus.requestFocus();
       }
-      _snack('الصنف مش موجود: $query');
-      // التركيز يفضل على الخانة عشان المسح/البحث اللي بعده يشتغل على طول.
-      _searchFocus.requestFocus();
       return;
     }
 
@@ -930,6 +950,27 @@ class _PosPageState extends State<PosPage> {
     _searchCtrl.clear();
     setState(() => _searchQuery = '');
     await _addProduct(matches.first, afterAdd: searchAfterAddFor(query));
+  }
+
+  /// رد فعل المسحة/البحث اللي مالقاش صنف: رسالة + صوت + هزة.
+  ///
+  /// من غيرهم الكاشير مش عارف إذا المسح اتقرأ ولا لأ — الخانة بتتفضّى والسلة
+  /// ما بتتغيرش، فالفرق بين «مسحة غلط» و«جهاز واقف» صفر.
+  ///
+  /// الصوت صوت النظام (أندرويد). Flutter على الويب مش بينفّذه، فالرسالة هي
+  /// اللي بتوصل هناك.
+  void _notFoundFeedback(String query) {
+    _snack('الصنف مش موجود: $query');
+    unawaited(SystemSound.play(SystemSoundType.alert));
+    unawaited(HapticFeedback.heavyImpact());
+  }
+
+  /// أول دوسة على خانة البحث بعد اختيار صنف: النص بيتحدد كله، فأول حرف
+  /// بيمسح القديم ويكتب مكانه.
+  void _onSearchTap() {
+    if (!_pendingSearchSelectAll) return;
+    _pendingSearchSelectAll = false;
+    selectAllSearchText(_searchCtrl);
   }
 
   void _snack(String msg) {
@@ -1028,6 +1069,7 @@ class _PosPageState extends State<PosPage> {
             PosSearchField(
               controller: _searchCtrl,
               focusNode: _searchFocus,
+              onTap: _onSearchTap,
               onChanged: (v) {
                 setState(() => _searchQuery = v);
                 _scheduleBarcodeAdd(v);

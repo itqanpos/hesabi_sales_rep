@@ -10,6 +10,7 @@ import '../../domain/sales_models.dart';
 import 'direct_invoice_printer.dart';
 import 'invoice_pdf_builder.dart';
 import '../../../../core/errors/user_message.dart';
+import '../../../../core/telemetry/telemetry.dart';
 
 class InvoicePrinter {
   static const _C_primary = Color(0xFF00897B);
@@ -103,6 +104,15 @@ class InvoicePrinter {
     String? customerAddress,
   }) async {
     _showLoading(context);
+    // الشاشة اللي فوق (سبينر التحميل) لازم تتقفل مهما حصل: سبينر عالق =
+    // الشاشة متجمّدة والكاشير مش عارف إذا الطباعة شغالة ولا لأ.
+    bool loadingOpen = true;
+    void closeLoading() {
+      if (!loadingOpen) return;
+      loadingOpen = false;
+      if (context.mounted) Navigator.of(context).pop();
+    }
+
     try {
       final bytes = await PdfInvoiceBuilder.build(
         sale: sale,
@@ -117,15 +127,30 @@ class InvoicePrinter {
         payments: payments,
         customerAddress: customerAddress,
       );
+      closeLoading();
       if (!context.mounted) return;
-      Navigator.of(context).pop();
-      await Printing.layoutPdf(
+
+      final bool printed = await Printing.layoutPdf(
         onLayout: (_) => bytes,
         name: 'Invoice_${sale.invoiceNumber}',
       );
-    } catch (e) {
+
+      // على الويب الطباعة بتمر على المتصفح: لو نافذة الطباعة اتقفلت أو
+      // المتصفح رفضها، بننزّل الملف بدل ما الكاشير يمشي من غير ورقة.
+      if (!printed && context.mounted) {
+        await Printing.sharePdf(
+          bytes: bytes,
+          filename: 'Invoice_${sale.invoiceNumber}.pdf',
+        );
+        if (context.mounted) {
+          _snack(context, 'الطباعة ما تمّتش — نزّلنا الفاتورة PDF بدلها.');
+        }
+      }
+    } catch (e, st) {
+      closeLoading();
+      // الخطأ بيتسجل عشان يبان في لوحة المتابعة لو تكرر على جهاز عميل.
+      Telemetry.reportError(e, st, kind: 'print');
       if (!context.mounted) return;
-      Navigator.of(context).pop();
       _snack(context, 'تعذر الطباعة: ${userMessage(e)}');
     }
   }

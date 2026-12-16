@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../sales/domain/sales_models.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
 import '../../data/pos_repository.dart';
+import '../../domain/barcode_input.dart';
 import '../../domain/pos_models.dart';
 import '../state/pos_cart_state.dart';
 import '../../../../core/errors/user_message.dart';
@@ -56,6 +57,28 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   late List<_PaymentInput> _payments;
   bool _isCredit = false;
   bool _saving = false;
+
+  /// آخر مرة اتحذّر إن مسحة وقعت في خانة المبلغ — المسحة الواحدة بتضرب
+  /// onChanged كذا مرة، ومش عايزين رسالة لكل حرف.
+  DateTime? _barcodeWarnedAt;
+
+  /// مسحة في خانة المبلغ: القارئ بيبعت لمكان التركيز، والتركيز هنا أول ما
+  /// تتفتح شاشة الدفع. «6221031040115» كـمبلغ مش بيعة، فبنرجّع المبلغ زي ما
+  /// كان وبنقول للكاشير يمسح في شاشة البيع.
+  void _rejectBarcodeAmount(_PaymentInput p) {
+    final String back = p.amount == 0 ? '' : p.amount.toStringAsFixed(2);
+    p.controller.text = back;
+    p.controller.selection = TextSelection.collapsed(offset: back.length);
+    final DateTime now = DateTime.now();
+    final DateTime? last = _barcodeWarnedAt;
+    if (last != null && now.difference(last).inMilliseconds < 1500) return;
+    _barcodeWarnedAt = now;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content:
+          Text('دي مسحة باركود، مش مبلغ. اقفل الدفع وامسح في شاشة البيع.'),
+      duration: Duration(seconds: 3),
+    ));
+  }
 
   @override
   void initState() {
@@ -526,6 +549,10 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                   horizontal: 12, vertical: 14),
             ),
             onChanged: (v) {
+              if (hasBarcodeDigitsAtEnd(v)) {
+                _rejectBarcodeAmount(p);
+                return;
+              }
               setState(
                   () => p.amount = double.tryParse(v) ?? 0);
             },

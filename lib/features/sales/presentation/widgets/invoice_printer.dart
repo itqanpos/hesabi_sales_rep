@@ -29,6 +29,7 @@ class InvoicePrinter {
     ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     String? customerAddress,
+    String? temporaryNote,
   }) async {
     if (!kIsWeb && Platform.isAndroid) {
       return DirectInvoicePrinter.print(
@@ -41,6 +42,7 @@ class InvoicePrinter {
         repName: repName,
         settlement: settlement,
         payments: payments,
+        temporaryNote: temporaryNote,
       );
     }
     return _printViaPdf(
@@ -56,6 +58,7 @@ class InvoicePrinter {
       settlement: settlement,
       payments: payments,
       customerAddress: customerAddress,
+      temporaryReferenceNote: temporaryNote,
     );
   }
 
@@ -72,6 +75,7 @@ class InvoicePrinter {
     ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     String? customerAddress,
+    String? temporaryNote,
   }) async {
     return _shareViaPdf(
       context: context,
@@ -86,6 +90,7 @@ class InvoicePrinter {
       settlement: settlement,
       payments: payments,
       customerAddress: customerAddress,
+      temporaryReferenceNote: temporaryNote,
     );
   }
 
@@ -102,6 +107,7 @@ class InvoicePrinter {
     ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     String? customerAddress,
+    String? temporaryReferenceNote,
   }) async {
     _showLoading(context);
     // الشاشة اللي فوق (سبينر التحميل) لازم تتقفل مهما حصل: سبينر عالق =
@@ -126,6 +132,7 @@ class InvoicePrinter {
         settlement: settlement,
         payments: payments,
         customerAddress: customerAddress,
+        temporaryReferenceNote: temporaryReferenceNote,
       );
       closeLoading();
       if (!context.mounted) return;
@@ -168,6 +175,7 @@ class InvoicePrinter {
     ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
     String? customerAddress,
+    String? temporaryReferenceNote,
   }) async {
     _showLoading(context);
     try {
@@ -183,6 +191,7 @@ class InvoicePrinter {
         settlement: settlement,
         payments: payments,
         customerAddress: customerAddress,
+        temporaryReferenceNote: temporaryReferenceNote,
       );
       if (!context.mounted) return;
       Navigator.of(context).pop();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../domain/barcode_input.dart';
 import '../../domain/pos_models.dart';
 
 class PosCartLineTile extends StatefulWidget {
@@ -9,6 +10,11 @@ class PosCartLineTile extends StatefulWidget {
   final double Function(double newQty) onQuantityChanged;
   final ValueChanged<double> onPriceChanged;
   final VoidCallback onRemove;
+
+  /// مسحة باركود وقعت في خانة الكمية أو السعر. الكمية والسعر مش مكانها —
+  /// الشاشة بتوجّهها لخانة البحث بدل ما تخرّب السطر (كمية 44 وإجمالي 1408
+  /// من مسحة واحدة).
+  final ValueChanged<String>? onBarcodeScanned;
 
   /// عند `true`، يُركَّز تلقائياً على حقل الكمية ثم يستدعي [onFocusConsumed]
   final bool shouldFocus;
@@ -20,6 +26,7 @@ class PosCartLineTile extends StatefulWidget {
     required this.onQuantityChanged,
     required this.onPriceChanged,
     required this.onRemove,
+    this.onBarcodeScanned,
     this.shouldFocus = false,
     this.onFocusConsumed,
   });
@@ -152,6 +159,17 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
               style: const TextStyle(
                   fontSize: 13, fontWeight: FontWeight.w800),
               onChanged: (v) {
+                // مسحة باركود وقعت هنا: بنرجّع الكمية زي ما كانت وبنبعت
+                // الأرقام لخانة البحث.
+                if (looksLikeBarcode(v) && widget.onBarcodeScanned != null) {
+                  final String back = _fmtQty(widget.line.quantity);
+                  _qtyCtrl.text = back;
+                  _qtyCtrl.selection =
+                      TextSelection.collapsed(offset: back.length);
+                  widget.onBarcodeScanned!(v);
+                  return;
+                }
+
                 // فاضي أو مش رقم: بنسيب الخانة زي ما هي لحد ما يكتب،
                 // وبنسيب كمية السلة زي ما هي (مش صفر).
                 final double? n = double.tryParse(v);
@@ -196,6 +214,16 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
               style: const TextStyle(
                   fontSize: 12.5, fontWeight: FontWeight.w700),
               onChanged: (v) {
+                // نفس الحكاية: مسحة باركود في خانة السعر بتروح للبحث.
+                if (looksLikeBarcode(v) && widget.onBarcodeScanned != null) {
+                  final String back =
+                      widget.line.unitPrice.toStringAsFixed(2);
+                  _priceCtrl.text = back;
+                  _priceCtrl.selection =
+                      TextSelection.collapsed(offset: back.length);
+                  widget.onBarcodeScanned!(v);
+                  return;
+                }
                 final n = double.tryParse(v) ?? 0;
                 if (n > 0) widget.onPriceChanged(n);
               },

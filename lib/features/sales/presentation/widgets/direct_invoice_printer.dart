@@ -35,6 +35,7 @@ class DirectInvoicePrinter {
     String? repName,
     ReceiptSettlement? settlement,
     List<PaymentEntry>? payments,
+    String? temporaryNote,
   }) async {
     _showLoading(context);
 
@@ -96,6 +97,7 @@ class DirectInvoicePrinter {
           repName: repName,
           settlement: settlement,
           payments: payments,
+          temporaryNote: temporaryNote,
           // نفس الشعار اللي في الـPDF، فوق اسم الشركة زي حسابي.
           logoBytes: await CompanyLogo.load(settings.logoUrl),
         ),

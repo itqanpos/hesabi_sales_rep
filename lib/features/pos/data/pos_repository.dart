@@ -246,6 +246,12 @@ class PosRepository {
     );
   }
 
+  /// نداء إنشاء البيعة لوحده، عشان المحاولة التانية على فشل الشبكة.
+  Future<String> _createRepSale(Map<String, Object?> params) async {
+    final dynamic result = await _client.rpc('create_rep_sale', params: params);
+    return result as String;
+  }
+
   Future<SaleCreationResult> createSale({
     required String companyId,
     required String? customerId,
@@ -351,9 +357,7 @@ class PosRepository {
     String saleId;
     bool isPending = false;
     try {
-      final dynamic result =
-          await _client.rpc('create_rep_sale', params: saleParams);
-      saleId = result as String;
+      saleId = await _createRepSale(saleParams);
       await queue.remove(clientUuid);
     } on Object catch (error, stackTrace) {
       if (!OperationProcessor.isTransientError(error)) {
@@ -375,8 +379,17 @@ class PosRepository {
         await invoices.remove(clientUuid);
         rethrow;
       }
-      saleId = clientUuid;
-      isPending = true;
+      // فشل شبكة عابر. بنجرّب مرة تانية على طول قبل ما نعتبرها معلّقة:
+      // الـRPC idempotent على client_uuid، وكتير من الحالات دي السيرفر
+      // سجّل البيعة والرد هو اللي ضاع — فالمحاولة التانية بترجّع نفس رقم
+      // الفاتورة بدل ما نقول للكاشير إنها «هتتبعت لما النت يرجع» وهو متصل.
+      try {
+        saleId = await _createRepSale(saleParams);
+        await queue.remove(clientUuid);
+      } on Object {
+        saleId = clientUuid;
+        isPending = true;
+      }
     }
 
     // البيعة وصلت على طول: الفاتورة اللي على الجهاز بقت متزامنة بمعرّفها.

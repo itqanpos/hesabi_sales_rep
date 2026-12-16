@@ -48,3 +48,21 @@ SearchAfterAdd searchAfterAddFor(String enteredText) => looksLikeBarcode(
     )
         ? SearchAfterAdd.clearKeepSearchFocus
         : SearchAfterAdd.clearFocusQuantity;
+
+/// بعد مسحة/بحث مالقاش حاجة: نفضّي الخانة ولا نسيب النص؟
+///
+/// الباركود اللي مش موجود لازم يتفضّى، وإلا المسحة اللي بعدها بتتضاف على نصه
+/// («سكر6221000100001») وكل مسحة بعدها تضيع من غير ما حد ياخد باله.
+/// البحث بالاسم بيسيب النص، عشان اللي كتب كلمة غلط يشوفها ويصحّحها.
+bool shouldClearAfterFailedSubmit(String value) {
+  final String text = value.trim();
+  if (text.isEmpty) return false;
+  if (looksLikeBarcode(text)) return true;
+  // مسحة اتضافت على آخر نص قديم: بنعدّ الأرقام في آخره.
+  int trailingDigits = 0;
+  for (final int rune in text.runes.toList().reversed) {
+    if (!_isDigit(rune)) break;
+    trailingDigits++;
+  }
+  return trailingDigits >= kMinBarcodeDigits;
+}

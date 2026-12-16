@@ -45,4 +45,19 @@ void main() {
     expect(searchAfterAddFor('أرز'), SearchAfterAdd.clearFocusQuantity);
     expect(searchAfterAddFor('6221001'), SearchAfterAdd.clearFocusQuantity);
   });
+
+  test('باركود مش موجود: الخانة بتتفضّى', () {
+    expect(shouldClearAfterFailedSubmit('6221000100001'), isTrue);
+    expect(shouldClearAfterFailedSubmit('  6221000100001  '), isTrue);
+  });
+
+  test('مسحة اتضافت على نص قديم: الخانة بتتفضّى كمان', () {
+    expect(shouldClearAfterFailedSubmit('سكر6221000100001'), isTrue);
+  });
+
+  test('بحث بالاسم مالقاش حاجة: النص بيفضل عشان يتصحّح', () {
+    expect(shouldClearAfterFailedSubmit('أرز'), isFalse);
+    expect(shouldClearAfterFailedSubmit('سكر'), isFalse);
+    expect(shouldClearAfterFailedSubmit('6221001'), isFalse);
+  });
 }

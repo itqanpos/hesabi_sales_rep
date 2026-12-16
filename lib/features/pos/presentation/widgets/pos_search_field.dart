@@ -25,6 +25,12 @@ class PosSearchField extends StatelessWidget {
     this.onSubmitted,
   });
 
+  /// بدل السلوك الافتراضي اللي بيشيل التركيز بعد Enter: بنسيب التركيز على
+  /// الخانة، وبنشيل أي نص IME معلّق.
+  void _keepFocusOnSubmit() {
+    controller.clearComposing();
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasText = controller.text.isNotEmpty;
@@ -36,6 +42,12 @@ class PosSearchField extends StatelessWidget {
         focusNode: focusNode,
         onChanged: onChanged,
         onSubmitted: onSubmitted,
+        // Enter على الخانة (قارئ باركود أو كيبورد) بيخلي Flutter نفسه يشيل
+        // التركيز من الخانة **قبل** ما onSubmitted تشتغل، فالمسح اللي بعده
+        // بيروح للفراغ وبيضيع من غير رسالة. وجود onEditingComplete بيلغي
+        // السلوك الافتراضي ده، والتركيز بيفضل على الخانة — والشاشة هي اللي
+        // بتنقل التركيز لحقل الكمية لما تحتاجه.
+        onEditingComplete: _keepFocusOnSubmit,
         textInputAction: TextInputAction.search,
         style: const TextStyle(fontSize: 14, color: _C.text),
         decoration: InputDecoration(

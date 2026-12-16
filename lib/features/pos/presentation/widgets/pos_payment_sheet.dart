@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../sales/domain/sales_models.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
 import '../../data/pos_repository.dart';
+import '../../domain/amount_input.dart';
 import '../../domain/barcode_input.dart';
 import 'scanner_burst_capture.dart';
 import '../../domain/pos_models.dart';
@@ -47,6 +47,9 @@ class PosPaymentSheet extends StatefulWidget {
 class _PaymentInput {
   String method;
   double amount;
+
+  /// رسالة تحت الخانة: مسحة باركود أو تعدّي الحد. null لما الرقم سليم.
+  String? error;
   final TextEditingController controller;
   _PaymentInput({required this.method, required this.amount})
       : controller = TextEditingController(
@@ -80,7 +83,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       final String back = p.amount == 0 ? '' : p.amount.toStringAsFixed(2);
       p.controller.text = back;
       p.controller.selection = TextSelection.collapsed(offset: back.length);
+      p.error = kBarcodeAsAmountMessage;
     }
+    if (mounted) setState(() {});
     _warnBarcodeOnce();
   }
 
@@ -103,6 +108,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     final String back = p.amount == 0 ? '' : p.amount.toStringAsFixed(2);
     p.controller.text = back;
     p.controller.selection = TextSelection.collapsed(offset: back.length);
+    if (mounted) setState(() => p.error = kBarcodeAsAmountMessage);
     _warnBarcodeOnce();
   }
 
@@ -562,19 +568,26 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
             keyboardType: const TextInputType.numberWithOptions(
                 decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              AmountInputFormatter((String? message) {
+                // الرسالة بتتعرض تحت الخانة نفسها: الـSnackBar كان بيروح
+                // تحت الشيت ومحدش بيشوفه.
+                if (p.error == message) return;
+                if (!mounted) return;
+                setState(() => p.error = message);
+              }),
             ],
             style: const TextStyle(
                 fontSize: 16, fontWeight: FontWeight.w800),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
+              errorText: p.error,
               isDense: true,
               suffixText: 'ج.م',
               filled: true,
               fillColor: _C.surfaceGray,
-              border: OutlineInputBorder(
+              border: const OutlineInputBorder(
                 borderRadius: BorderRadius.all(Radius.circular(10)),
               ),
-              contentPadding: EdgeInsets.symmetric(
+              contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12, vertical: 14),
             ),
             onChanged: (v) {

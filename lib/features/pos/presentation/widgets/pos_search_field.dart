@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 
 class PosSearchField extends StatelessWidget {
   final TextEditingController controller;
+
+  /// كيبورد الشاشة. الشاشة بتمسكه عشان ترجّع التركيز على الخانة بعد اختيار
+  /// صنف، فأول حرف جديد يمسح النص القديم.
+  final FocusNode? focusNode;
+
   final ValueChanged<String> onChanged;
   final VoidCallback? onScannerTap;
   final VoidCallback? onClear;
@@ -13,6 +18,7 @@ class PosSearchField extends StatelessWidget {
   const PosSearchField({
     super.key,
     required this.controller,
+    this.focusNode,
     required this.onChanged,
     this.onScannerTap,
     this.onClear,
@@ -27,6 +33,7 @@ class PosSearchField extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       child: TextField(
         controller: controller,
+        focusNode: focusNode,
         onChanged: onChanged,
         onSubmitted: onSubmitted,
         textInputAction: TextInputAction.search,

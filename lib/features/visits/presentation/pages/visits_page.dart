@@ -215,6 +215,9 @@ class _VisitsPageState extends State<VisitsPage> {
       companyId: widget.companyId,
       repo: _repo,
       title: 'أضف عميل لخطة النهاردة',
+      plannedCustomerIds: _plan
+          .map((VisitPlanEntry e) => e.customerId)
+          .toSet(),
     );
     if (customer == null || !mounted) return;
     try {

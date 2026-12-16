@@ -69,35 +69,43 @@ class _CheckInSheetState extends State<CheckInSheet> {
   /// بنسجل الزيارة من غير إحداثيات وبنقول للمندوب.
   Future<void> _captureLocation() async {
     try {
-      final bool enabled = await Geolocator.isLocationServiceEnabled();
-      if (!enabled) throw 'خدمة الموقع غير مفعلة';
-
-      LocationPermission perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-      }
-      if (perm == LocationPermission.denied ||
-          perm == LocationPermission.deniedForever) {
-        throw 'صلاحية الموقع مرفوضة';
-      }
-
-      final Position pos = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.medium,
-        timeLimit: const Duration(seconds: 12),
-      );
+      // سقف زمني كامل: لو النظام نفسه اتعلق (مش بس قراءة الموقع)، الشيت
+      // مايفضلش يدور للأبد — بنسجل الزيارة من غير إحداثيات.
+      final Position pos =
+          await _readPosition().timeout(const Duration(seconds: 20));
       if (!mounted) return;
       setState(() {
         _lat = pos.latitude;
         _lng = pos.longitude;
         _locating = false;
+        _locationError = null;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _locationError = e is String ? e : 'الموقع مش متاح';
+        _locationError = e is String ? e : 'الموقع مش متاح دلوقتي';
         _locating = false;
       });
     }
+  }
+
+  Future<Position> _readPosition() async {
+    final bool enabled = await Geolocator.isLocationServiceEnabled();
+    if (!enabled) throw 'خدمة الموقع مقفولة على الجهاز';
+
+    LocationPermission perm = await Geolocator.checkPermission();
+    if (perm == LocationPermission.denied) {
+      perm = await Geolocator.requestPermission();
+    }
+    if (perm == LocationPermission.denied ||
+        perm == LocationPermission.deniedForever) {
+      throw 'صلاحية الموقع مرفوضة للتطبيق';
+    }
+
+    return Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.medium,
+      timeLimit: const Duration(seconds: 12),
+    );
   }
 
   Future<void> _pickCustomer() async {
@@ -338,28 +346,57 @@ class _CheckInSheetState extends State<CheckInSheet> {
         ),
       );
     }
-    return Row(
-      children: <Widget>[
-        const Icon(Icons.info_outline, size: 14, color: _C.warning),
-        const SizedBox(width: 5),
-        Expanded(
-          child: Text(
-            _locationError ?? 'الموقع مش متاح',
-            style: const TextStyle(fontSize: 11, color: _C.warning),
+    // المسار الهادي: الزيارة بتتسجل عادي من غير إحداثيات، والرسالة بتقول
+    // كده بوضوح بدل بانر تحذير مخيف.
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: _C.surfaceGray,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.place_outlined, size: 15, color: _C.textSecondary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'الزيارة هتتسجل من غير موقع',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _C.text),
+                ),
+                if (_locationError != null)
+                  Text(
+                    _locationError!,
+                    style: const TextStyle(
+                        fontSize: 10, color: _C.textSecondary, height: 1.4),
+                  ),
+              ],
+            ),
           ),
-        ),
-        TextButton(
-          onPressed: () {
-            setState(() => _locating = true);
-            _captureLocation();
-          },
-          style: TextButton.styleFrom(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(0, 24),
+          TextButton(
+            onPressed: _locating
+                ? null
+                : () {
+                    setState(() {
+                      _locating = true;
+                      _locationError = null;
+                    });
+                    _captureLocation();
+                  },
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 24),
+            ),
+            child: const Text('حدد موقعي',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
           ),
-          child: const Text('حاول تاني', style: TextStyle(fontSize: 11)),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -489,5 +526,6 @@ class _C {
   static const surface = Colors.white;
   static const surfaceGray = Color(0xFFF5F5F5);
   static const border = Color(0xFFE0E0E0);
+  static const text = Color(0xFF212121);
   static const textSecondary = Color(0xFF757575);
 }

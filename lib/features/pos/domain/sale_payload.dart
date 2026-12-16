@@ -24,11 +24,20 @@ Map<String, Object?> buildRepSalePayload({
   required double discount,
   String? notes,
 }) {
-  final List<Map<String, Object?>> legs = <Map<String, Object?>>[
-    for (final PaymentEntryLeg p in payments)
-      if (p.amount > 0)
-        <String, Object?>{'amount': p.amount, 'payment_method': p.method},
-  ];
+  // الأرجل بتتسقف عند إجمالي الفاتورة ([paidAmount]): أي زيادة عليه هي سداد
+  // رصيد قديم، والتطبيق بيسجلها كدفعة رصيد لوحدها (customer_payments بنفس
+  // client_uuid). لو الأرجل مشيت بمبالغها الكاملة، الجزء الزايد بيتسجل مرتين في
+  // الكاش — مرة جوه رجل الفاتورة ومرة في دفعة الرصيد. نفس منطق
+  // buildPosPaymentLegs في التطبيق الرئيسي.
+  final List<Map<String, Object?>> legs = <Map<String, Object?>>[];
+  double remaining = paidAmount;
+  for (final PaymentEntryLeg p in payments) {
+    if (remaining <= 0) break;
+    final double amount = p.amount < remaining ? p.amount : remaining;
+    if (amount <= 0) continue;
+    legs.add(<String, Object?>{'amount': amount, 'payment_method': p.method});
+    remaining -= amount;
+  }
 
   return <String, Object?>{
     'customer_id': customerId,

@@ -873,7 +873,16 @@ class _PosPageState extends State<PosPage> {
               (p.barcode ?? '').trim() == value ||
               (p.sku ?? '').trim() == value)
           .toList(growable: false);
-      if (exact.length != 1) return;
+      if (exact.length != 1) {
+        // مسحة باركود مش موجودة: الخانة بتتفضّى عشان المسحة اللي بعدها تبدأ
+        // نضيفة، وإلا النص بيتجمّع عليه المسح الجديد وكل المسحات تضيع.
+        if (exact.isEmpty && looksLikeBarcode(value)) {
+          _searchCtrl.clear();
+          setState(() => _searchQuery = '');
+          _snack('الصنف مش موجود: $value');
+        }
+        return;
+      }
 
       _searchCtrl.clear();
       setState(() => _searchQuery = '');
@@ -894,16 +903,27 @@ class _PosPageState extends State<PosPage> {
         catalogueSearchResults(query: query, all: _allProducts);
 
     if (matches.isEmpty) {
-      // بنسيب النص في الخانة: الكاشير يشوف اللي كتبه ومااتلقاش، مش خانة
-      // فاضية ورسالة عن حاجة مش باينة.
-      setState(() => _searchQuery = query);
+      if (shouldClearAfterFailedSubmit(query)) {
+        // مسحة باركود مش موجودة: الخانة بتتفضّى، عشان المسحة اللي بعدها تبدأ
+        // نضيفة — وإلا المسح بيتجمّع على النص القديم («سكر6221000100001»)
+        // وكل مسحة بعدها تضيع من غير رسالة.
+        _searchCtrl.clear();
+        setState(() => _searchQuery = '');
+      } else {
+        // بحث بالاسم: بنسيب النص في الخانة، الكاشير يشوف اللي كتبه
+        // ومااتلقاش.
+        setState(() => _searchQuery = query);
+      }
       _snack('الصنف مش موجود: $query');
+      // التركيز يفضل على الخانة عشان المسح/البحث اللي بعده يشتغل على طول.
+      _searchFocus.requestFocus();
       return;
     }
 
     if (matches.length > 1) {
       setState(() => _searchQuery = query);
       _snack('أكتر من صنف مطابق — اختار من القائمة');
+      _searchFocus.requestFocus();
       return;
     }
 

@@ -42,9 +42,9 @@ void main() {
     );
 
     expect(legsOf(p).length, 1);
-    expect(legsOf(p).single['amount'], 334.52);
+    expect(legsOf(p).single['amount'] as double, closeTo(334.52, 0.001));
     expect(legsOf(p).single['payment_method'], 'cash');
-    expect(legsTotal(p), 334.52);
+    expect(legsTotal(p), closeTo(334.52, 0.001));
     expect(p['paid_amount'], 334.52);
   });
 
@@ -57,10 +57,16 @@ void main() {
       paidAmount: 334.52,
     );
 
-    expect(legsOf(p).map((l) => l['amount']).toList(), <double>[200, 134.52]);
+    final List<double> amounts =
+        legsOf(p).map((l) => l['amount'] as double).toList();
+    expect(amounts.length, 2);
+    expect(amounts[0], closeTo(200, 0.001));
+    // آخر رجل بتاخد الباقي: 334.52 - 200. الجمع العشري في Dart بيطلع فروق
+    // 1e-14، وده مش فرق في الفلوس.
+    expect(amounts[1], closeTo(134.52, 0.001));
     expect(legsOf(p).map((l) => l['payment_method']).toList(),
         <String>['cash', 'card']);
-    expect(legsTotal(p), 334.52);
+    expect(legsTotal(p), closeTo(334.52, 0.001));
   });
 
   test('دفعة مطابقة للفاتورة بتفضل زي ما هي', () {
@@ -72,7 +78,8 @@ void main() {
       paidAmount: 150,
     );
 
-    expect(legsOf(p).map((l) => l['amount']).toList(), <double>[100, 50]);
+    expect(legsOf(p).map((l) => l['amount'] as double).toList(),
+        <double>[100, 50]);
     expect(p['payment_method'], 'cash');
   });
 

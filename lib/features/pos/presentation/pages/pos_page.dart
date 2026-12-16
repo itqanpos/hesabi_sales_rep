@@ -30,6 +30,7 @@ import '../widgets/pos_actions_sheet.dart';
 import '../widgets/pos_bottom_panel.dart';
 import '../widgets/pos_cart_list.dart';
 import '../widgets/pos_customer_bar.dart';
+import '../widgets/pos_keyboard_dismiss.dart';
 import '../widgets/pos_payment_sheet.dart';
 import '../widgets/pos_results_list.dart';
 import '../widgets/pos_search_field.dart';
@@ -71,6 +72,10 @@ class _PosPageState extends State<PosPage> {
   late final SalesHistoryRepository _salesRepo;
   final _cart = PosCartController();
   final _searchCtrl = TextEditingController();
+
+  /// كيبورد خانة البحث. بعد اختيار صنف النص بيفضل محدّد والتركيز بيرجع
+  /// هنا، فأول حرف جديد بيمسح النص القديم ويكتب مكانه.
+  final _searchFocus = FocusNode();
 
   /// مؤقت مسح الباركود: قارئ الباركود بيكتب الأرقام حرف ورا حرف، فلو ضفنا
   /// على أول تطابق كامل كنا هنضيف الصنف قبل ما آخر رقم يوصل.
@@ -188,6 +193,7 @@ class _PosPageState extends State<PosPage> {
     _cart.dispose();
     _barcodeDebounce?.cancel();
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -346,8 +352,20 @@ class _PosPageState extends State<PosPage> {
   /// فيه أصناف تتفرّج عليها أصلاً؟ (الكتالوج مش فاضي)
   bool get _hasSearchableCatalogue => _allProducts.isNotEmpty;
 
-  // ⬇️ إضافة المنتج + تفريغ البحث + التركيز على الكمية
-  Future<void> _addProduct(PosProduct product) async {
+  // ⬇️ إضافة المنتج للسلة.
+  //
+  // [keepSearch] `true` لما المندوب يختار الصنف من نتايج البحث: نص البحث
+  // بيفضل زي ما هو، محدّد كله، والكيبورد بيرجع على الخانة — فأول حرف جديد
+  // بيمسح النص القديم ويكتب مكانه (قرار محمد 16/12/2026: البحث ميتفضّاش بعد
+  // اختيار المنتج).
+  //
+  // `false` في مسار الباركود وEnter: الخانة بتتفضّى قبل الإضافة عشان المسح
+  // اللي بعده يبدأ نضيف (قارئ الباركود بيبعت Enter ورا الأرقام على طول)،
+  // والتركيز بيروح لحقل الكمية زي الأول.
+  Future<void> _addProduct(
+    PosProduct product, {
+    bool keepSearch = true,
+  }) async {
     // وحدة بيع واحدة: مفيش حاجة نسأل عنها، فبيتضاف على طول. المنتج اللي ليه
     // أكتر من وحدة بيفضل يفتح الشيت زي ما هو.
     final PosProductUnit? unit =
@@ -372,11 +390,20 @@ class _PosPageState extends State<PosPage> {
       conversionFactor: unit.conversionFactor,
     );
 
-    _searchCtrl.clear();
-    setState(() {
-      _searchQuery = '';
-      _focusLineKey = lineKey;
-    });
+    if (!mounted) return;
+    if (keepSearch) {
+      // النص مش بيتفضّى: القايمة اللي بيدور فيها لسه قدامه، والكيبورد على
+      // الخانة عشان يكتب الصنف اللي بعده على طول. ومن غير ما نطلب تركيز
+      // حقل الكمية، عشان ما يسحبش التركيز من خانة البحث.
+      keepSearchTextSelected(controller: _searchCtrl, focusNode: _searchFocus);
+      setState(() => _focusLineKey = null);
+    } else {
+      _searchCtrl.clear();
+      setState(() {
+        _searchQuery = '';
+        _focusLineKey = lineKey;
+      });
+    }
   }
 
   /// بيرجّع `false` لما الكمية تعدّي المتاح في العهدة، مع رسالة فيها المتاح
@@ -833,7 +860,7 @@ class _PosPageState extends State<PosPage> {
 
       _searchCtrl.clear();
       setState(() => _searchQuery = '');
-      unawaited(_addProduct(exact.first));
+      unawaited(_addProduct(exact.first, keepSearch: false));
     });
   }
 
@@ -864,7 +891,7 @@ class _PosPageState extends State<PosPage> {
 
     _searchCtrl.clear();
     setState(() => _searchQuery = '');
-    await _addProduct(matches.first);
+    await _addProduct(matches.first, keepSearch: false);
   }
 
   void _snack(String msg) {
@@ -945,97 +972,100 @@ class _PosPageState extends State<PosPage> {
           child: Container(height: 1, color: _C.border),
         ),
       ),
-      body: Column(
-        children: [
-          OfflineBanner(
-            dataSavedAt: _dataSavedAt,
-            onTap: () => context.push('/pending-operations'),
-          ),
-          ValueListenableBuilder<PosCartState>(
-            valueListenable: _cart,
-            builder: (_, cart, __) => PosCustomerBar(
-              customer: cart.customer,
-              onTap: _openCustomerPicker,
-              onClear: () => _cart.setCustomer(null),
+      body: PosKeyboardDismissArea(
+        child: Column(
+          children: [
+            OfflineBanner(
+              dataSavedAt: _dataSavedAt,
+              onTap: () => context.push('/pending-operations'),
             ),
-          ),
-          PosSearchField(
-            controller: _searchCtrl,
-            onChanged: (v) {
-              setState(() => _searchQuery = v);
-              _scheduleBarcodeAdd(v);
-            },
-            onSubmitted: _submitSearch,
-            onScannerTap: _openScanner,
-            onClear: () {
-              _searchCtrl.clear();
-              setState(() => _searchQuery = '');
-            },
-          ),
-          Expanded(
-            child: ValueListenableBuilder<PosCartState>(
+            ValueListenableBuilder<PosCartState>(
               valueListenable: _cart,
-              builder: (_, cart, __) {
-                final List<PosProduct> visible = _filteredProducts;
-                final String? notice = _catalogueNoticeText;
-                return Column(
-                  children: [
-                    if (notice != null) _catalogueNotice(notice),
-                    // الأصناف بتظهر بس بعد إدخال: بحث أو باركود. قبل كده
-                    // السطر التلميحي، والسلة بتاخد باقي الشاشة.
-                    if (isSearching) ...[
-                      _sectionLabel(
-                          text: _catalogueTitle,
-                          icon: Icons.search,
-                          accent: true),
-                      Flexible(
-                        flex: 2,
-                        child: PosResultsList(
-                          products: visible,
-                          onProductTap: _addProduct,
-                          isCustody: _isCustodyCatalogue,
-                        ),
-                      ),
-                      _thinDivider(),
-                    ] else if (!isSearching && _hasSearchableCatalogue)
-                      _searchHint(),
-                    _sectionLabel(
-                        text: 'السلة',
-                        icon: Icons.shopping_cart_outlined),
-                    Flexible(
-                      flex: 3,
-                      child: PosCartList(
-                        lines: cart.lines,
-                        focusLineKey: _focusLineKey,
-                        onFocusConsumed: () {
-                          if (_focusLineKey != null) {
-                            setState(() => _focusLineKey = null);
-                          }
-                        },
-                        onQuantityChanged: _onQuantityChanged,
-                        onPriceChanged: _onPriceChanged,
-                        onRemove: _onRemoveLine,
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-          MediaQuery.removeViewInsets(
-            context: context,
-            removeBottom: true,
-            child: ValueListenableBuilder<PosCartState>(
-              valueListenable: _cart,
-              builder: (_, cart, __) => PosBottomPanel(
-                cart: cart,
-                onDiscountChanged: _onDiscountChanged,
-                onClearTap: _onClearCart,
-                onPayTap: _openPayment,
+              builder: (_, cart, __) => PosCustomerBar(
+                customer: cart.customer,
+                onTap: _openCustomerPicker,
+                onClear: () => _cart.setCustomer(null),
               ),
             ),
-          ),
-        ],
+            PosSearchField(
+              controller: _searchCtrl,
+              focusNode: _searchFocus,
+              onChanged: (v) {
+                setState(() => _searchQuery = v);
+                _scheduleBarcodeAdd(v);
+              },
+              onSubmitted: _submitSearch,
+              onScannerTap: _openScanner,
+              onClear: () {
+                _searchCtrl.clear();
+                setState(() => _searchQuery = '');
+              },
+            ),
+            Expanded(
+              child: ValueListenableBuilder<PosCartState>(
+                valueListenable: _cart,
+                builder: (_, cart, __) {
+                  final List<PosProduct> visible = _filteredProducts;
+                  final String? notice = _catalogueNoticeText;
+                  return Column(
+                    children: [
+                      if (notice != null) _catalogueNotice(notice),
+                      // الأصناف بتظهر بس بعد إدخال: بحث أو باركود. قبل كده
+                      // السطر التلميحي، والسلة بتاخد باقي الشاشة.
+                      if (isSearching) ...[
+                        _sectionLabel(
+                            text: _catalogueTitle,
+                            icon: Icons.search,
+                            accent: true),
+                        Flexible(
+                          flex: 2,
+                          child: PosResultsList(
+                            products: visible,
+                            onProductTap: _addProduct,
+                            isCustody: _isCustodyCatalogue,
+                          ),
+                        ),
+                        _thinDivider(),
+                      ] else if (!isSearching && _hasSearchableCatalogue)
+                        _searchHint(),
+                      _sectionLabel(
+                          text: 'السلة',
+                          icon: Icons.shopping_cart_outlined),
+                      Flexible(
+                        flex: 3,
+                        child: PosCartList(
+                          lines: cart.lines,
+                          focusLineKey: _focusLineKey,
+                          onFocusConsumed: () {
+                            if (_focusLineKey != null) {
+                              setState(() => _focusLineKey = null);
+                            }
+                          },
+                          onQuantityChanged: _onQuantityChanged,
+                          onPriceChanged: _onPriceChanged,
+                          onRemove: _onRemoveLine,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            MediaQuery.removeViewInsets(
+              context: context,
+              removeBottom: true,
+              child: ValueListenableBuilder<PosCartState>(
+                valueListenable: _cart,
+                builder: (_, cart, __) => PosBottomPanel(
+                  cart: cart,
+                  onDiscountChanged: _onDiscountChanged,
+                  onClearTap: _onClearCart,
+                  onPayTap: _openPayment,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import '../../../sales/domain/sales_models.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/barcode_input.dart';
+import 'scanner_burst_capture.dart';
 import '../../domain/pos_models.dart';
 import '../state/pos_cart_state.dart';
 import '../../../../core/errors/user_message.dart';
@@ -62,13 +63,28 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   /// onChanged كذا مرة، ومش عايزين رسالة لكل حرف.
   DateTime? _barcodeWarnedAt;
 
-  /// مسحة في خانة المبلغ: القارئ بيبعت لمكان التركيز، والتركيز هنا أول ما
-  /// تتفتح شاشة الدفع. «6221031040115» كـمبلغ مش بيعة، فبنرجّع المبلغ زي ما
-  /// كان وبنقول للكاشير يمسح في شاشة البيع.
-  void _rejectBarcodeAmount(_PaymentInput p) {
-    final String back = p.amount == 0 ? '' : p.amount.toStringAsFixed(2);
-    p.controller.text = back;
-    p.controller.selection = TextSelection.collapsed(offset: back.length);
+  /// مسحة شغالة دلوقتي: خانة المبلغ بترفض أي إدخال لحد ما تخلص، فالأرقام
+  /// اللي بتتسرّب مش بتتراكم في المبلغ.
+  final ValueNotifier<bool> _scannerMode = ValueNotifier<bool>(false);
+
+  /// الشاشة دي شيت فوق شاشة البيع، فبتاخد المسحة لوحدها: الشاشة اللي تحتها
+  /// بتوقف التقاطها طول ما الشيت مفتوح.
+  late final ScannerBurstCapture _scannerCapture = ScannerBurstCapture(
+    onBarcode: _onScannedBarcode,
+    onBurstChanged: (bool active) => _scannerMode.value = active,
+  );
+
+  /// المسحة كاملة وصلت: بنرجّع كل خانات المبلغ لقيمها وبنقول للكاشير.
+  void _onScannedBarcode(String code) {
+    for (final _PaymentInput p in _payments) {
+      final String back = p.amount == 0 ? '' : p.amount.toStringAsFixed(2);
+      p.controller.text = back;
+      p.controller.selection = TextSelection.collapsed(offset: back.length);
+    }
+    _warnBarcodeOnce();
+  }
+
+  void _warnBarcodeOnce() {
     final DateTime now = DateTime.now();
     final DateTime? last = _barcodeWarnedAt;
     if (last != null && now.difference(last).inMilliseconds < 1500) return;
@@ -78,6 +94,16 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
           Text('دي مسحة باركود، مش مبلغ. اقفل الدفع وامسح في شاشة البيع.'),
       duration: Duration(seconds: 3),
     ));
+  }
+
+  /// مسحة في خانة المبلغ: القارئ بيبعت لمكان التركيز، والتركيز هنا أول ما
+  /// تتفتح شاشة الدفع. «6221031040115» كـمبلغ مش بيعة، فبنرجّع المبلغ زي ما
+  /// كان وبنقول للكاشير يمسح في شاشة البيع.
+  void _rejectBarcodeAmount(_PaymentInput p) {
+    final String back = p.amount == 0 ? '' : p.amount.toStringAsFixed(2);
+    p.controller.text = back;
+    p.controller.selection = TextSelection.collapsed(offset: back.length);
+    _warnBarcodeOnce();
   }
 
   @override
@@ -90,10 +116,13 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         amount: _settlementTotal > 0 ? _settlementTotal : 0,
       ),
     ];
+    _scannerCapture.attach();
   }
 
   @override
   void dispose() {
+    _scannerCapture.detach();
+    _scannerMode.dispose();
     for (final p in _payments) {
       p.dispose();
     }
@@ -549,7 +578,8 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                   horizontal: 12, vertical: 14),
             ),
             onChanged: (v) {
-              if (hasBarcodeDigitsAtEnd(v)) {
+              // مسحة شغالة دلوقتي أو القيمة نفسها مسحة: المبلغ ما يتغيرش.
+              if (_scannerMode.value || hasBarcodeDigitsAtEnd(v)) {
                 _rejectBarcodeAmount(p);
                 return;
               }

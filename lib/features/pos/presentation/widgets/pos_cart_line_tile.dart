@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -13,8 +14,13 @@ class PosCartLineTile extends StatefulWidget {
 
   /// مسحة باركود وقعت في خانة الكمية أو السعر. الكمية والسعر مش مكانها —
   /// الشاشة بتوجّهها لخانة البحث بدل ما تخرّب السطر (كمية 44 وإجمالي 1408
-  /// من مسحة واحدة).
+  /// من مسحة واحدة). الباراميتر بيوصّل الجزء الجديد من النص بس، عشان الشاشة
+  /// تلمّ أرقام المسحة كلها.
   final ValueChanged<String>? onBarcodeScanned;
+
+  /// مسحة شغالة على الشاشة دلوقتي (من فوق كل الخانات). الخانة بترفض أي إدخال
+  /// لحد ما تخلص — الأرقام اللي بتتسرّب أثناء المسحة مش بتتراكم في الكمية.
+  final ValueListenable<bool>? scannerMode;
 
   /// عند `true`، يُركَّز تلقائياً على حقل الكمية ثم يستدعي [onFocusConsumed]
   final bool shouldFocus;
@@ -27,6 +33,7 @@ class PosCartLineTile extends StatefulWidget {
     required this.onPriceChanged,
     required this.onRemove,
     this.onBarcodeScanned,
+    this.scannerMode,
     this.shouldFocus = false,
     this.onFocusConsumed,
   });
@@ -81,6 +88,31 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
     if (widget.shouldFocus && !oldWidget.shouldFocus) {
       _requestFocus();
     }
+  }
+
+  /// true معناها إن القيمة دي مسحة (أو مسحة شغالة دلوقتي) واترفضت: الخانة
+  /// بترجع لقيمتها الحقيقية، والجزء الجديد بيتنقل للشاشة اللي توجّهه لخانة
+  /// البحث.
+  bool _guardBarcode(
+    String value,
+    TextEditingController ctrl,
+    String keep,
+  ) {
+    final bool scanning = widget.scannerMode?.value ?? false;
+    if (!scanning && !hasBarcodeDigitsAtEnd(value)) return false;
+
+    // أثناء المسحة الخانة بترجع لقيمتها مع كل حرف، فالجزء اللي بيدخل دلوقتي
+    // هو اللي بعد القيمة الأصلية.
+    final String chunk = scanning &&
+            value.length > keep.length &&
+            value.startsWith(keep)
+        ? value.substring(keep.length)
+        : value;
+
+    ctrl.text = keep;
+    ctrl.selection = TextSelection.collapsed(offset: keep.length);
+    if (widget.onBarcodeScanned != null) widget.onBarcodeScanned!(chunk);
+    return true;
   }
 
   void _requestFocus() {
@@ -159,14 +191,9 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
               style: const TextStyle(
                   fontSize: 13, fontWeight: FontWeight.w800),
               onChanged: (v) {
-                // مسحة باركود وقعت هنا: بنرجّع الكمية زي ما كانت وبنبعت
-                // الأرقام لخانة البحث.
-                if (looksLikeBarcode(v) && widget.onBarcodeScanned != null) {
-                  final String back = _fmtQty(widget.line.quantity);
-                  _qtyCtrl.text = back;
-                  _qtyCtrl.selection =
-                      TextSelection.collapsed(offset: back.length);
-                  widget.onBarcodeScanned!(v);
+                // مسحة باركود وقعت هنا (أو مسحة شغالة على الشاشة): بنرجّع
+                // الكمية زي ما كانت، والأرقام بتتنقل لخانة البحث.
+                if (_guardBarcode(v, _qtyCtrl, _fmtQty(widget.line.quantity))) {
                   return;
                 }
 
@@ -215,13 +242,11 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                   fontSize: 12.5, fontWeight: FontWeight.w700),
               onChanged: (v) {
                 // نفس الحكاية: مسحة باركود في خانة السعر بتروح للبحث.
-                if (looksLikeBarcode(v) && widget.onBarcodeScanned != null) {
-                  final String back =
-                      widget.line.unitPrice.toStringAsFixed(2);
-                  _priceCtrl.text = back;
-                  _priceCtrl.selection =
-                      TextSelection.collapsed(offset: back.length);
-                  widget.onBarcodeScanned!(v);
+                if (_guardBarcode(
+                  v,
+                  _priceCtrl,
+                  widget.line.unitPrice.toStringAsFixed(2),
+                )) {
                   return;
                 }
                 final n = double.tryParse(v) ?? 0;

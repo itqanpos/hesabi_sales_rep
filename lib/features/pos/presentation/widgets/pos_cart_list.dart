@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../domain/pos_models.dart';
@@ -13,6 +14,9 @@ class PosCartList extends StatelessWidget {
   /// مسحة باركود وقعت في خانة كمية/سعر سطر.
   final ValueChanged<String>? onBarcodeScanned;
 
+  /// مسحة شغالة على الشاشة دلوقتي — كل خانة بترفض الإدخال لحد ما تخلص.
+  final ValueListenable<bool>? scannerMode;
+
   /// مفتاح السطر الذي يجب التركيز عليه (`productId::unitId`)
   final String? focusLineKey;
   final VoidCallback? onFocusConsumed;
@@ -24,6 +28,7 @@ class PosCartList extends StatelessWidget {
     required this.onPriceChanged,
     required this.onRemove,
     this.onBarcodeScanned,
+    this.scannerMode,
     this.focusLineKey,
     this.onFocusConsumed,
   });
@@ -65,6 +70,7 @@ class PosCartList extends StatelessWidget {
           onPriceChanged: (p) => onPriceChanged(i, p),
           onRemove: () => onRemove(i),
           onBarcodeScanned: onBarcodeScanned,
+          scannerMode: scannerMode,
         );
       },
     );

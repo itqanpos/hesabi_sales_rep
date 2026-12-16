@@ -47,7 +47,12 @@ final RegExp _shape = RegExp(r'^\d*\.?\d*$');
 AmountInput readAmountInput({
   required String previous,
   required String next,
+  String? restore,
 }) {
+  // النص اللي بنرجّع له لما نرفض: القيمة اللي كانت في الخانة قبل ما الكاشير
+  // يبدأ يعدّل فيها. الرجوع لـ«previous» (التعديل الأخير) كان بيسيب البادئة
+  // اللي اتكتبت (1234567) بدل 32.00 — يعني رقم غلط بيبان مقبول.
+  final String fallback = restore ?? previous;
   final String trimmed = next.trim();
   if (trimmed.isEmpty) {
     return const AmountInput(text: '', amount: 0);
@@ -57,22 +62,22 @@ AmountInput readAmountInput({
   // حرف حرف مش بتوصل للعدد ده في تعديل واحد، فبتروح لقاعدة الحد.
   if (RegExp(r'\d{8,}').hasMatch(_insertedText(previous, next))) {
     return AmountInput(
-      text: previous,
-      amount: _amountOf(previous),
+      text: fallback,
+      amount: _amountOf(fallback),
       message: kBarcodeAsAmountMessage,
     );
   }
 
   if (!_shape.hasMatch(trimmed)) {
-    return AmountInput(text: previous, amount: _amountOf(previous));
+    return AmountInput(text: fallback, amount: _amountOf(fallback));
   }
 
   final List<String> parts = trimmed.split('.');
   if (parts.first.length > kMaxAmountIntegerDigits ||
       (parts.length > 1 && parts[1].length > kMaxAmountDecimals)) {
     return AmountInput(
-      text: previous,
-      amount: _amountOf(previous),
+      text: fallback,
+      amount: _amountOf(fallback),
       message: kAmountLimitMessage,
     );
   }
@@ -101,10 +106,14 @@ String _insertedText(String previous, String next) {
 
 /// الفورماتير اللي بيتحط على خانة المبلغ.
 class AmountInputFormatter extends TextInputFormatter {
-  const AmountInputFormatter(this.onMessage);
+  const AmountInputFormatter(this.onMessage, {this.snapshot});
 
   /// بتتنادى بالرسالة (أو null) مع كل تعديل، عشان الشيت يعرضها تحت الخانة.
   final void Function(String? message) onMessage;
+
+  /// القيمة اللي كانت في الخانة قبل ما التعديل يبدأ — هي اللي بنرجّع لها
+  /// لما نرفض.
+  final String Function()? snapshot;
 
   @override
   TextEditingValue formatEditUpdate(
@@ -114,6 +123,7 @@ class AmountInputFormatter extends TextInputFormatter {
     final AmountInput read = readAmountInput(
       previous: oldValue.text,
       next: newValue.text,
+      restore: snapshot?.call(),
     );
     onMessage(read.message);
     if (read.text == newValue.text) return newValue;

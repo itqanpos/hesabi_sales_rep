@@ -65,6 +65,62 @@ void main() {
         reason: 'الكاشير لازم يعرف إن المسحة ما اتحسبتش');
   });
 
+  testWidgets('رقم أطول من الحد بيرجّع المبلغ الأصلي مش بادئة مقصوصة',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: PosPaymentSheet(
+          companyId: 'c1',
+          cart: _cart,
+          repo: _repo(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final Finder amountField = find.byType(TextField).first;
+    final String original =
+        tester.widget<TextField>(amountField).controller!.text;
+
+    await tester.enterText(amountField, '1234567890123');
+    await tester.pumpAndSettle();
+
+    final TextField after = tester.widget<TextField>(amountField);
+    expect(after.controller!.text, original,
+        reason: 'الرفض بيرجّع المبلغ اللي كان قبل التعديل، مش 1234567');
+    // ١٣ رقم في تعديل واحد = شكل مسحة قارئ، فالرسالة رسالة المسحة.
+    expect(find.textContaining('مسحة باركود'), findsOneWidget);
+  });
+
+  testWidgets('١٣ رقم مكتوبين حرف ورا حرف بيسيبوا المبلغ الأصلي',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: PosPaymentSheet(
+          companyId: 'c1',
+          cart: _cart,
+          repo: _repo(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final Finder amountField = find.byType(TextField).first;
+    String text = tester.widget<TextField>(amountField).controller!.text;
+    final String original = text;
+
+    for (final String digit in '1234567890123'.split('')) {
+      text = tester.widget<TextField>(amountField).controller!.text;
+      await tester.enterText(amountField, '$text$digit');
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    final TextField after = tester.widget<TextField>(amountField);
+    expect(after.controller!.text, original,
+        reason: 'مفيش بادئة مقصوصة تفضل في الخانة: القيمة ترجع للأصل');
+  });
+
   testWidgets('كتابة مبلغ عادي شغالة زي ما هي', (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(

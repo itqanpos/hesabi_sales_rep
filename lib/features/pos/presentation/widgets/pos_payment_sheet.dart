@@ -50,11 +50,23 @@ class _PaymentInput {
 
   /// رسالة تحت الخانة: مسحة باركود أو تعدّي الحد. null لما الرقم سليم.
   String? error;
+
+  /// القيمة اللي كانت في الخانة قبل ما الكاشير يبدأ يكتب فيها. الرفض بيرجّع
+  /// لها، مش للتعديل الأخير — وإلا البادئة اللي اتكتبت بتفضل مبلغًا مقبولًا.
+  String? editSnapshot;
   final TextEditingController controller;
+  final FocusNode focusNode = FocusNode();
   _PaymentInput({required this.method, required this.amount})
       : controller = TextEditingController(
-            text: amount == 0 ? '' : amount.toStringAsFixed(2));
-  void dispose() => controller.dispose();
+            text: amount == 0 ? '' : amount.toStringAsFixed(2)) {
+    focusNode.addListener(() {
+      if (focusNode.hasFocus) editSnapshot = controller.text;
+    });
+  }
+  void dispose() {
+    focusNode.dispose();
+    controller.dispose();
+  }
 }
 
 class _PosPaymentSheetState extends State<PosPaymentSheet> {
@@ -565,10 +577,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         Expanded(
           child: TextField(
             controller: p.controller,
+            focusNode: p.focusNode,
             keyboardType: const TextInputType.numberWithOptions(
                 decimal: true),
             inputFormatters: [
-              AmountInputFormatter((String? message) {
+              AmountInputFormatter(snapshot: () => p.editSnapshot ?? '', (String? message) {
                 // الرسالة بتتعرض تحت الخانة نفسها: الـSnackBar كان بيروح
                 // تحت الشيت ومحدش بيشوفه.
                 if (p.error == message) return;

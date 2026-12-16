@@ -59,8 +59,13 @@ void main() {
       // نفس اللي الشاشة بتعمله لما الباركود يتضاف: الخانة بتتفضّى.
       onSubmitted: (_) => controller.clear(),
     );
+    // الخانة بتستخدم TextInputAction.none، وده اللي بيتبعت من المتصفح على Enter.
+    final TextField field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.textInputAction, TextInputAction.none,
+        reason: 'search بيقفل اتصال الإدخال على الويب ويسيب الخانة ميتة');
+
     await tester.enterText(find.byType(TextField), '6221000100001');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.testTextInput.receiveAction(TextInputAction.none);
     await tester.pump();
 
     expect(controller.text, isEmpty);

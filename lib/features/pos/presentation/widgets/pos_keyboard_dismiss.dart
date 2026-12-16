@@ -11,24 +11,20 @@ void selectAllSearchText(TextEditingController controller) {
   controller.selection = TextSelection(baseOffset: 0, extentOffset: length);
 }
 
-/// تفريغ خانة البحث وإرجاع التركيز عليها من غير ما تسيب أثر على الويب.
+/// تفريغ خانة البحث والتركيز عليها تاني، جاهزة للمسحة الجاية.
 ///
-/// Enter على الويب بيرجّع التركيز للـview، وinput المخفي بيفضل شايل النص
-/// القديم — فأول حرف من المسحة الجاية بيتضاف عليه («999…6221…») والمسحة
-/// تضيع. فصل التركيز وطلبه تاني في الإطار اللي بعده بيفتح اتصال إدخال جديد،
-/// واللي بياخد قيمته من الـcontroller (الفاضي).
+/// التفريغ من الـcontroller (مش من الـwidget) هو اللي بيوصل لـinput المتصفح
+/// على الويب. **مفيش `unfocus` هنا**: الاتصال بالـinput بيفضل مفتوح، وفصل
+/// التركيز وطلبه تاني هو اللي كان بيسيب الخانة ميتة — Flutter بيحسبها
+/// مركزة والـinput في المتصفح مش متصل، فالكتابة بتضيع.
 void resetSearchField({
   required TextEditingController controller,
   required FocusNode focusNode,
   bool Function()? alive,
 }) {
   controller.value = TextEditingValue.empty;
-  focusNode.unfocus();
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (alive != null && !alive()) return;
-    if (focusNode.context == null) return;
-    focusNode.requestFocus();
-  });
+  if (alive != null && !alive()) return;
+  focusNode.requestFocus();
 }
 
 /// الدوسة على أي مكان فاضي في الشاشة بتقفل الكيبورد.

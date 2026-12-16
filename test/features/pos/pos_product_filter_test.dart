@@ -57,13 +57,19 @@ void main() {
   // قرار محمد: مندوب بلا عهدة يبيع من مخزن الفرع مباشرة، بس التسمية والشارة
   // بتفرّق. الباج القديم كان بيعرض كتالوج الفرع تحت «أصناف عهدتك».
 
-  test('the section opens empty until the rep searches', () {
-    expect(catalogueSearchResults(query: '', all: all), isEmpty,
-        reason: 'الشاشة بتفتح من غير قائمة أصناف');
-    expect(catalogueSearchResults(query: '   ', all: all), isEmpty);
+  test('الشاشة بتفتح بالكتالوج كله والبحث بيفلتر جواه', () {
+    // المندوب لازم يشوف عهدته أول ما يفتح شاشة البيع، من غير ما يكتب حرف.
+    expect(catalogueSearchResults(query: '', all: all), all,
+        reason: 'خانة البحث الفاضية = كل الأصناف');
+    expect(catalogueSearchResults(query: '   ', all: all), all);
     expect(
       catalogueSearchResults(query: 'زيت', all: all).single.name,
       'زيت عافية 1 لتر',
+    );
+    expect(
+      catalogueSearchResults(query: 'حاجة مش موجودة', all: all),
+      isEmpty,
+      reason: 'البحث اللي مفيش فيه نتيجة بيرجّع فاضي، والشاشة بتقول «لا توجد نتائج»',
     );
     expect(
       catalogueSearchResults(query: '6221001', all: all).single.name,

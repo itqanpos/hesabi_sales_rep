@@ -999,6 +999,7 @@ class _PosPageState extends State<PosPage> {
                         ),
                       ),
                       _thinDivider(),
+                    ],
                     _sectionLabel(
                         text: 'السلة',
                         icon: Icons.shopping_cart_outlined),

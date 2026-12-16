@@ -151,6 +151,10 @@ class PdfInvoiceBuilder {
           ? pw.FontWeight.bold
           : pw.FontWeight.normal,
       color: PdfColors.black,
+      // مكتبة الـPDF بتحسب عرض المسافة أضيق من الطبيعي (~0.1em بدل ~0.25em)،
+      // فالكلمات العربية بتطلع ملزوقة («أرزمصري»). الضرب في 2.5 بيرجّعها
+      // لعرض طبيعي — مقاس على PDF مطبوع ومقارن بمسافات الإيصال الحراري.
+      wordSpacing: _wordSpacing,
     );
   }
 
@@ -459,6 +463,10 @@ class PdfInvoiceBuilder {
 
   /// Printed under the company's own footer line: which program made the
   /// paper.
+  /// معامل عرض المسافة بين الكلمات. القيمة الافتراضية في المكتبة (1) بتطلع
+  /// مسافة أضيق من الطبيعي بمرة ونص تقريبًا، فالكلام العربي بيبان ملزوق.
+  static const double _wordSpacing = 2.5;
+
   static const String systemCredit = 'بواسطة شركة إتقان — نظام حسابي';
 
   static pw.Widget _buildFooter(InvoiceSettings settings) {

@@ -467,7 +467,9 @@ class _Painter {
               width: colNameW, bold: true, align: TextAlign.right),
           _Cell('', width: colQtyW, align: TextAlign.center),
           _Cell('', width: colPriceW, align: TextAlign.center),
-          _Cell('- ${_money(sale.discount)}',
+          // \u200E (LRM) قبل السالب: من غيره السطر العربي بيقلبه ويطبع «5 -»
+          // بدل «-5». العلامة نفسها مش بتتطبع، بس بتخلي الرقم يمشي LTR.
+          _Cell('\u200E-${_money(sale.discount)}',
               width: colTotalW, bold: true, align: TextAlign.center),
         ],
         fontSize: _font(15),

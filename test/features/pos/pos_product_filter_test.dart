@@ -25,9 +25,12 @@ void main() {
     _p('سكر السكر 1 كجم'),
   ];
 
-  test('the raw filter matches everything on an empty query', () {
-    expect(visibleProducts('', all), all);
-    expect(visibleProducts('   ', all), all);
+  // قرار محمد: الشاشة تفتح فاضية. الفلتر الخام نفسه بيرجّع فاضي على الاستعلام
+  // الفاضي، مش الكتالوج — عشان أي مستدعي جديد مايرجّعش سلوك PR #99.
+  test('an empty query returns nothing, not the catalogue', () {
+    expect(visibleProducts('', all), isEmpty);
+    expect(visibleProducts('   ', all), isEmpty);
+    expect(visibleProducts('\u200f', all), isEmpty);
   });
 
   test('matches name, barcode and sku', () {

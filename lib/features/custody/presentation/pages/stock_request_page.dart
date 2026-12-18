@@ -1,6 +1,8 @@
 // lib/features/custody/presentation/pages/stock_request_page.dart
 
 import 'package:flutter/material.dart';
+
+import '../../../../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
@@ -12,7 +14,7 @@ import '../providers/custody_providers.dart';
 
 /// ألوان الشاشة زي التصميم المعتمد.
 abstract final class _R {
-  static const Color primary = Color(0xFF2F5BEA);
+  static const Color primary = AppTheme.primary;
   static const Color bg = Color(0xFFF7F8FA);
   static const Color border = Color(0xFFE3E6EC);
   static const Color text = Color(0xFF1A1D23);

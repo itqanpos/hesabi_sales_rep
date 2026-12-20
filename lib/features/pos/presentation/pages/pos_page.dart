@@ -1365,16 +1365,25 @@ class _PosPageState extends State<PosPage> {
                 },
               ),
             ),
-            MediaQuery.removeViewInsets(
-              context: context,
-              removeBottom: true,
-              child: ValueListenableBuilder<PosCartState>(
-                valueListenable: _cart,
-                builder: (_, cart, __) => PosBottomPanel(
-                  cart: cart,
-                  onDiscountChanged: _onDiscountChanged,
-                  onClearTap: _onClearCart,
-                  onPayTap: _openPayment,
+            // الشاشة (`resizeToAvoidBottomInset: false`) مش بتتصغّر لوحدها
+            // مع الكيبور، فآخر صف في السلة وبانل الإجمالي كانوا بيختفوا
+            // تحته. بنحجز ارتفاع الكيبور تحت البانل، فالسلة (Flexible)
+            // بتتصغّر والباقي بيفضل ظاهر فوق الكيبور.
+            Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: MediaQuery.removeViewInsets(
+                context: context,
+                removeBottom: true,
+                child: ValueListenableBuilder<PosCartState>(
+                  valueListenable: _cart,
+                  builder: (_, cart, __) => PosBottomPanel(
+                    cart: cart,
+                    onDiscountChanged: _onDiscountChanged,
+                    onClearTap: _onClearCart,
+                    onPayTap: _openPayment,
+                  ),
                 ),
               ),
             ),

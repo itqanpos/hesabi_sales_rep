@@ -202,13 +202,15 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                 final double? n = double.tryParse(v);
                 if (n == null) return;
 
-                // «-5» بتثبت على 1 بدل ما تتحول لـ5.
-                if (n < 0) {
-                  final double appliedNegative = widget.onQuantityChanged(0);
-                  final String fixed = _fmtQty(appliedNegative <= 0 ? 1 : appliedNegative);
-                  _qtyCtrl.text = fixed;
-                  _qtyCtrl.selection = TextSelection.collapsed(offset: fixed.length);
-                  widget.onQuantityChanged(double.tryParse(fixed) ?? 1);
+                // صفر أو سالب مش مسحة صامتة: بنرجّع الرقم زي ما كان وبنطلب
+                // نفس تأكيد الحذف بتاع زر X. (قبل كده «-5» كانت بتمسح السطر
+                // وتسيب الرقم على 1 من غير ما حد يسأل.)
+                if (n <= 0) {
+                  final String current = _fmtQty(widget.line.quantity);
+                  _qtyCtrl.text = current;
+                  _qtyCtrl.selection =
+                      TextSelection.collapsed(offset: current.length);
+                  widget.onRemove();
                   return;
                 }
 

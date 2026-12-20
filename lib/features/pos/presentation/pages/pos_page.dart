@@ -415,7 +415,7 @@ class _PosPageState extends State<PosPage> {
     final lineKey = '${product.id}::${unit.unitId}';
     final price = unit.effectivePrice(product.defaultPrice);
 
-    _cart.addLine(
+    final bool merged = _cart.addLine(
       productId: product.id,
       productName: product.name,
       unitId: unit.unitId,
@@ -431,6 +431,25 @@ class _PosPageState extends State<PosPage> {
     );
 
     if (!mounted) return;
+
+    // صنف كان في السلة أصلًا: addLine دمج الكمية، وبنقول للمندوب كام — من
+    // غير ما نوقف المسح بدايلوج سؤال.
+    if (merged) {
+      PosCartLine? mergedLine;
+      for (final PosCartLine l in _cart.value.lines) {
+        if (l.key == lineKey) {
+          mergedLine = l;
+          break;
+        }
+      }
+      if (mergedLine != null) {
+        _snack(
+          '«${mergedLine.productName}» موجود في السلة — الكمية بقت '
+          '${_qtyText(mergedLine.quantity)} ${mergedLine.unitName}',
+        );
+      }
+    }
+
     switch (afterAdd) {
       case SearchAfterAdd.keepText:
         // النص مش بيتفضّى (قرار محمد: البحث ميتفضّاش بعد اختيار المنتج)،
@@ -494,7 +513,35 @@ class _PosPageState extends State<PosPage> {
         : previous;
   }
   void _onPriceChanged(int i, double p) => _cart.updatePrice(i, p);
-  void _onRemoveLine(int i) => _cart.removeLine(i);
+  /// حذف صنف من السلة — بعد تأكيد. زر X جنب خانة السعر، والضغطة الغلط
+  /// بتشيل السطر كله من غير ما حد ياخد باله غير لما الإجمالي يطلع غلط.
+  Future<void> _onRemoveLine(int i) async {
+    if (i < 0 || i >= _cart.value.lines.length) return;
+    final PosCartLine line = _cart.value.lines[i];
+    final bool confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('حذف الصنف من السلة؟'),
+            content: Text(
+              '«${line.productName}» هيتشال من السلة '
+              '(${_qtyText(line.quantity)} ${line.unitName}).',
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('تراجع')),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: _C.danger),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('حذف'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed || !mounted) return;
+    _cart.removeLine(i);
+  }
   void _onDiscountChanged(double d) {
     final double applied = _cart.setDiscount(d);
     // الخصم فوق السقف بيتقص — لازم الكاشير يشوف ده، مش يتفاجئ بالصافي.

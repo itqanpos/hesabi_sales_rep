@@ -148,9 +148,9 @@ class _TabHeader extends StatelessWidget {
       color: Colors.white,
       child: TabBar(
         controller: controller,
-        labelColor: AppColors.brand,
-        unselectedLabelColor: AppColors.meta,
-        indicatorColor: AppColors.brand,
+        labelColor: AppColors.primary,
+        unselectedLabelColor: AppColors.textSecondary,
+        indicatorColor: AppColors.primary,
         indicatorWeight: 3,
         labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppText.s13),
         unselectedLabelStyle:
@@ -226,7 +226,7 @@ class _CashCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final positive = balance >= 0;
-    final color = positive ? AppColors.brand : Theme.of(context).colorScheme.error;
+    final color = positive ? AppColors.primary : Theme.of(context).colorScheme.error;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -304,7 +304,7 @@ class _LedgerTile extends StatelessWidget {
   const _LedgerTile({required this.entry});
   @override
   Widget build(BuildContext context) {
-    final color = entry.isIncoming ? AppColors.brand : Theme.of(context).colorScheme.error;
+    final color = entry.isIncoming ? AppColors.primary : Theme.of(context).colorScheme.error;
     final sign = entry.isIncoming ? '+' : '-';
     return ListTile(
       leading: CircleAvatar(radius: 18, backgroundColor: color.withValues(alpha: 0.12), child: Icon(entry.isIncoming ? Icons.south_west : Icons.north_east, size: 18, color: color)),

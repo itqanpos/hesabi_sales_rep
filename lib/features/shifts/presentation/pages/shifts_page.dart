@@ -219,7 +219,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: Text(
                         'مفيش ورديات مسجلة لسه.',
-                        style: TextStyle(color: AppColors.meta),
+                        style: TextStyle(color: AppColors.textSecondary),
                       ),
                     ),
                   for (final Shift shift in _history) _historyTile(shift),
@@ -239,7 +239,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
         color: open ? AppColors.brandTint : AppColors.dangerSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: open ? AppColors.brand : AppColors.dangerStrong,
+          color: open ? AppColors.primary : AppColors.danger,
         ),
       ),
       child: Column(
@@ -249,7 +249,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
             children: <Widget>[
               Icon(
                 open ? Icons.lock_open : Icons.lock_outline,
-                color: open ? AppColors.brand : AppColors.dangerStrong,
+                color: open ? AppColors.primary : AppColors.danger,
               ),
               const SizedBox(width: 8),
               Text(
@@ -258,7 +258,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
                   fontSize: AppText.s17,
                   fontWeight: FontWeight.w800,
                   color:
-                      open ? AppColors.brand : AppColors.dangerStrong,
+                      open ? AppColors.primary : AppColors.danger,
                 ),
               ),
             ],
@@ -330,8 +330,8 @@ class _ShiftsPageState extends State<ShiftsPage> {
     ].join(' • ');
 
     final Color varianceColor = variance == null || variance.abs() < 0.005
-        ? AppColors.brand
-        : (variance > 0 ? AppColors.infoStrong : AppColors.dangerStrong);
+        ? AppColors.primary
+        : (variance > 0 ? AppColors.infoStrong : AppColors.danger);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -378,14 +378,14 @@ class _StatusErrorCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.dangerSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.dangerStrong),
+        border: Border.all(color: AppColors.danger),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(Icons.cloud_off, color: AppColors.dangerStrong, size: 20),
+              const Icon(Icons.cloud_off, color: AppColors.danger, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -393,7 +393,7 @@ class _StatusErrorCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: AppText.s15,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.dangerStrong,
+                    color: AppColors.danger,
                   ),
                 ),
               ),

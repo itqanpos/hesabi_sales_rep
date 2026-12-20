@@ -264,7 +264,7 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
         const Text(
           'الرصيد الافتتاحي هو الكاش اللي في إيدك أول اليوم. '
           'كل حركة كاش بعد كده بتتحسب على الوردية دي لحد ما تقفلها.',
-          style: TextStyle(fontSize: AppText.s13, color: AppColors.meta),
+          style: TextStyle(fontSize: AppText.s13, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 16),
         if (_loadingDefault)
@@ -289,14 +289,14 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
             decoration: BoxDecoration(
               color: AppColors.brandTint,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.brand),
+              border: Border.all(color: AppColors.primary),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 const Text(
                   'الرصيد الافتتاحي = رصيد عهدتك النقدي دلوقتي',
-                  style: TextStyle(fontSize: AppText.s125, color: AppColors.brand),
+                  style: TextStyle(fontSize: AppText.s125, color: AppColors.primary),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -326,7 +326,7 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
           const SizedBox(height: 12),
           Text(
             _error!,
-            style: const TextStyle(color: AppColors.dangerStrong, fontSize: AppText.s13),
+            style: const TextStyle(color: AppColors.danger, fontSize: AppText.s13),
           ),
         ],
         const SizedBox(height: 18),
@@ -427,7 +427,7 @@ class _CloseShiftSheetState extends State<_CloseShiftSheet> {
         Text(
           'وردية $day — اتفتحت $opened، افتتاحي '
           '${widget.shift.openingFloat.toStringAsFixed(2)} ج.م',
-          style: const TextStyle(fontSize: AppText.s13, color: AppColors.meta),
+          style: const TextStyle(fontSize: AppText.s13, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 16),
         TextField(
@@ -455,7 +455,7 @@ class _CloseShiftSheetState extends State<_CloseShiftSheet> {
           const SizedBox(height: 12),
           Text(
             _error!,
-            style: const TextStyle(color: AppColors.dangerStrong, fontSize: AppText.s13),
+            style: const TextStyle(color: AppColors.danger, fontSize: AppText.s13),
           ),
         ],
         const SizedBox(height: 18),
@@ -547,7 +547,7 @@ void _snack(BuildContext context, String message, {bool isError = false}) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(message),
-      backgroundColor: isError ? AppColors.dangerStrong : null,
+      backgroundColor: isError ? AppColors.danger : null,
     ),
   );
 }

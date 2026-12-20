@@ -167,12 +167,12 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
         ref.watch(mainWarehouseStockForRepProvider(widget.companyId));
 
     return Scaffold(
-      backgroundColor: AppColors.canvas,
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        iconTheme: const IconThemeData(color: AppColors.ink),
+        iconTheme: const IconThemeData(color: AppColors.text),
         title: const Text(
           'طلب بضاعة',
           style: TextStyle(fontSize: AppText.s17, fontWeight: FontWeight.w700),
@@ -187,7 +187,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
             child: Text(
               translateCustodyError(e),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.meta),
+              style: const TextStyle(color: AppColors.textSecondary),
             ),
           ),
         ),
@@ -218,11 +218,11 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                     contentPadding: const EdgeInsets.symmetric(vertical: 14),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.line),
+                      borderSide: const BorderSide(color: AppColors.border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.line),
+                      borderSide: const BorderSide(color: AppColors.border),
                     ),
                   ),
                 ),
@@ -239,7 +239,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                           'الأكثر طلبًا عندك',
                           style: TextStyle(
                             fontSize: AppText.s115,
-                            color: AppColors.meta,
+                            color: AppColors.textSecondary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -261,7 +261,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                                 setState(() => _query = item.productName);
                               },
                               backgroundColor: Colors.white,
-                              side: const BorderSide(color: AppColors.line),
+                              side: const BorderSide(color: AppColors.border),
                             );
                           },
                         ),
@@ -299,7 +299,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                         style: TextStyle(
                           fontSize: AppText.s115,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.meta,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -312,7 +312,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                         style: TextStyle(
                           fontSize: AppText.s11,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.meta,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -329,7 +329,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                                 ? 'مفيش أصناف متاحة في المخزن الرئيسي دلوقتي.'
                                 : 'الصنف مش موجود: ${_query.trim()}',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: AppColors.meta),
+                            style: const TextStyle(color: AppColors.textSecondary),
                           ),
                         ),
                       )
@@ -337,7 +337,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                         padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
                         itemCount: visible.length,
                         separatorBuilder: (_, __) =>
-                            const Divider(height: 1, color: AppColors.line),
+                            const Divider(height: 1, color: AppColors.border),
                         itemBuilder: (BuildContext _, int i) => _StockRow(
                           item: visible[i],
                           quantity: _quantities[visible[i].productId] ?? 0,
@@ -393,7 +393,7 @@ class _StockRow extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: AppText.s14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
+                    color: AppColors.text,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -408,7 +408,7 @@ class _StockRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: AppText.s115,
-                    color: AppColors.meta,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -446,16 +446,16 @@ class _FilterChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? AppColors.brand.withAlpha(18) : Colors.white,
+          color: selected ? AppColors.primary.withAlpha(18) : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: selected ? AppColors.brand : AppColors.line),
+          border: Border.all(color: selected ? AppColors.primary : AppColors.border),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: AppText.s125,
             fontWeight: FontWeight.w700,
-            color: selected ? AppColors.brand : AppColors.meta,
+            color: selected ? AppColors.primary : AppColors.textSecondary,
           ),
         ),
       ),
@@ -564,7 +564,7 @@ class _StepperState extends State<_Stepper> {
         style: TextStyle(
           fontSize: AppText.s15,
           fontWeight: FontWeight.w800,
-          color: widget.highlighted ? AppColors.brand : AppColors.ink,
+          color: widget.highlighted ? AppColors.primary : AppColors.text,
         ),
         decoration: InputDecoration(
           isDense: true,
@@ -572,7 +572,7 @@ class _StepperState extends State<_Stepper> {
           hintStyle: const TextStyle(
             fontSize: AppText.s15,
             fontWeight: FontWeight.w400,
-            color: AppColors.meta,
+            color: AppColors.textSecondary,
           ),
           filled: true,
           fillColor: Colors.white,
@@ -580,13 +580,13 @@ class _StepperState extends State<_Stepper> {
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide(
-              color: widget.highlighted ? AppColors.brand : AppColors.line,
+              color: widget.highlighted ? AppColors.primary : AppColors.border,
               width: widget.highlighted ? 1.6 : 1,
             ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.brand, width: 1.6),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
           ),
         ),
         onChanged: (String v) {
@@ -624,7 +624,7 @@ class _BottomBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.line)),
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: SafeArea(
         top: false,
@@ -641,7 +641,7 @@ class _BottomBar extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: AppText.s13,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
+                      color: AppColors.text,
                     ),
                   ),
                 ),
@@ -649,7 +649,7 @@ class _BottomBar extends StatelessWidget {
                   arabicQuantity(units, ArabicNoun.unit),
                   style: const TextStyle(
                     fontSize: AppText.s12,
-                    color: AppColors.meta,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -668,7 +668,7 @@ class _BottomBar extends StatelessWidget {
                     : const Icon(Icons.send, size: 18),
                 label: const Text('إرسال الطلب'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
+                  backgroundColor: AppColors.primary,
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

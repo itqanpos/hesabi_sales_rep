@@ -7,7 +7,7 @@ class AppTheme {
   /// التطبيقين هوية واحدة: المندوب بيشوف نفس اللون في نقطة البيع وفي طلب
   /// العهدة. قبل كده كان أزرق (#1E88E5)، وشاشة طلب العهدة كانت بتثبّت أزرق
   /// تاني (#2F5BEA) — لونين أزرق مختلفين في نفس التطبيق.
-  static const Color primary = AppColors.brand;
+  static const Color primary = AppColors.primary;
 
   /// خلفية العنصر المحدد بلون الأكشن.
   static const Color actionSurface = AppColors.brandSurface;

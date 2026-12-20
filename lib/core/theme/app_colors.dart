@@ -1,34 +1,32 @@
 // lib/core/theme/app_colors.dart
 import 'package:flutter/material.dart';
 
-/// توكنز الألوان لتطبيق المندوب.
+/// توكنز الألوان لتطبيق المندوب — عيلة واحدة، نفس هوية حسابي.
 ///
 /// قبل كده كان كل ملف فيه `class _C` (أو `_P` / `_R`) بألوان hex مكتوبة صريح:
 /// 26 نسخة من نفس الپاليت في 29 ملف، و46 قيمة لون مختلفة في التطبيق كله.
-/// كل القيم هنا منقولة **حرفيًا** من اللي كان مكتوب في الملفات، فمفيش أي تغيير
-/// بصري — اللي اتغيّر هو إن بقى فيه مصدر واحد بدل 26.
+/// دلوقتي فيه مصدر واحد، والعيلتين القديمة والجديدة اتوحّدوا على:
+///   • الأكشن والبراند #0F7B6C (تباين 5.16 — يعدّي AA على النص الأبيض)
+///   • غامق التدرّجات #005D50
+///   • النص #1A1D23 والنص الثانوي #6B7280
+///   • الحدود #E3E6EC وخلفية الصفحة #F7F8FA
+///   • النجاح #0E7440 والخطأ #B91C1C
 ///
-/// الريبو فيه عيلتين لون:
-/// - **v1** (الغالبة): تركواز 0xFF00897B، نص 0xFF1A1A1A، حدود 0xFFE0E0E0.
-/// - **v2** (شاشات العهدة والوردية والمنتجات، من 14 ديسمبر): 0xFF0F7B6C،
-///   نص 0xFF1A1D23، حدود 0xFFE3E6EC.
-///
-/// الاتنين محفوظين بالاسم عشان الدفعة دي تبقى محايدة بصريًا؛ توحيدهم في عيلة
-/// واحدة بيتم في باتش لوحده.
+/// الاستثناءات المقصودة: ألوان الطباعة (`receipt*` و`black`) بتاعة الإيصال
+/// الحراري مش شاشة، و`warning` لسه بالبرتقالي القديم #E65100 لحد ما يتحوّل في
+/// باتش لوحده لأنه فرق لوني محسوس (ΔE00 = 16.7).
 abstract final class AppColors {
   // ── الهوية (v1) ────────────────────────────────────────────────────────
   /// لون الأكشن الأساسي في الشاشات القديمة.
-  static const Color primary = Color(0xFF00897B);
+  static const Color primary = Color(0xFF0F7B6C);
 
   /// درجة أغمق من الأساسي — تدرّجات الهيدر.
-  static const Color primaryDark = Color(0xFF00695C);
+  static const Color primaryDark = Color(0xFF005D50);
 
   /// خلفية مختارة/شيب بلون الهوية.
   static const Color primaryLight = Color(0xFFE0F2F1);
 
   // ── الهوية (v2) ────────────────────────────────────────────────────────
-  /// تركواز حسابي — نفس لون `AppTheme.primary`.
-  static const Color brand = Color(0xFF0F7B6C);
 
   /// خلفية العنصر المحدد بلون الأكشن.
   static const Color brandSurface = Color(0xFFEDF7F4);
@@ -43,31 +41,27 @@ abstract final class AppColors {
   static const Color brandSelected = Color(0xFFF1F7F4);
 
   // ── النص (v1) ──────────────────────────────────────────────────────────
-  static const Color text = Color(0xFF1A1A1A);
+  static const Color text = Color(0xFF1A1D23);
 
-  static const Color textSecondary = Color(0xFF757575);
+  static const Color textSecondary = Color(0xFF6B7280);
 
   /// نص أغمق من الأساسي (شيت تسجيل الزيارة).
   static const Color textDark = Color(0xFF212121);
 
   // ── النص (v2) ──────────────────────────────────────────────────────────
-  static const Color ink = Color(0xFF1A1D23);
 
-  static const Color meta = Color(0xFF6B7280);
 
   // ── الأسطح والحدود (v1) ────────────────────────────────────────────────
   static const Color surface = Colors.white;
 
   static const Color surfaceGray = Color(0xFFF5F5F5);
 
-  static const Color bg = Color(0xFFFAFAFA);
+  static const Color bg = Color(0xFFF7F8FA);
 
-  static const Color border = Color(0xFFE0E0E0);
+  static const Color border = Color(0xFFE3E6EC);
 
   // ── الأسطح والحدود (v2) ────────────────────────────────────────────────
-  static const Color canvas = Color(0xFFF7F8FA);
 
-  static const Color line = Color(0xFFE3E6EC);
 
   // ── الرمادي المحايد ────────────────────────────────────────────────────
   static const Color grey = Color(0xFF444444);
@@ -87,7 +81,7 @@ abstract final class AppColors {
   static const Color receiptGreyDark = Color(0xFF666666);
 
   // ── الحالات ────────────────────────────────────────────────────────────
-  static const Color success = Color(0xFF2E7D32);
+  static const Color success = Color(0xFF0E7440);
 
   static const Color successLight = Color(0xFFE8F5E9);
 
@@ -115,12 +109,10 @@ abstract final class AppColors {
   /// تحذير أغمق في شاشة المتابعات.
   static const Color warningTextStrong = Color(0xFFB23C00);
 
-  static const Color danger = Color(0xFFC62828);
+  static const Color danger = Color(0xFFB91C1C);
 
   static const Color dangerLight = Color(0xFFFFEBEE);
 
-  /// أحمر الأكشن (إلغاء/خطأ) في شاشات v2.
-  static const Color dangerStrong = Color(0xFFB91C1C);
 
   /// خلفية سطر «وردية مقفولة».
   static const Color dangerSurface = Color(0xFFFDECEC);

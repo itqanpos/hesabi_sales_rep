@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../domain/pos_models.dart';
 import 'pos_cart_line_tile.dart';
 
-class PosCartList extends StatelessWidget {
+class PosCartList extends StatefulWidget {
   final List<PosCartLine> lines;
   /// بيرجّع الكمية اللي اتطبّقت فعلاً (مقصوصة على المتاح).
   final double Function(int index, double newQty) onQuantityChanged;
@@ -34,7 +34,39 @@ class PosCartList extends StatelessWidget {
   });
 
   @override
+  State<PosCartList> createState() => _PosCartListState();
+}
+
+class _PosCartListState extends State<PosCartList> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// السلة بتسكرول لوحدها على آخر صف لما يتضاف صنف: الصنف الجديد كان
+  /// بيتضاف تحت الشاشة (وتحت الكيبور)، فالكاشير ما كانش شايف اللي ضافه.
+  /// تعديل كمية سطر موجود مش بيعمل سكرول عشان ما يزقّش الشاشة وانت بتكتب.
+  @override
+  void didUpdateWidget(PosCartList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.lines.length > oldWidget.lines.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final List<PosCartLine> lines = widget.lines;
     if (lines.isEmpty) {
       return const Center(
         child: Column(
@@ -56,6 +88,7 @@ class PosCartList extends StatelessWidget {
       );
     }
     return ListView.separated(
+      controller: _scroll,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       itemCount: lines.length,
       separatorBuilder: (_, __) => const SizedBox.shrink(),
@@ -64,13 +97,13 @@ class PosCartList extends StatelessWidget {
         return PosCartLineTile(
           key: ValueKey(line.key),
           line: line,
-          shouldFocus: focusLineKey == line.key,
-          onFocusConsumed: onFocusConsumed,
-          onQuantityChanged: (q) => onQuantityChanged(i, q),
-          onPriceChanged: (p) => onPriceChanged(i, p),
-          onRemove: () => onRemove(i),
-          onBarcodeScanned: onBarcodeScanned,
-          scannerMode: scannerMode,
+          shouldFocus: widget.focusLineKey == line.key,
+          onFocusConsumed: widget.onFocusConsumed,
+          onQuantityChanged: (q) => widget.onQuantityChanged(i, q),
+          onPriceChanged: (p) => widget.onPriceChanged(i, p),
+          onRemove: () => widget.onRemove(i),
+          onBarcodeScanned: widget.onBarcodeScanned,
+          scannerMode: widget.scannerMode,
         );
       },
     );

@@ -2,6 +2,7 @@ import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_pos_printer_platform_image_3/flutter_pos_printer_platform_image_3.dart';
 import 'package:image/image.dart' as img;
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 
 import '../../../../core/printing/company_logo.dart';
 import '../../../pos/domain/pos_models.dart' show PaymentEntry;
@@ -13,9 +14,9 @@ import 'print_failure.dart';
 import 'receipt_raster.dart';
 
 class DirectInvoicePrinter {
-  static const _C_primary = Color(0xFF00897B);
-  static const _C_danger = Color(0xFFC62828);
-  static const _C_success = Color(0xFF2E7D32);
+  static const _C_primary = AppColors.primary;
+  static const _C_danger = AppColors.danger;
+  static const _C_success = AppColors.success;
 
   /// Print invoice via the rep's bluetooth thermal printer.
   /// Uses `settings.paperWidth` to choose 58mm or 80mm.
@@ -281,7 +282,7 @@ class _PrinterSelectSheetState extends State<_PrinterSelectSheet> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: const Color(0xFFE0E0E0),
+                color: AppColors.border,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -289,7 +290,7 @@ class _PrinterSelectSheetState extends State<_PrinterSelectSheet> {
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: Row(
                 children: [
-                  const Icon(Icons.print, color: Color(0xFF00897B)),
+                  const Icon(Icons.print, color: AppColors.primary),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
@@ -305,14 +306,14 @@ class _PrinterSelectSheetState extends State<_PrinterSelectSheet> {
                 ],
               ),
             ),
-            const Divider(height: 1, color: Color(0xFFE0E0E0)),
+            const Divider(height: 1, color: AppColors.border),
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                 itemCount: widget.printers.length,
                 separatorBuilder: (_, __) =>
-                    const Divider(height: 1, color: Color(0xFFE0E0E0)),
+                    const Divider(height: 1, color: AppColors.border),
                 itemBuilder: (_, i) {
                   final d = widget.printers[i];
                   final displayName = d.name ?? 'طابعة غير معروفة';
@@ -321,7 +322,7 @@ class _PrinterSelectSheetState extends State<_PrinterSelectSheet> {
                       d.address != null && d.address == widget.savedAddress;
                   return ListTile(
                     leading: const Icon(Icons.print_outlined,
-                        color: Color(0xFF00897B)),
+                        color: AppColors.primary),
                     title: Text(
                       displayName,
                       style: const TextStyle(fontWeight: FontWeight.w700),
@@ -333,7 +334,7 @@ class _PrinterSelectSheetState extends State<_PrinterSelectSheet> {
                     ),
                     trailing: isSaved
                         ? const Icon(Icons.check_circle,
-                            color: Color(0xFF2E7D32))
+                            color: AppColors.success)
                         : null,
                     onTap: () async {
                       if (d.address == null) return;

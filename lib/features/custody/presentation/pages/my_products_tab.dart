@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/errors/user_message.dart';
 import '../../../../core/local/snapshot_cache.dart';
@@ -12,16 +14,6 @@ import '../../../pos/presentation/pages/pos_barcode_scanner_page.dart';
 import '../providers/custody_providers.dart';
 import '../widgets/custody_snapshot_note.dart';
 import 'stock_request_page.dart';
-
-/// ألوان الصفحة زي باقي شاشات العهدة.
-abstract final class _P {
-  static const Color border = Color(0xFFE3E6EC);
-  static const Color text = Color(0xFF1A1D23);
-  static const Color textSecondary = Color(0xFF6B7280);
-  static const Color accent = Color(0xFF0F7B6C);
-  static const Color accentBg = Color(0xFFE6F5EC);
-}
-
 /// «منتجاتي» جوّه تبويب العهدة: البضاعة اللي مع المندوب دلوقتي فعلًا.
 ///
 /// الأرقام بتيجي من نفس كتالوج نقطة البيع (`get_rep_pos_catalogue`)، اللي
@@ -205,7 +197,7 @@ class _SummaryCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _P.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: <Widget>[
@@ -216,7 +208,7 @@ class _SummaryCard extends StatelessWidget {
               value: arabicCount(products.length, ArabicNoun.product),
             ),
           ),
-          Container(width: 1, height: 34, color: _P.border),
+          Container(width: 1, height: 34, color: AppColors.border),
           Expanded(
             child: _Stat(
               icon: Icons.straighten,
@@ -244,11 +236,11 @@ class _Stat extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Icon(icon, size: 14, color: _P.textSecondary),
+            Icon(icon, size: 14, color: AppColors.textSecondary),
             const SizedBox(width: 5),
             Text(
               label,
-              style: const TextStyle(fontSize: 11, color: _P.textSecondary),
+              style: const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -256,9 +248,9 @@ class _Stat extends StatelessWidget {
         Text(
           value,
           style: const TextStyle(
-            fontSize: 14,
+            fontSize: AppText.s14,
             fontWeight: FontWeight.w800,
-            color: _P.text,
+            color: AppColors.text,
           ),
         ),
       ],
@@ -297,11 +289,11 @@ class _SearchField extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _P.border),
+          borderSide: const BorderSide(color: AppColors.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _P.border),
+          borderSide: const BorderSide(color: AppColors.border),
         ),
       ),
     );
@@ -327,7 +319,7 @@ class _ProductRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _P.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: <Widget>[
@@ -340,9 +332,9 @@ class _ProductRow extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: AppText.s14,
                     fontWeight: FontWeight.w700,
-                    color: _P.text,
+                    color: AppColors.text,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -351,17 +343,17 @@ class _ProductRow extends StatelessWidget {
                     Text(
                       _money(product.defaultPrice),
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppText.s12,
                         fontWeight: FontWeight.w700,
-                        color: _P.text,
+                        color: AppColors.text,
                       ),
                     ),
                     if (product.hasMultipleUnits)
                       Text(
                         ' · ${arabicCount(product.allUnits.length, ArabicNoun.unit)}',
                         style: const TextStyle(
-                          fontSize: 11,
-                          color: _P.textSecondary,
+                          fontSize: AppText.s11,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                   ],
@@ -371,8 +363,8 @@ class _ProductRow extends StatelessWidget {
                   Text(
                     _code,
                     style: const TextStyle(
-                      fontSize: 10.5,
-                      color: _P.textSecondary,
+                      fontSize: AppText.s105,
+                      color: AppColors.textSecondary,
                       letterSpacing: 0.3,
                     ),
                   ),
@@ -404,7 +396,7 @@ class _QuantityBadge extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 58),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: _P.accentBg,
+        color: AppColors.brandAccent,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
@@ -413,17 +405,17 @@ class _QuantityBadge extends StatelessWidget {
           Text(
             _fmt(quantity),
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: AppText.s15,
               fontWeight: FontWeight.w900,
-              color: _P.accent,
+              color: AppColors.primary,
             ),
           ),
           Text(
             unitName,
             style: const TextStyle(
-              fontSize: 9.5,
+              fontSize: AppText.s95,
               fontWeight: FontWeight.w600,
-              color: _P.accent,
+              color: AppColors.primary,
             ),
           ),
         ],
@@ -449,8 +441,8 @@ class _StockRequestButton extends StatelessWidget {
           icon: const Icon(Icons.add_shopping_cart, size: 18),
           label: const Text('طلب توريد بضاعة جديدة'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: _P.accent,
-            side: const BorderSide(color: _P.accent),
+            foregroundColor: AppColors.primary,
+            side: const BorderSide(color: AppColors.primary),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -474,7 +466,7 @@ class _NoMatchState extends StatelessWidget {
         child: Text(
           'مفيش صنف بالكود أو الاسم ده: $query',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: _P.textSecondary),
+          style: const TextStyle(color: AppColors.textSecondary),
         ),
       ),
     );
@@ -506,13 +498,13 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               title,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppText.s15),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
             Text(
               message,
-              style: const TextStyle(color: _P.textSecondary),
+              style: const TextStyle(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
             if (action != null) ...<Widget>[

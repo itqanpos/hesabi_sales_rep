@@ -1,6 +1,8 @@
 // lib/features/pos/presentation/widgets/pos_section_label.dart
 
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 /// عنوان قسم في شاشة البيع: خط رفيع، نص، وأيقونة.
 ///
@@ -22,7 +24,7 @@ class PosSectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color = accent ? _C.primary : _C.textSecondary;
+    final Color color = accent ? AppColors.primary : AppColors.textSecondary;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
       child: Row(
@@ -37,7 +39,7 @@ class PosSectionLabel extends StatelessWidget {
           Text(
             text,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: AppText.s11,
               fontWeight: FontWeight.w800,
               color: color,
               letterSpacing: 0.3,
@@ -51,7 +53,3 @@ class PosSectionLabel extends StatelessWidget {
   }
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const textSecondary = Color(0xFF757575);
-}

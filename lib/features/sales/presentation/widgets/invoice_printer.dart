@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 
 import '../../../pos/domain/pos_models.dart'; // For PaymentEntry
 import '../../data/invoice_settings_repository.dart';
@@ -13,8 +14,8 @@ import '../../../../core/errors/user_message.dart';
 import '../../../../core/telemetry/telemetry.dart';
 
 class InvoicePrinter {
-  static const _C_primary = Color(0xFF00897B);
-  static const _C_danger = Color(0xFFC62828);
+  static const _C_primary = AppColors.primary;
+  static const _C_danger = AppColors.danger;
 
   static Future<void> print({
     required BuildContext context,

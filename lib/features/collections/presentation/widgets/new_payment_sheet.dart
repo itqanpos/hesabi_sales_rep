@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
 import '../../data/collections_repository.dart';
@@ -171,7 +173,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? _C.danger : _C.primary,
+        backgroundColor: isError ? AppColors.danger : AppColors.primary,
       ),
     );
   }
@@ -183,7 +185,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
         decoration: const BoxDecoration(
-          color: _C.surface,
+          color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
@@ -193,9 +195,9 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
             children: [
               _handle(),
               _title(),
-              const Divider(height: 1, color: _C.border),
+              const Divider(height: 1, color: AppColors.border),
               Flexible(child: _body()),
-              const Divider(height: 1, color: _C.border),
+              const Divider(height: 1, color: AppColors.border),
               _footer(),
             ],
           ),
@@ -209,7 +211,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
         width: 42,
         height: 4,
         decoration: BoxDecoration(
-          color: _C.border,
+          color: AppColors.border,
           borderRadius: BorderRadius.circular(4),
         ),
       );
@@ -227,7 +229,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                 _invoices = const [];
                 _amountCtrl.clear();
               }),
-              icon: const Icon(Icons.arrow_back, color: _C.text),
+              icon: const Icon(Icons.arrow_back, color: AppColors.text),
             )
           else
             const SizedBox(width: 8),
@@ -235,12 +237,12 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
             child: Text(
               'تسجيل دفعة',
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800),
+                  fontSize: AppText.s18, fontWeight: FontWeight.w800),
             ),
           ),
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.close, color: _C.textSecondary),
+            icon: const Icon(Icons.close, color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -264,7 +266,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
               hintText: 'ابحث باسم العميل أو الهاتف',
               prefixIcon: const Icon(Icons.search),
               filled: true,
-              fillColor: _C.surfaceGray,
+              fillColor: AppColors.surfaceGray,
               contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12, vertical: 12),
               border: OutlineInputBorder(
@@ -278,14 +280,14 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
         if (_loadingCustomers)
           const Padding(
             padding: EdgeInsets.all(24),
-            child: CircularProgressIndicator(color: _C.primary),
+            child: CircularProgressIndicator(color: AppColors.primary),
           )
         else if (_customersError != null)
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
               _customersError!,
-              style: const TextStyle(color: _C.danger),
+              style: const TextStyle(color: AppColors.danger),
             ),
           )
         else if (_customers.isEmpty)
@@ -293,7 +295,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
             padding: EdgeInsets.all(24),
             child: Text(
               'لا يوجد عملاء',
-              style: TextStyle(color: _C.textSecondary),
+              style: TextStyle(color: AppColors.textSecondary),
             ),
           )
         else
@@ -318,7 +320,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                     _fmt(c.balance),
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      color: c.balance > 0 ? _C.danger : _C.success,
+                      color: c.balance > 0 ? AppColors.danger : AppColors.success,
                     ),
                   ),
                 );
@@ -357,7 +359,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
               hintText: '0.00',
               suffixText: 'ج.م',
               filled: true,
-              fillColor: _C.surfaceGray,
+              fillColor: AppColors.surfaceGray,
               contentPadding: const EdgeInsets.symmetric(
                   horizontal: 14, vertical: 14),
               border: OutlineInputBorder(
@@ -394,14 +396,14 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _C.primaryLight,
+        color: AppColors.primaryLight,
         borderRadius: BorderRadius.circular(14),
         border:
-            Border.all(color: _C.primary.withOpacity(0.35)),
+            Border.all(color: AppColors.primary.withOpacity(0.35)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.person, color: _C.primaryDark),
+          const Icon(Icons.person, color: AppColors.primaryDark),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -410,13 +412,13 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                 Text(
                   c.name,
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w800),
+                      fontSize: AppText.s15, fontWeight: FontWeight.w800),
                 ),
                 if (c.phone != null)
                   Text(
                     c.phone!,
                     style: const TextStyle(
-                        fontSize: 12, color: _C.textSecondary),
+                        fontSize: AppText.s12, color: AppColors.textSecondary),
                   ),
               ],
             ),
@@ -427,14 +429,14 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
               const Text(
                 'الرصيد المستحق',
                 style: TextStyle(
-                    fontSize: 11, color: _C.textSecondary),
+                    fontSize: AppText.s11, color: AppColors.textSecondary),
               ),
               Text(
                 _fmt(c.balance),
                 style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: AppText.s15,
                     fontWeight: FontWeight.w800,
-                    color: _C.danger),
+                    color: AppColors.danger),
               ),
             ],
           ),
@@ -452,7 +454,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
             width: 22,
             height: 22,
             child: CircularProgressIndicator(
-                strokeWidth: 2, color: _C.primary),
+                strokeWidth: 2, color: AppColors.primary),
           ),
         ),
       );
@@ -461,12 +463,12 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: _C.surfaceGray,
+          color: AppColors.surfaceGray,
           borderRadius: BorderRadius.circular(12),
         ),
         child: const Text(
           'لا توجد فواتير سابقة',
-          style: TextStyle(fontSize: 13, color: _C.textSecondary),
+          style: TextStyle(fontSize: AppText.s13, color: AppColors.textSecondary),
         ),
       );
     }
@@ -480,7 +482,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _C.border),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               children: [
@@ -491,14 +493,14 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                       Text(
                         '#${inv.invoiceNumber}',
                         style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: AppText.s13,
                             fontWeight: FontWeight.w700),
                       ),
                       Text(
                         _fmtDate(inv.saleDate),
                         style: const TextStyle(
-                            fontSize: 11,
-                            color: _C.textSecondary),
+                            fontSize: AppText.s11,
+                            color: AppColors.textSecondary),
                       ),
                     ],
                   ),
@@ -509,16 +511,16 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                     Text(
                       _fmt(inv.total),
                       style: const TextStyle(
-                          fontSize: 14,
+                          fontSize: AppText.s14,
                           fontWeight: FontWeight.w800,
-                          color: _C.text),
+                          color: AppColors.text),
                     ),
                     if (!inv.fullyPaidAtSale)
                       Text(
                         'مدفوع مقدم: ${_fmt(inv.paidAtSale)}',
                         style: const TextStyle(
-                            fontSize: 10,
-                            color: _C.textSecondary),
+                            fontSize: AppText.s10,
+                            color: AppColors.textSecondary),
                       ),
                   ],
                 ),
@@ -531,7 +533,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
             child: Text(
               '+ ${_invoices.length - 5} فاتورة أخرى',
               style: const TextStyle(
-                  fontSize: 12, color: _C.textSecondary),
+                  fontSize: AppText.s12, color: AppColors.textSecondary),
             ),
           ),
       ],
@@ -548,14 +550,14 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
           label: Text(methodLabelOf(m)),
           selected: selected,
           onSelected: (_) => setState(() => _method = m),
-          selectedColor: _C.primaryLight,
+          selectedColor: AppColors.primaryLight,
           labelStyle: TextStyle(
-            color: selected ? _C.primaryDark : _C.text,
+            color: selected ? AppColors.primaryDark : AppColors.text,
             fontWeight:
                 selected ? FontWeight.w700 : FontWeight.w500,
           ),
           side: BorderSide(
-              color: selected ? _C.primary : _C.border),
+              color: selected ? AppColors.primary : AppColors.border),
           backgroundColor: Colors.white,
         );
       }).toList(),
@@ -572,7 +574,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
           onPressed:
               (_selectedCustomer == null || _saving) ? null : _save,
           style: ElevatedButton.styleFrom(
-            backgroundColor: _C.primary,
+            backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(28),
@@ -591,7 +593,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                       ? 'اختر عميلاً'
                       : 'حفظ الدفعة',
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w800),
+                      fontSize: AppText.s15, fontWeight: FontWeight.w800),
                 ),
         ),
       ),
@@ -601,13 +603,13 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
   Widget _label(String text) => Text(
         text,
         style: const TextStyle(
-            fontSize: 13, fontWeight: FontWeight.w700),
+            fontSize: AppText.s13, fontWeight: FontWeight.w700),
       );
 
   InputDecoration _inputDec(String hint) => InputDecoration(
         hintText: hint,
         filled: true,
-        fillColor: _C.surfaceGray,
+        fillColor: AppColors.surfaceGray,
         contentPadding: const EdgeInsets.symmetric(
             horizontal: 14, vertical: 12),
         border: OutlineInputBorder(
@@ -627,15 +629,3 @@ String _fmt(double v) {
 String _fmtDate(DateTime d) =>
     DateFormat('yyyy/MM/dd', 'en').format(d);
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const danger = Color(0xFFC62828);
-  static const surface = Colors.white;
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-}

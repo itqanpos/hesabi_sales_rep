@@ -1,15 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 import '../../data/customers_repository.dart';
 import '../../../../core/errors/user_message.dart';
-
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const danger = Color(0xFFC62828);
-  static const surface = Colors.white;
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const textSecondary = Color(0xFF757575);
-}
 
 class AddCustomerSheet extends StatefulWidget {
   final String companyId;
@@ -44,7 +37,7 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('يرجى إدخال اسم العميل'),
-            backgroundColor: _C.danger),
+            backgroundColor: AppColors.danger),
       );
       return;
     }
@@ -63,7 +56,7 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('فشل الحفظ: ${userMessage(e)}'), backgroundColor: _C.danger),
+        SnackBar(content: Text('فشل الحفظ: ${userMessage(e)}'), backgroundColor: AppColors.danger),
       );
     }
   }
@@ -75,7 +68,7 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
         decoration: const BoxDecoration(
-          color: _C.surface,
+          color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
@@ -88,7 +81,7 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                    color: _C.border,
+                    color: AppColors.border,
                     borderRadius: BorderRadius.circular(4)),
               ),
               Padding(
@@ -97,16 +90,16 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
                   children: [
                     const Text('إضافة عميل جديد',
                         style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w800)),
+                            fontSize: AppText.s18, fontWeight: FontWeight.w800)),
                     const Spacer(),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close, color: _C.textSecondary),
+                      icon: const Icon(Icons.close, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1, color: _C.border),
+              const Divider(height: 1, color: AppColors.border),
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -135,7 +128,7 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
                       child: ElevatedButton(
                         onPressed: _saving ? null : _save,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _C.primary,
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(28)),
@@ -148,7 +141,7 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
                                     strokeWidth: 2, color: Colors.white))
                             : const Text('حفظ العميل',
                                 style: TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w800)),
+                                    fontSize: AppText.s16, fontWeight: FontWeight.w800)),
                       ),
                     ),
                   ],
@@ -164,7 +157,7 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
   InputDecoration _inputDec(String hint) => InputDecoration(
         hintText: hint,
         filled: true,
-        fillColor: _C.surfaceGray,
+        fillColor: AppColors.surfaceGray,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(

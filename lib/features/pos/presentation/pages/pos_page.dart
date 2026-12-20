@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 import '../../../../core/network/offline_queue.dart';
 import '../../../../core/network/operation_processor.dart';
 import '../../../../core/time/company_time.dart';
@@ -531,7 +533,7 @@ class _PosPageState extends State<PosPage> {
                   onPressed: () => Navigator.pop(ctx, false),
                   child: const Text('تراجع')),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: _C.danger),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text('حذف'),
               ),
@@ -564,7 +566,7 @@ class _PosPageState extends State<PosPage> {
               onPressed: () => Navigator.pop(ctx),
               child: const Text('تراجع')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: _C.danger),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () {
               _cart.clear();
               Navigator.pop(ctx);
@@ -700,7 +702,7 @@ class _PosPageState extends State<PosPage> {
         title: Row(
           children: [
             Icon(isPending ? Icons.cloud_off : Icons.check_circle,
-                color: isPending ? _C.warning : _C.success, size: 28),
+                color: isPending ? AppColors.warning : AppColors.success, size: 28),
             SizedBox(width: 8),
             Flexible(
                 child: Text(isPending ? 'اتحفظت على الجهاز' : 'تم البيع بنجاح')),
@@ -721,9 +723,9 @@ class _PosPageState extends State<PosPage> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: _C.danger.withAlpha(20),
+                  color: AppColors.danger.withAlpha(20),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: _C.danger),
+                  border: Border.all(color: AppColors.danger),
                 ),
                 child: Text(
                   pendingError == null
@@ -734,8 +736,8 @@ class _PosPageState extends State<PosPage> {
                           'زيادة لسه مش متسجلة على حساب العميل. آخر رفض من السيرفر: '
                           '$pendingError',
                   style: const TextStyle(
-                    color: _C.danger,
-                    fontSize: 12,
+                    color: AppColors.danger,
+                    fontSize: AppText.s12,
                     height: 1.5,
                   ),
                 ),
@@ -757,8 +759,8 @@ class _PosPageState extends State<PosPage> {
               label: const Text('مشاركة الفاتورة'),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 48),
-                foregroundColor: _C.primary,
-                side: const BorderSide(color: _C.primary, width: 1.4),
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.primary, width: 1.4),
               ),
             ),
           ],
@@ -1214,7 +1216,7 @@ class _PosPageState extends State<PosPage> {
     if (_loading) {
       return const Scaffold(
         body: Center(
-            child: CircularProgressIndicator(color: _C.primary)),
+            child: CircularProgressIndicator(color: AppColors.primary)),
       );
     }
     if (_error != null) {
@@ -1227,7 +1229,7 @@ class _PosPageState extends State<PosPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(Icons.error_outline,
-                    color: _C.danger, size: 48),
+                    color: AppColors.danger, size: 48),
                 const SizedBox(height: 12),
                 Text(_error!, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
@@ -1244,13 +1246,13 @@ class _PosPageState extends State<PosPage> {
     final isSearching = _searchQuery.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: _C.bg,
+      backgroundColor: AppColors.bg,
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        iconTheme: const IconThemeData(color: _C.text),
+        iconTheme: const IconThemeData(color: AppColors.text),
         titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -1259,15 +1261,15 @@ class _PosPageState extends State<PosPage> {
             const Text(
               'نقطة البيع',
               style: TextStyle(
-                  fontSize: 17,
+                  fontSize: AppText.s17,
                   fontWeight: FontWeight.w700,
-                  color: _C.text),
+                  color: AppColors.text),
             ),
             if (widget.branchName != null && widget.branchName!.isNotEmpty)
               Text(
                 widget.branchName!,
                 style: const TextStyle(
-                    fontSize: 11, color: _C.textSecondary),
+                    fontSize: AppText.s11, color: AppColors.textSecondary),
               ),
           ],
         ),
@@ -1280,7 +1282,7 @@ class _PosPageState extends State<PosPage> {
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: _C.border),
+          child: Container(height: 1, color: AppColors.border),
         ),
       ),
       body: PosKeyboardDismissArea(
@@ -1426,11 +1428,11 @@ class _PosPageState extends State<PosPage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            const Icon(Icons.search, size: 16, color: _C.textSecondary),
+            const Icon(Icons.search, size: 16, color: AppColors.textSecondary),
             const SizedBox(width: 8),
             Text(
               '$_catalogueTitle هتظهر هنا لما تبحث',
-              style: const TextStyle(fontSize: 12.5, color: _C.textSecondary),
+              style: const TextStyle(fontSize: AppText.s125, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -1446,7 +1448,7 @@ class _PosPageState extends State<PosPage> {
   Widget _thinDivider() => Container(
         height: 1,
         margin: const EdgeInsets.symmetric(vertical: 4),
-        color: _C.border.withOpacity(0.5),
+        color: AppColors.border.withOpacity(0.5),
       );
 }
 
@@ -1504,14 +1506,14 @@ class CustomerPickerSheetState extends State<CustomerPickerSheet> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                  color: _C.border,
+                  color: AppColors.border,
                   borderRadius: BorderRadius.circular(2)),
             ),
             const Padding(
               padding: EdgeInsets.all(16),
               child: Text('اختيار عميل',
                   style: TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w800)),
+                      fontSize: AppText.s17, fontWeight: FontWeight.w800)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -1530,7 +1532,7 @@ class CustomerPickerSheetState extends State<CustomerPickerSheet> {
               child: _filtered.isEmpty
                   ? const Center(
                       child: Text('لا يوجد عملاء',
-                          style: TextStyle(color: _C.textSecondary)))
+                          style: TextStyle(color: AppColors.textSecondary)))
                   : ListView.separated(
                       itemCount: _filtered.length,
                       separatorBuilder: (_, __) => const Divider(height: 1),
@@ -1544,7 +1546,7 @@ class CustomerPickerSheetState extends State<CustomerPickerSheet> {
                               c.phone != null ? Text(c.phone!) : null,
                           trailing: CustomerBalanceLabel(
                             balance: c.balance,
-                            fontSize: 14,
+                            fontSize: AppText.s14,
                           ),
                           onTap: () => Navigator.pop(context, c),
                         );
@@ -1558,13 +1560,3 @@ class CustomerPickerSheetState extends State<CustomerPickerSheet> {
   }
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const success = Color(0xFF2E7D32);
-  static const danger = Color(0xFFC62828);
-  static const warning = Color(0xFFE65100);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-  static const bg = Color(0xFFFAFAFA);
-}

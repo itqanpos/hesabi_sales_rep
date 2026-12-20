@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 class PosScreen extends StatefulWidget {
   final String companyId;
@@ -168,7 +169,7 @@ class _PosScreenState extends State<PosScreen> {
                     children: [
                       Text(_hasCustomer ? _selectedCustomer!['name'] : 'عميل نقدي', style: const TextStyle(fontWeight: FontWeight.bold)),
                       if (_hasCustomer && _customerBalance != 0)
-                        Text('الرصيد: ${_customerBalance.toStringAsFixed(2)} ج.م', style: const TextStyle(color: Colors.red, fontSize: 12)),
+                        Text('الرصيد: ${_customerBalance.toStringAsFixed(2)} ج.م', style: const TextStyle(color: Colors.red, fontSize: AppText.s12)),
                     ],
                   ),
                 ),
@@ -240,9 +241,9 @@ class _PosScreenState extends State<PosScreen> {
               children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(p['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(unitName, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text(unitName, style: const TextStyle(fontSize: AppText.s12, color: Colors.grey)),
                 ])),
-                Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)), child: Text(lbl, style: TextStyle(fontSize: 10, color: fg))),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)), child: Text(lbl, style: TextStyle(fontSize: AppText.s10, color: fg))),
                 const SizedBox(width: 8),
                 Text('${price.toStringAsFixed(2)} ج.م', style: const TextStyle(fontWeight: FontWeight.bold)),
               ],
@@ -256,7 +257,7 @@ class _PosScreenState extends State<PosScreen> {
   Widget _buildCartList() {
     if (_cart.isEmpty) return const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Icon(Icons.shopping_cart_outlined, size: 64, color: Colors.grey), SizedBox(height: 16),
-      Text('السلة فارغة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.grey)),
+      Text('السلة فارغة', style: TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.bold, color: Colors.grey)),
     ]));
     return ListView.separated(
       itemCount: _cart.length, separatorBuilder: (_, __) => const Divider(height: 1),
@@ -281,7 +282,7 @@ class _PosScreenState extends State<PosScreen> {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('المجموع:'), Text('${_subtotal.toStringAsFixed(2)} ج.م')]),
         const SizedBox(height: 4),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('الإجمالي:'), Text('${_total.toStringAsFixed(2)} ج.م', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18))]),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('الإجمالي:'), Text('${_total.toStringAsFixed(2)} ج.م', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppText.s18))]),
         const SizedBox(height: 12),
         SizedBox(width: double.infinity, height: 50, child: FilledButton.icon(
           onPressed: () async {
@@ -291,7 +292,7 @@ class _PosScreenState extends State<PosScreen> {
             );
             if (ok == true) { setState(() { _cart.clear(); _discount = 0; _selectedCustomer = null; }); _loadData(); }
           },
-          icon: const Icon(Icons.payment), label: const Text('الدفع', style: TextStyle(fontSize: 18)),
+          icon: const Icon(Icons.payment), label: const Text('الدفع', style: TextStyle(fontSize: AppText.s18)),
         )),
       ]),
     );
@@ -324,7 +325,7 @@ class _UnitSelectorSheetState extends State<_UnitSelectorSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 16, right: 16, top: 16),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(widget.product['name'], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        Text(widget.product['name'], style: const TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(value: _selectedUnitId, decoration: const InputDecoration(labelText: 'الوحدة', border: OutlineInputBorder()),
           items: units.map<DropdownMenuItem<String>>((u) {
@@ -367,7 +368,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
     final f = widget.customers.where((c) => (c['name'] ?? '').toString().contains(_q)).toList();
     return Container(padding: const EdgeInsets.all(16), height: MediaQuery.of(context).size.height * 0.7,
       child: Column(children: [
-        const Text('اختيار العميل', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const Text('اختيار العميل', style: TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
         TextField(decoration: const InputDecoration(hintText: 'بحث...', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: (v) => setState(() => _q = v)),
         const SizedBox(height: 8),
@@ -409,9 +410,9 @@ class _PaymentSheetState extends State<_PaymentSheet> {
   @override Widget build(BuildContext context) {
     return Padding(padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('إتمام الدفع', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const Text('إتمام الدفع', style: TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
-        Text('الإجمالي: ${widget.total.toStringAsFixed(2)} ج.م', style: const TextStyle(fontSize: 16)),
+        Text('الإجمالي: ${widget.total.toStringAsFixed(2)} ج.م', style: const TextStyle(fontSize: AppText.s16)),
         const SizedBox(height: 12),
         SegmentedButton<String>(segments: const [ButtonSegment(value: 'cash', label: Text('نقدي')), ButtonSegment(value: 'credit', label: Text('آجل'))],
           selected: {_method}, onSelectionChanged: (s) => setState(() => _method = s.first)),

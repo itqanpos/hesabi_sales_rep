@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/errors/user_message.dart';
 import '../../../../core/local/presentation/offline_note.dart';
@@ -116,7 +118,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? _C.danger : _C.primary,
+        backgroundColor: isError ? AppColors.danger : AppColors.primary,
       ),
     );
   }
@@ -134,7 +136,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
     return Directionality(
       textDirection: ui.TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: _C.bg,
+        backgroundColor: AppColors.bg,
         body: Column(
           children: <Widget>[
             Container(
@@ -143,7 +145,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
                   16, MediaQuery.of(context).padding.top + 12, 16, 18),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: <Color>[_C.purple, Color(0xFF4A148C)],
+                  colors: <Color>[AppColors.purple, AppColors.purpleDark],
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
                 ),
@@ -160,7 +162,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
                       const Text('المتابعة',
                           style: TextStyle(
                               color: Colors.white,
-                              fontSize: 19,
+                              fontSize: AppText.s19,
                               fontWeight: FontWeight.w700)),
                     ],
                   ),
@@ -189,7 +191,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
                           'عملاء «خطة النهاردة» مش محسوبين هنا — تابعهم من تاب '
                           'الخطة. الصفحة دي للحاجات اللي برة الخطة أو اللي فايتة.',
                           style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: AppText.s105,
                               color: Colors.white.withOpacity(0.85),
                               height: 1.6),
                         ),
@@ -211,7 +213,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
     required List<VisitFollowup> missed,
   }) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: _C.primary));
+      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
     }
     if (_error != null) {
       return Center(
@@ -220,12 +222,12 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(Icons.error_outline, size: 48, color: _C.danger),
+              const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
               const SizedBox(height: 12),
               Text(_error!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      color: _C.textSecondary, fontSize: 13)),
+                      color: AppColors.textSecondary, fontSize: AppText.s13)),
               const SizedBox(height: 12),
               ElevatedButton(onPressed: _load, child: const Text('إعادة المحاولة')),
             ],
@@ -240,17 +242,17 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(Icons.check_circle_outline, size: 56, color: _C.success),
+              Icon(Icons.check_circle_outline, size: 56, color: AppColors.success),
               SizedBox(height: 12),
               Text('مفيش حاجة محتاجة متابعة',
                   style: TextStyle(
-                      color: _C.text, fontSize: 14, fontWeight: FontWeight.w800)),
+                      color: AppColors.text, fontSize: AppText.s14, fontWeight: FontWeight.w800)),
               SizedBox(height: 6),
               Text(
                   'مفيش حاجة برة خطة النهاردة محتاجة متابعة. لو فيه عملاء على '
                   'خطة النهاردة لسه ما اتزاروش، هتلاقيهم في تاب «خطة النهاردة».',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: _C.textSecondary, fontSize: 11)),
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: AppText.s11)),
             ],
           ),
         ),
@@ -258,7 +260,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
     }
 
     return RefreshIndicator(
-      color: _C.primary,
+      color: AppColors.primary,
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
@@ -283,7 +285,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
           const Text(
             'القاعدة: أي عميل عليه رصيد وما اتزارش من 7 أيام، أو زيارة خطتها '
             'وعدّت، بيظهر هنا لوحده.',
-            style: TextStyle(fontSize: 10, color: _C.textSecondary, height: 1.6),
+            style: TextStyle(fontSize: AppText.s10, color: AppColors.textSecondary, height: 1.6),
           ),
         ],
       ),
@@ -305,16 +307,16 @@ class _SectionTitle extends StatelessWidget {
           Expanded(
             child: Text(text,
                 style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppText.s115,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF444444))),
+                    color: AppColors.grey)),
           ),
           if (trailing != null)
             Text(trailing!,
                 style: const TextStyle(
-                    fontSize: 10.5,
+                    fontSize: AppText.s105,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF6A1B9A))),
+                    color: AppColors.purple)),
         ],
       ),
     );
@@ -334,7 +336,7 @@ class _DueTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: <Widget>[
@@ -342,7 +344,7 @@ class _DueTile extends StatelessWidget {
             width: 33,
             height: 33,
             decoration: BoxDecoration(
-              color: _C.danger.withOpacity(0.08),
+              color: AppColors.danger.withOpacity(0.08),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Center(
@@ -351,9 +353,9 @@ class _DueTile extends StatelessWidget {
                     ? '؟'
                     : item.customerName.trim().substring(0, 1),
                 style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: AppText.s13,
                     fontWeight: FontWeight.w800,
-                    color: _C.danger),
+                    color: AppColors.danger),
               ),
             ),
           ),
@@ -366,7 +368,7 @@ class _DueTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w800)),
+                        fontSize: AppText.s125, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
                 Text(
                   item.balance > 0
@@ -375,8 +377,8 @@ class _DueTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10,
-                    color: item.balance > 0 ? _C.danger : _C.textSecondary,
+                    fontSize: AppText.s10,
+                    color: item.balance > 0 ? AppColors.danger : AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -388,13 +390,13 @@ class _DueTile extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: _C.purple,
+                color: AppColors.purple,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Text('ضيف للخطة',
                   style: TextStyle(
                       color: Colors.white,
-                      fontSize: 10.5,
+                      fontSize: AppText.s105,
                       fontWeight: FontWeight.w800)),
             ),
           ),
@@ -425,7 +427,7 @@ class _MissedTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -436,7 +438,7 @@ class _MissedTile extends StatelessWidget {
                 width: 33,
                 height: 33,
                 decoration: BoxDecoration(
-                  color: _C.warning.withOpacity(0.1),
+                  color: AppColors.warning.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Center(
@@ -445,9 +447,9 @@ class _MissedTile extends StatelessWidget {
                         ? '؟'
                         : item.customerName.trim().substring(0, 1),
                     style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: AppText.s13,
                         fontWeight: FontWeight.w800,
-                        color: _C.warning),
+                        color: AppColors.warning),
                   ),
                 ),
               ),
@@ -460,25 +462,25 @@ class _MissedTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 12.5, fontWeight: FontWeight.w800)),
+                            fontSize: AppText.s125, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 2),
                     Text(date,
                         style: const TextStyle(
-                            fontSize: 10, color: _C.textSecondary)),
+                            fontSize: AppText.s10, color: AppColors.textSecondary)),
                   ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3E0),
+                  color: AppColors.warningLight,
                   borderRadius: BorderRadius.circular(7),
                 ),
                 child: const Text('فاتت',
                     style: TextStyle(
-                        fontSize: 10,
+                        fontSize: AppText.s10,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFFB23C00))),
+                        color: AppColors.warningTextStrong)),
               ),
             ],
           ),
@@ -491,16 +493,16 @@ class _MissedTile extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 7),
                     decoration: BoxDecoration(
-                      color: _C.primaryLight,
+                      color: AppColors.primaryLight,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: _C.primary),
+                      border: Border.all(color: AppColors.primary),
                     ),
                     child: const Center(
                       child: Text('انقلها للنهاردة',
                           style: TextStyle(
-                              fontSize: 11,
+                              fontSize: AppText.s11,
                               fontWeight: FontWeight.w800,
-                              color: _C.primaryDark)),
+                              color: AppColors.primaryDark)),
                     ),
                   ),
                 ),
@@ -512,16 +514,16 @@ class _MissedTile extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 7),
                     decoration: BoxDecoration(
-                      color: _C.surfaceGray,
+                      color: AppColors.surfaceGray,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: _C.border),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: const Center(
                       child: Text('إلغاء',
                           style: TextStyle(
-                              fontSize: 11,
+                              fontSize: AppText.s11,
                               fontWeight: FontWeight.w800,
-                              color: _C.textSecondary)),
+                              color: AppColors.textSecondary)),
                     ),
                   ),
                 ),
@@ -553,12 +555,12 @@ class _Stat extends StatelessWidget {
           children: <Widget>[
             Text(label,
                 style: TextStyle(
-                    fontSize: 9.5, color: Colors.white.withOpacity(0.78))),
+                    fontSize: AppText.s95, color: Colors.white.withOpacity(0.78))),
             const SizedBox(height: 1),
             Text(value,
                 style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 15,
+                    fontSize: AppText.s15,
                     fontWeight: FontWeight.w800)),
           ],
         ),
@@ -567,17 +569,3 @@ class _Stat extends StatelessWidget {
   }
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const warning = Color(0xFFE65100);
-  static const danger = Color(0xFFC62828);
-  static const purple = Color(0xFF6A1B9A);
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-  static const bg = Color(0xFFFAFAFA);
-}

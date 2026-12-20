@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../data/visits_repository.dart';
 import '../../domain/visit_models.dart';
@@ -99,7 +101,7 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: const Color(0xFFE0E0E0),
+                color: AppColors.border,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -109,16 +111,16 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
                 children: <Widget>[
                   Text(widget.title,
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w800)),
+                          fontSize: AppText.s16, fontWeight: FontWeight.w800)),
                   const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: Color(0xFF757575)),
+                    icon: const Icon(Icons.close, color: AppColors.textSecondary),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1, color: Color(0xFFE0E0E0)),
+            const Divider(height: 1, color: AppColors.border),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: TextField(
@@ -128,7 +130,7 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
                   hintText: 'ابحث بالاسم أو الهاتف',
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
-                  fillColor: const Color(0xFFF5F5F5),
+                  fillColor: AppColors.surfaceGray,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   border: OutlineInputBorder(
@@ -142,11 +144,11 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
               child: _loading
                   ? const Center(
                       child:
-                          CircularProgressIndicator(color: Color(0xFF00897B)))
+                          CircularProgressIndicator(color: AppColors.primary))
                   : _list.isEmpty
                       ? const Center(
                           child: Text('لا يوجد عملاء',
-                              style: TextStyle(color: Color(0xFF757575))))
+                              style: TextStyle(color: AppColors.textSecondary)))
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                           itemCount: _list.length,
@@ -171,8 +173,8 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
                                           style: TextStyle(
                                               fontWeight: FontWeight.w700,
                                               color: planned
-                                                  ? const Color(0xFF9E9E9E)
-                                                  : const Color(0xFF212121))),
+                                                  ? AppColors.hint
+                                                  : AppColors.textDark)),
                                     ),
                                     if (planned) ...<Widget>[
                                       const SizedBox(width: 6),
@@ -180,16 +182,16 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 6, vertical: 1),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFE0F2F1),
+                                          color: AppColors.primaryLight,
                                           borderRadius:
                                               BorderRadius.circular(6),
                                         ),
                                         child: const Text(
                                           'في الخطة',
                                           style: TextStyle(
-                                              fontSize: 9.5,
+                                              fontSize: AppText.s95,
                                               fontWeight: FontWeight.w800,
-                                              color: Color(0xFF00695C)),
+                                              color: AppColors.primaryDark),
                                         ),
                                       ),
                                     ],
@@ -199,12 +201,12 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
                                     c.phone != null ? Text(c.phone!) : null,
                                 trailing: planned
                                     ? const Icon(Icons.check_circle,
-                                        size: 18, color: Color(0xFF00897B))
+                                        size: 18, color: AppColors.primary)
                                     : c.balance > 0
                                         ? Text(
                                             '${formatVisitMoney(c.balance)} ج',
                                             style: const TextStyle(
-                                                color: Color(0xFFC62828),
+                                                color: AppColors.danger,
                                                 fontWeight: FontWeight.w700),
                                           )
                                         : null,

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../domain/pos_models.dart';
 import 'pos_cart_line_tile.dart';
@@ -73,16 +75,16 @@ class _PosCartListState extends State<PosCartList> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.shopping_cart_outlined,
-                size: 56, color: Color(0xFFBDBDBD)),
+                size: 56, color: AppColors.disabled),
             SizedBox(height: 10),
             Text('السلة فارغة',
                 style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppText.s14,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF757575))),
+                    color: AppColors.textSecondary)),
             SizedBox(height: 4),
             Text('ابحث عن منتج أو امسح الباركود لإضافته.',
-                style: TextStyle(fontSize: 11, color: Color(0xFF757575))),
+                style: TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary)),
           ],
         ),
       );

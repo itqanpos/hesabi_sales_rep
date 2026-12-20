@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../state/pos_cart_state.dart';
 
@@ -68,7 +70,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: const Border(
-          top: BorderSide(color: _C.border, width: 1),
+          top: BorderSide(color: AppColors.border, width: 1),
         ),
         boxShadow: [
           BoxShadow(
@@ -93,20 +95,20 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
               Row(
                 children: [
                   const Icon(Icons.shopping_bag_outlined,
-                      size: 16, color: _C.textSecondary),
+                      size: 16, color: AppColors.textSecondary),
                   const SizedBox(width: 4),
                   Text(
                     'الأصناف: ${widget.cart.lineCount}',
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: AppText.s12,
                       fontWeight: FontWeight.w600,
-                      color: _C.textSecondary,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                   const Spacer(),
                   const Text('الخصم',
                       style: TextStyle(
-                          fontSize: 12, color: _C.textSecondary)),
+                          fontSize: AppText.s12, color: AppColors.textSecondary)),
                   const SizedBox(width: 6),
                   SizedBox(
                     width: 70,
@@ -121,7 +123,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                         FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                       ],
                       style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700),
+                          fontSize: AppText.s13, fontWeight: FontWeight.w700),
                       decoration: InputDecoration(
                         hintText: '0',
                         isDense: true,
@@ -129,11 +131,11 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                             const EdgeInsets.symmetric(vertical: 6),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: _C.border),
+                          borderSide: const BorderSide(color: AppColors.border),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: _C.border),
+                          borderSide: const BorderSide(color: AppColors.border),
                         ),
                       ),
                     ),
@@ -141,7 +143,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                   const SizedBox(width: 4),
                   const Text('ج.م',
                       style: TextStyle(
-                          fontSize: 12, color: _C.textSecondary)),
+                          fontSize: AppText.s12, color: AppColors.textSecondary)),
                 ],
               ),
               const SizedBox(height: 8),
@@ -153,18 +155,18 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                   const Text(
                     'الصافي',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: AppText.s15,
                       fontWeight: FontWeight.w700,
-                      color: _C.text,
+                      color: AppColors.text,
                     ),
                   ),
                   const Spacer(),
                   Text(
                     '${widget.cart.total.toStringAsFixed(2)} ج.م',
                     style: const TextStyle(
-                      fontSize: 26,
+                      fontSize: AppText.s26,
                       fontWeight: FontWeight.w900,
-                      color: _C.primary,
+                      color: AppColors.primary,
                       height: 1,
                     ),
                   ),
@@ -184,12 +186,12 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                         icon: const Icon(Icons.delete_outline, size: 18),
                         label: const Text('إلغاء',
                             style: TextStyle(
-                                fontSize: 14,
+                                fontSize: AppText.s14,
                                 fontWeight: FontWeight.w700)),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: _C.textSecondary,
+                          foregroundColor: AppColors.textSecondary,
                           side: BorderSide(
-                            color: isEmpty ? _C.border : _C.textSecondary,
+                            color: isEmpty ? AppColors.border : AppColors.textSecondary,
                             width: 1.2,
                           ),
                           shape: RoundedRectangleBorder(
@@ -209,13 +211,13 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                         icon: const Icon(Icons.check_circle_outline, size: 20),
                         label: const Text('دفع',
                             style: TextStyle(
-                                fontSize: 15,
+                                fontSize: AppText.s15,
                                 fontWeight: FontWeight.w800)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _C.primary,
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
-                          disabledBackgroundColor: _C.border,
-                          disabledForegroundColor: _C.textSecondary,
+                          disabledBackgroundColor: AppColors.border,
+                          disabledForegroundColor: AppColors.textSecondary,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(23),
@@ -234,9 +236,3 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
   }
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-}

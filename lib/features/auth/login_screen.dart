@@ -5,20 +5,10 @@ import '../../core/version/app_version_text.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 import '../../core/errors/user_message.dart';
 import '../../core/security/login_failure_log.dart';
-
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const danger = Color(0xFFC62828);
-  static const dangerLight = Color(0xFFFFEBEE);
-  static const surface = Colors.white;
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-}
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -88,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _C.primary,
+      backgroundColor: AppColors.primary,
       body: Stack(
         children: [
           // ─── الخلفية العلوية (تدرج أخضر) ───
@@ -96,7 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
             height: MediaQuery.of(context).size.height * 0.45,
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [_C.primary, _C.primaryDark],
+                colors: [AppColors.primary, AppColors.primaryDark],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               ),
@@ -126,7 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       // The build this phone is running, read from the platform.
                       AppVersionText(
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppText.s12,
                           color: Colors.white.withOpacity(0.7),
                         ),
                       ),
@@ -171,7 +161,7 @@ class _LoginScreenState extends State<LoginScreen> {
               errorBuilder: (_, __, ___) => const Icon(
                 Icons.point_of_sale,
                 size: 60,
-                color: _C.primary,
+                color: AppColors.primary,
               ),
             ),
           ),
@@ -182,7 +172,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const Text(
           'حسابي - المندوب',
           style: TextStyle(
-            fontSize: 26,
+            fontSize: AppText.s26,
             fontWeight: FontWeight.w800,
             color: Colors.white,
             letterSpacing: 1.2,
@@ -192,7 +182,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Text(
           'تطبيق إدارة المبيعات والتحصيلات',
           style: TextStyle(
-            fontSize: 13,
+            fontSize: AppText.s13,
             color: Colors.white.withOpacity(0.85),
           ),
         ),
@@ -207,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: _C.surface,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
@@ -224,15 +214,15 @@ class _LoginScreenState extends State<LoginScreen> {
           const Text(
             'تسجيل الدخول',
             style: TextStyle(
-              fontSize: 20,
+              fontSize: AppText.s20,
               fontWeight: FontWeight.w800,
-              color: _C.text,
+              color: AppColors.text,
             ),
           ),
           const SizedBox(height: 6),
           const Text(
             'سجّل بالإيميل أو كود الموظف للمتابعة',
-            style: TextStyle(fontSize: 13, color: _C.textSecondary),
+            style: TextStyle(fontSize: AppText.s13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 24),
 
@@ -264,7 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: ElevatedButton(
               onPressed: _loading ? null : _login,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _C.primary,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
@@ -283,7 +273,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   : const Text(
                       'تسجيل الدخول',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: AppText.s16,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -307,21 +297,21 @@ class _LoginScreenState extends State<LoginScreen> {
       controller: controller,
       keyboardType: keyboardType,
       textDirection: textDirection,
-      style: const TextStyle(fontSize: 14, color: _C.text),
+      style: const TextStyle(fontSize: AppText.s14, color: AppColors.text),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
         hintStyle: TextStyle(
-          fontSize: 12,
+          fontSize: AppText.s12,
           color: Colors.grey.shade400,
         ),
         labelStyle: const TextStyle(
-          fontSize: 13,
-          color: _C.textSecondary,
+          fontSize: AppText.s13,
+          color: AppColors.textSecondary,
         ),
-        prefixIcon: Icon(icon, color: _C.primary, size: 22),
+        prefixIcon: Icon(icon, color: AppColors.primary, size: 22),
         filled: true,
-        fillColor: _C.surfaceGray,
+        fillColor: AppColors.surfaceGray,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,
@@ -332,11 +322,11 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: _C.border.withOpacity(0.5)),
+          borderSide: BorderSide(color: AppColors.border.withOpacity(0.5)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _C.primary, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
     );
@@ -348,25 +338,25 @@ class _LoginScreenState extends State<LoginScreen> {
       controller: _passCtrl,
       obscureText: _obscurePassword,
       onSubmitted: (_) => _loading ? null : _login(),
-      style: const TextStyle(fontSize: 14, color: _C.text),
+      style: const TextStyle(fontSize: AppText.s14, color: AppColors.text),
       decoration: InputDecoration(
         labelText: 'كلمة المرور',
         labelStyle: const TextStyle(
-          fontSize: 13,
-          color: _C.textSecondary,
+          fontSize: AppText.s13,
+          color: AppColors.textSecondary,
         ),
-        prefixIcon: const Icon(Icons.lock_outline, color: _C.primary, size: 22),
+        prefixIcon: const Icon(Icons.lock_outline, color: AppColors.primary, size: 22),
         suffixIcon: IconButton(
           icon: Icon(
             _obscurePassword ? Icons.visibility_off : Icons.visibility,
-            color: _C.textSecondary,
+            color: AppColors.textSecondary,
             size: 20,
           ),
           onPressed: () =>
               setState(() => _obscurePassword = !_obscurePassword),
         ),
         filled: true,
-        fillColor: _C.surfaceGray,
+        fillColor: AppColors.surfaceGray,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,
@@ -377,11 +367,11 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: _C.border.withOpacity(0.5)),
+          borderSide: BorderSide(color: AppColors.border.withOpacity(0.5)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _C.primary, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
     );
@@ -392,20 +382,20 @@ class _LoginScreenState extends State<LoginScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: _C.dangerLight,
+        color: AppColors.dangerLight,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _C.danger.withOpacity(0.25)),
+        border: Border.all(color: AppColors.danger.withOpacity(0.25)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: _C.danger, size: 20),
+          const Icon(Icons.error_outline, color: AppColors.danger, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
               style: const TextStyle(
-                fontSize: 12.5,
-                color: _C.danger,
+                fontSize: AppText.s125,
+                color: AppColors.danger,
                 fontWeight: FontWeight.w600,
               ),
             ),

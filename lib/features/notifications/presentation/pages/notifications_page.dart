@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../data/notifications_repository.dart';
 import '../../domain/app_notification.dart';
@@ -235,7 +237,7 @@ class _NotificationTile extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               _relativeTime(notification.createdAt),
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: AppText.s11, color: Colors.grey.shade600),
             ),
           ),
           if (onDownload != null)
@@ -269,7 +271,7 @@ class _EmptyView extends StatelessWidget {
         const Center(
           child: Text(
             'لا توجد إشعارات',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: AppText.s16, fontWeight: FontWeight.w700),
           ),
         ),
         const SizedBox(height: 6),
@@ -345,9 +347,9 @@ Color _severityColor(BuildContext context, String severity) {
     case 'critical':
       return Theme.of(context).colorScheme.error;
     case 'warning':
-      return const Color(0xFFE65100);
+      return AppColors.warning;
     default:
-      return const Color(0xFF1565C0);
+      return AppColors.info;
   }
 }
 

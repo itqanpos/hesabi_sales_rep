@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 class PosCustomerPickerSheet extends StatefulWidget {
   final List<Map<String, dynamic>> customers;
@@ -12,7 +13,7 @@ class _PosCustomerPickerSheetState extends State<PosCustomerPickerSheet> {
     final f = widget.customers.where((c) => (c['name'] ?? '').toString().contains(_q)).toList();
     return Container(padding: const EdgeInsets.all(16), height: MediaQuery.of(context).size.height * 0.7,
       child: Column(children: [
-        const Text('اختيار العميل', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const Text('اختيار العميل', style: TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
         TextField(decoration: const InputDecoration(hintText: 'بحث...', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: (v) => setState(() => _q = v)),
         const SizedBox(height: 8),

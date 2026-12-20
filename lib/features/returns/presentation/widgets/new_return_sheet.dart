@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
 import '../../../../core/session/rep_context.dart';
@@ -132,7 +134,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? _C.danger : _C.primary,
+        backgroundColor: isError ? AppColors.danger : AppColors.primary,
         duration: const Duration(seconds: 2),
       ),
     );
@@ -411,7 +413,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       child: Container(
         height: MediaQuery.of(context).size.height * 0.94,
         decoration: const BoxDecoration(
-          color: _C.surface,
+          color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
@@ -421,9 +423,9 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
               _handle(),
               _titleBar(),
               if (_error != null) _errorBanner(_error!),
-              const Divider(height: 1, color: _C.border),
+              const Divider(height: 1, color: AppColors.border),
               Expanded(child: _body()),
-              const Divider(height: 1, color: _C.border),
+              const Divider(height: 1, color: AppColors.border),
               _footer(),
             ],
           ),
@@ -435,25 +437,25 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
   Widget _errorBanner(String message) {
     return Container(
       width: double.infinity,
-      color: _C.dangerLight,
+      color: AppColors.dangerLight,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, size: 18, color: _C.danger),
+          const Icon(Icons.error_outline, size: 18, color: AppColors.danger),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: AppText.s125,
                 fontWeight: FontWeight.w700,
-                color: _C.danger,
+                color: AppColors.danger,
               ),
             ),
           ),
           IconButton(
             onPressed: () => setState(() => _error = null),
-            icon: const Icon(Icons.close, size: 16, color: _C.danger),
+            icon: const Icon(Icons.close, size: 16, color: AppColors.danger),
             visualDensity: VisualDensity.compact,
           ),
         ],
@@ -466,7 +468,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
         width: 42,
         height: 4,
         decoration: BoxDecoration(
-          color: _C.border,
+          color: AppColors.border,
           borderRadius: BorderRadius.circular(4),
         ),
       );
@@ -479,7 +481,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
           if (_mode != _Mode.picker)
             IconButton(
               onPressed: () => _pickMode(_Mode.picker),
-              icon: const Icon(Icons.arrow_back, color: _C.text),
+              icon: const Icon(Icons.arrow_back, color: AppColors.text),
             )
           else
             const SizedBox(width: 8),
@@ -489,32 +491,32 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                   ? 'تسجيل مرتجع'
                   : (_mode == _Mode.linked ? 'مرتجع من فاتورة' : 'مرتجع حر'),
               style: const TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800),
+                  fontSize: AppText.s18, fontWeight: FontWeight.w800),
             ),
           ),
           if (_mode == _Mode.free && _cartLinesCount > 0)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: _C.dangerLight,
+                color: AppColors.dangerLight,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.shopping_cart, size: 14, color: _C.danger),
+                  const Icon(Icons.shopping_cart, size: 14, color: AppColors.danger),
                   const SizedBox(width: 4),
                   Text('${_cartLinesCount}',
                       style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: AppText.s13,
                           fontWeight: FontWeight.w800,
-                          color: _C.danger)),
+                          color: AppColors.danger)),
                 ],
               ),
             ),
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.close, color: _C.textSecondary),
+            icon: const Icon(Icons.close, color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -541,13 +543,13 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text('اختر نوع المرتجع',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              style: TextStyle(fontSize: AppText.s14, fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
           _modeCard(
             title: 'مرتجع من فاتورة',
             subtitle: 'اختيار عميل ثم فاتورة وإرجاع بنود منها',
             icon: Icons.receipt_long,
-            color: _C.primary,
+            color: AppColors.primary,
             onTap: () => _pickMode(_Mode.linked),
           ),
           const SizedBox(height: 12),
@@ -555,7 +557,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
             title: 'مرتجع حر',
             subtitle: 'إضافة منتجات مباشرة (بدون فاتورة)',
             icon: Icons.assignment_return,
-            color: _C.danger,
+            color: AppColors.danger,
             onTap: () => _pickMode(_Mode.free),
           ),
         ],
@@ -598,13 +600,13 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                 children: [
                   Text(title,
                       style: TextStyle(
-                          fontSize: 15,
+                          fontSize: AppText.s15,
                           fontWeight: FontWeight.w800,
                           color: color)),
                   const SizedBox(height: 4),
                   Text(subtitle,
                       style: const TextStyle(
-                          fontSize: 12, color: _C.textSecondary)),
+                          fontSize: AppText.s12, color: AppColors.textSecondary)),
                 ],
               ),
             ),
@@ -645,20 +647,20 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: hasCustomer
-            ? _C.primary.withOpacity(0.08)
-            : _C.warning.withOpacity(0.08),
+            ? AppColors.primary.withOpacity(0.08)
+            : AppColors.warning.withOpacity(0.08),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: hasCustomer
-              ? _C.primary.withOpacity(0.3)
-              : _C.warning.withOpacity(0.3),
+              ? AppColors.primary.withOpacity(0.3)
+              : AppColors.warning.withOpacity(0.3),
         ),
       ),
       child: Row(
         children: [
           Icon(
             hasCustomer ? Icons.person : Icons.warning_amber_rounded,
-            color: hasCustomer ? _C.primary : _C.warning,
+            color: hasCustomer ? AppColors.primary : AppColors.warning,
             size: 18,
           ),
           const SizedBox(width: 8),
@@ -666,9 +668,9 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
             child: Text(
               hasCustomer ? _customer!.name : 'بدون عميل — نقدي فقط',
               style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppText.s12,
                   fontWeight: FontWeight.w700,
-                  color: hasCustomer ? _C.primaryDark : _C.warning),
+                  color: hasCustomer ? AppColors.primaryDark : AppColors.warning),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -678,13 +680,13 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: hasCustomer ? _C.primary : _C.warning,
+                color: hasCustomer ? AppColors.primary : AppColors.warning,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 hasCustomer ? 'تغيير' : 'تعيين',
                 style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: AppText.s11,
                     fontWeight: FontWeight.w700,
                     color: Colors.white),
               ),
@@ -707,8 +709,8 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: 'ابحث باسم المنتج (أو اتركه فارغاً لعرض الكل)',
-          hintStyle: const TextStyle(fontSize: 13),
-          prefixIcon: const Icon(Icons.search, color: _C.textSecondary),
+          hintStyle: const TextStyle(fontSize: AppText.s13),
+          prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
           suffixIcon: _hasSearchText
               ? IconButton(
                   icon: const Icon(Icons.clear, size: 20),
@@ -722,7 +724,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                     )
                   : null),
           filled: true,
-          fillColor: _C.surfaceGray,
+          fillColor: AppColors.surfaceGray,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           border: OutlineInputBorder(
@@ -744,11 +746,11 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: _C.primary),
+              CircularProgressIndicator(color: AppColors.primary),
               SizedBox(height: 12),
               Text('جاري التحميل...',
                   style:
-                      TextStyle(fontSize: 13, color: _C.textSecondary)),
+                      TextStyle(fontSize: AppText.s13, color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -781,9 +783,9 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                       onPressed: _clearSearch,
                       icon: const Icon(Icons.clear, size: 14),
                       label: const Text('مسح',
-                          style: TextStyle(fontSize: 11)),
+                          style: TextStyle(fontSize: AppText.s11)),
                       style: TextButton.styleFrom(
-                        foregroundColor: _C.textSecondary,
+                        foregroundColor: AppColors.textSecondary,
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(0, 24),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -825,9 +827,9 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
         children: [
           Text(title,
               style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: AppText.s12,
                   fontWeight: FontWeight.w800,
-                  color: _C.text)),
+                  color: AppColors.text)),
           const Spacer(),
           if (right != null) right,
         ],
@@ -852,13 +854,13 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                 height: 38,
                 decoration: BoxDecoration(
                   color: qty > 0
-                      ? _C.success.withOpacity(0.12)
-                      : _C.dangerLight,
+                      ? AppColors.success.withOpacity(0.12)
+                      : AppColors.dangerLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   qty > 0 ? Icons.check_circle : Icons.inventory_2_outlined,
-                  color: qty > 0 ? _C.success : _C.danger,
+                  color: qty > 0 ? AppColors.success : AppColors.danger,
                   size: 20,
                 ),
               ),
@@ -870,7 +872,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                     Text(
                       p.name,
                       style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w700),
+                          fontSize: AppText.s14, fontWeight: FontWeight.w700),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -878,7 +880,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                     Text(
                       '${_fmt(p.price)} / ${p.unitName.isEmpty ? "—" : p.unitName}',
                       style: const TextStyle(
-                          fontSize: 11, color: _C.textSecondary),
+                          fontSize: AppText.s11, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -899,7 +901,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: _C.danger,
+        color: AppColors.danger,
         borderRadius: BorderRadius.circular(10),
       ),
       child: const Row(
@@ -909,7 +911,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
           SizedBox(width: 4),
           Text('إضافة',
               style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppText.s12,
                   fontWeight: FontWeight.w700,
                   color: Colors.white)),
         ],
@@ -930,16 +932,16 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
           margin: const EdgeInsets.symmetric(horizontal: 4),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
-            color: _C.dangerLight,
+            color: AppColors.dangerLight,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
             _fmtNum(qty),
             textAlign: TextAlign.center,
             style: const TextStyle(
-                fontSize: 14,
+                fontSize: AppText.s14,
                 fontWeight: FontWeight.w800,
-                color: _C.danger),
+                color: AppColors.danger),
           ),
         ),
         _stepperBtn(
@@ -957,11 +959,11 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
         width: 32,
         height: 32,
         decoration: BoxDecoration(
-          color: _C.dangerLight,
+          color: AppColors.dangerLight,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: _C.danger.withOpacity(0.3)),
+          border: Border.all(color: AppColors.danger.withOpacity(0.3)),
         ),
-        child: Icon(icon, size: 16, color: _C.danger),
+        child: Icon(icon, size: 16, color: AppColors.danger),
       ),
     );
   }
@@ -994,11 +996,11 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: _C.success.withOpacity(0.12),
+              color: AppColors.success.withOpacity(0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(Icons.check_circle,
-                color: _C.success, size: 20),
+                color: AppColors.success, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1007,20 +1009,20 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
               children: [
                 Text(line.product.name,
                     style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w700),
+                        fontSize: AppText.s14, fontWeight: FontWeight.w700),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
                 Text(
                   '${_fmt(line.price)} / ${line.product.unitName.isEmpty ? "—" : line.product.unitName}',
                   style: const TextStyle(
-                      fontSize: 11, color: _C.textSecondary),
+                      fontSize: AppText.s11, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 4),
                 Text('الإجمالي: ${_fmt(line.lineTotal)}',
                     style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppText.s12,
                         fontWeight: FontWeight.w800,
-                        color: _C.danger)),
+                        color: AppColors.danger)),
               ],
             ),
           ),
@@ -1048,7 +1050,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                       ],
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w800),
+                          fontSize: AppText.s14, fontWeight: FontWeight.w800),
                       onChanged: (v) {
                         final n = double.tryParse(v) ?? 0;
                         if (n > 0) {
@@ -1061,7 +1063,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                             horizontal: 4, vertical: 8),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(6),
-                          borderSide: const BorderSide(color: _C.border),
+                          borderSide: const BorderSide(color: AppColors.border),
                         ),
                       ),
                     ),
@@ -1079,8 +1081,8 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                 },
                 child: const Text('حذف',
                     style: TextStyle(
-                        fontSize: 11,
-                        color: _C.danger,
+                        fontSize: AppText.s11,
+                        color: AppColors.danger,
                         fontWeight: FontWeight.w700)),
               ),
             ],
@@ -1103,22 +1105,22 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
               width: 80,
               height: 80,
               decoration: const BoxDecoration(
-                color: _C.surfaceGray,
+                color: AppColors.surfaceGray,
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.search,
-                  size: 40, color: _C.textSecondary),
+                  size: 40, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             const Text('لا توجد منتجات',
                 style: TextStyle(
-                    fontSize: 15,
+                    fontSize: AppText.s15,
                     fontWeight: FontWeight.w700,
-                    color: _C.text)),
+                    color: AppColors.text)),
             const SizedBox(height: 6),
             const Text('جرّب البحث بكلمة أخرى',
                 style:
-                    TextStyle(fontSize: 12, color: _C.textSecondary)),
+                    TextStyle(fontSize: AppText.s12, color: AppColors.textSecondary)),
           ],
         ),
       ),
@@ -1136,22 +1138,22 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
               width: 80,
               height: 80,
               decoration: const BoxDecoration(
-                color: _C.surfaceGray,
+                color: AppColors.surfaceGray,
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.shopping_cart_outlined,
-                  size: 40, color: _C.textSecondary),
+                  size: 40, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             const Text('لا توجد منتجات في السلة',
                 style: TextStyle(
-                    fontSize: 15,
+                    fontSize: AppText.s15,
                     fontWeight: FontWeight.w700,
-                    color: _C.text)),
+                    color: AppColors.text)),
             const SizedBox(height: 6),
             const Text('ابحث وأضف منتجات',
                 style:
-                    TextStyle(fontSize: 12, color: _C.textSecondary)),
+                    TextStyle(fontSize: AppText.s12, color: AppColors.textSecondary)),
           ],
         ),
       ),
@@ -1165,7 +1167,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 2),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: _C.danger,
+        color: AppColors.danger,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -1175,7 +1177,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
           Text('${_cartLinesCount} صنف',
               style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 13,
+                  fontSize: AppText.s13,
                   fontWeight: FontWeight.w700)),
           Container(
             width: 1,
@@ -1186,7 +1188,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
           Text(_fmt(_cartTotal),
               style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 15,
+                  fontSize: AppText.s15,
                   fontWeight: FontWeight.w800)),
           const Spacer(),
           GestureDetector(
@@ -1199,8 +1201,8 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
               ),
               child: const Text('عرض السلة',
                   style: TextStyle(
-                      color: _C.danger,
-                      fontSize: 12,
+                      color: AppColors.danger,
+                      fontSize: AppText.s12,
                       fontWeight: FontWeight.w800)),
             ),
           ),
@@ -1232,14 +1234,14 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
             _customerBanner(),
             const SizedBox(height: 14),
             const Text('اختر الفاتورة',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                style: TextStyle(fontSize: AppText.s13, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             if (_loadingSales)
               const Center(
                   child: Padding(
                       padding: EdgeInsets.all(20),
                       child:
-                          CircularProgressIndicator(color: _C.primary))),
+                          CircularProgressIndicator(color: AppColors.primary))),
             if (!_loadingSales && _sales.isEmpty)
               _emptyBox('لا توجد فواتير لهذا العميل'),
             for (final s in _sales) _saleTile(s),
@@ -1257,19 +1259,19 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: ListTile(
         onTap: () => _pickSale(s),
-        leading: const Icon(Icons.receipt_long, color: _C.primary),
+        leading: const Icon(Icons.receipt_long, color: AppColors.primary),
         title: Text('#${s.invoiceNumber}',
             style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(_fmtDate(s.saleDate),
             style:
-                const TextStyle(fontSize: 11, color: _C.textSecondary)),
+                const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary)),
         trailing: Text(_fmt(s.total),
             style:
-                const TextStyle(fontWeight: FontWeight.w800, color: _C.text)),
+                const TextStyle(fontWeight: FontWeight.w800, color: AppColors.text)),
       ),
     );
   }
@@ -1290,25 +1292,25 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                   });
                   if (_customer != null) _loadSales();
                 },
-                icon: const Icon(Icons.arrow_back, color: _C.text),
+                icon: const Icon(Icons.arrow_back, color: AppColors.text),
               ),
               Expanded(
                 child: Text('فاتورة #${_selectedSale!.invoiceNumber}',
                     style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w700)),
+                        fontSize: AppText.s14, fontWeight: FontWeight.w700)),
               ),
               Text(_fmt(_selectedSale!.total),
                   style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: AppText.s14,
                       fontWeight: FontWeight.w800,
-                      color: _C.primary)),
+                      color: AppColors.primary)),
             ],
           ),
         ),
         Expanded(
           child: _loadingItems
               ? const Center(
-                  child: CircularProgressIndicator(color: _C.primary))
+                  child: CircularProgressIndicator(color: AppColors.primary))
               : _saleItems.isEmpty
                   ? _emptyBox('لا توجد بنود في هذه الفاتورة')
                   : ListView.separated(
@@ -1332,7 +1334,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1342,17 +1344,17 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
               Expanded(
                 child: Text(item.productName,
                     style: TextStyle(
-                        fontSize: 14,
+                        fontSize: AppText.s14,
                         fontWeight: FontWeight.w700,
-                        color: disabled ? _C.textSecondary : _C.text),
+                        color: disabled ? AppColors.textSecondary : AppColors.text),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
               ),
               Text(_fmt(item.unitPrice),
                   style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: AppText.s13,
                       fontWeight: FontWeight.w600,
-                      color: _C.textSecondary)),
+                      color: AppColors.textSecondary)),
             ],
           ),
           const SizedBox(height: 4),
@@ -1361,8 +1363,8 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                 ? 'تم إرجاع كل الكمية'
                 : 'الكمية المتاحة: ${_fmtNum(item.returnableQty)} ${item.unitName}',
             style: TextStyle(
-                fontSize: 11,
-                color: disabled ? _C.warning : _C.textSecondary),
+                fontSize: AppText.s11,
+                color: disabled ? AppColors.warning : AppColors.textSecondary),
           ),
           if (!disabled) ...[
             const SizedBox(height: 8),
@@ -1403,7 +1405,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                           horizontal: 10, vertical: 8),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: _C.border),
+                        borderSide: const BorderSide(color: AppColors.border),
                       ),
                     ),
                   ),
@@ -1420,9 +1422,9 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                 const SizedBox(width: 12),
                 Text(_fmt(qty * item.unitPrice),
                     style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: AppText.s13,
                         fontWeight: FontWeight.w800,
-                        color: _C.danger)),
+                        color: AppColors.danger)),
               ],
             ),
           ],
@@ -1444,8 +1446,8 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
     // لا عميل → cash إجباري (credit_note معطّل بدون عميل)
     if (cust == null) {
       return _previewTile(
-        bg: _C.surfaceGray,
-        fg: _C.textSecondary,
+        bg: AppColors.surfaceGray,
+        fg: AppColors.textSecondary,
         icon: Icons.payments_outlined,
         text: 'استرداد نقدي: ${_fmt(total)}',
       );
@@ -1457,16 +1459,16 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
     if (!isCredit) {
       if (oldBal > 0) {
         return _previewTile(
-          bg: _C.warning.withOpacity(0.08),
-          fg: _C.warning,
+          bg: AppColors.warning.withOpacity(0.08),
+          fg: AppColors.warning,
           icon: Icons.warning_amber_rounded,
           text:
               'تنبيه: العميل مدين بـ ${_fmt(oldBal)}\nالاسترداد النقدي لن يخصم من المديونية',
         );
       }
       return _previewTile(
-        bg: _C.surfaceGray,
-        fg: _C.textSecondary,
+        bg: AppColors.surfaceGray,
+        fg: AppColors.textSecondary,
         icon: Icons.payments_outlined,
         text: 'استرداد نقدي: ${_fmt(total)} — لن يتغير رصيد العميل',
       );
@@ -1479,9 +1481,9 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       final becomesCredit = newBal < -0.001;
       return _previewTile(
         bg: becomesCredit
-            ? _C.success.withOpacity(0.08)
-            : _C.warning.withOpacity(0.08),
-        fg: becomesCredit ? _C.success : _C.warning,
+            ? AppColors.success.withOpacity(0.08)
+            : AppColors.warning.withOpacity(0.08),
+        fg: becomesCredit ? AppColors.success : AppColors.warning,
         icon: Icons.trending_down,
         text: becomesCredit
             ? 'خصم ${_fmt(total)} من المديونية + رصيد دائن ${_fmt(-newBal)}\n(${_fmt(oldBal)} → ${_fmt(newBal)})'
@@ -1491,8 +1493,8 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
 
     // لا مديونية → يُضاف رصيد دائن
     return _previewTile(
-      bg: _C.success.withOpacity(0.08),
-      fg: _C.success,
+      bg: AppColors.success.withOpacity(0.08),
+      fg: AppColors.success,
       icon: Icons.add_circle_outline,
       text:
           'إضافة ${_fmt(total)} رصيدًا دائنًا للعميل\n(${_fmt(oldBal)} → ${_fmt(newBal)})',
@@ -1524,7 +1526,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
             child: Text(
               text,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppText.s115,
                 fontWeight: FontWeight.w700,
                 color: fg,
                 height: 1.35,
@@ -1541,7 +1543,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
   Widget _footerExtras() {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-      color: _C.surfaceGray,
+      color: AppColors.surfaceGray,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1549,7 +1551,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
             children: [
               const Text('الاسترداد:',
                   style: TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.w700)),
+                      fontSize: AppText.s11, fontWeight: FontWeight.w700)),
               const SizedBox(width: 6),
               ...kRefundMethods.map((m) {
                 final enabled = m != 'credit_note' || _customer != null;
@@ -1560,10 +1562,10 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                     label: Text(
                       refundLabelOf(m),
                       style: TextStyle(
-                          fontSize: 10,
+                          fontSize: AppText.s10,
                           color: enabled
-                              ? (selected ? _C.danger : _C.text)
-                              : _C.textSecondary,
+                              ? (selected ? AppColors.danger : AppColors.text)
+                              : AppColors.textSecondary,
                           fontWeight:
                               selected ? FontWeight.w700 : FontWeight.w500),
                     ),
@@ -1571,10 +1573,10 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                     onSelected: enabled
                         ? (_) => setState(() => _refund = m)
                         : null,
-                    selectedColor: _C.dangerLight,
-                    disabledColor: _C.border.withOpacity(0.3),
+                    selectedColor: AppColors.dangerLight,
+                    disabledColor: AppColors.border.withOpacity(0.3),
                     side: BorderSide(
-                        color: selected ? _C.danger : _C.border),
+                        color: selected ? AppColors.danger : AppColors.border),
                     backgroundColor: Colors.white,
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize:
@@ -1593,11 +1595,11 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
           TextField(
             controller: _notesCtrl,
             maxLines: 1,
-            style: const TextStyle(fontSize: 12),
+            style: const TextStyle(fontSize: AppText.s12),
             decoration: InputDecoration(
               hintText: 'ملاحظات (اختياري)',
               hintStyle:
-                  const TextStyle(fontSize: 11, color: _C.textSecondary),
+                  const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary),
               isDense: true,
               filled: true,
               fillColor: Colors.white,
@@ -1605,7 +1607,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: _C.border),
+                borderSide: const BorderSide(color: AppColors.border),
               ),
             ),
           ),
@@ -1624,12 +1626,12 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
             children: [
               const Text('الإجمالي',
                   style: TextStyle(
-                      fontSize: 11, color: _C.textSecondary)),
+                      fontSize: AppText.s11, color: AppColors.textSecondary)),
               Text(_fmt(_grandTotal),
                   style: const TextStyle(
-                      fontSize: 18,
+                      fontSize: AppText.s18,
                       fontWeight: FontWeight.w800,
-                      color: _C.danger)),
+                      color: AppColors.danger)),
             ],
           ),
           const SizedBox(width: 16),
@@ -1641,7 +1643,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                     ? null
                     : _save,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _C.danger,
+                  backgroundColor: AppColors.danger,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(24),
@@ -1657,7 +1659,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                       )
                     : const Text('حفظ المرتجع',
                         style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w800)),
+                            fontSize: AppText.s15, fontWeight: FontWeight.w800)),
               ),
             ),
           ),
@@ -1672,13 +1674,13 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _C.primary.withOpacity(0.08),
+        color: AppColors.primary.withOpacity(0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _C.primary.withOpacity(0.3)),
+        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.person, color: _C.primary),
+          const Icon(Icons.person, color: AppColors.primary),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -1686,11 +1688,11 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
               children: [
                 Text(_customer?.name ?? 'بدون عميل',
                     style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w700)),
+                        fontSize: AppText.s14, fontWeight: FontWeight.w700)),
                 if (_customer?.phone != null)
                   Text(_customer!.phone!,
                       style: const TextStyle(
-                          fontSize: 11, color: _C.textSecondary)),
+                          fontSize: AppText.s11, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -1716,16 +1718,16 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: _C.textSecondary),
+            Icon(icon, size: 56, color: AppColors.textSecondary),
             const SizedBox(height: 12),
             Text(text,
                 style: const TextStyle(
-                    color: _C.textSecondary, fontSize: 15)),
+                    color: AppColors.textSecondary, fontSize: AppText.s15)),
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: action,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _C.primary,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
               ),
               child: Text(actionLabel),
@@ -1739,12 +1741,12 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
   Widget _emptyBox(String msg) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: _C.surfaceGray,
+          color: AppColors.surfaceGray,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(msg,
             style: const TextStyle(
-                fontSize: 12, color: _C.textSecondary)),
+                fontSize: AppText.s12, color: AppColors.textSecondary)),
       );
 }
 
@@ -1811,7 +1813,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
       decoration: const BoxDecoration(
-        color: _C.surface,
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
@@ -1823,7 +1825,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: _C.border,
+                color: AppColors.border,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -1833,7 +1835,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
                 children: [
                   const Text('اختيار عميل',
                       style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w800)),
+                          fontSize: AppText.s16, fontWeight: FontWeight.w800)),
                   const Spacer(),
                   if (widget.allowNone)
                     TextButton(
@@ -1843,12 +1845,12 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close,
-                        color: _C.textSecondary),
+                        color: AppColors.textSecondary),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1, color: _C.border),
+            const Divider(height: 1, color: AppColors.border),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: TextField(
@@ -1858,7 +1860,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
                   hintText: 'ابحث بالاسم أو الهاتف',
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
-                  fillColor: _C.surfaceGray,
+                  fillColor: AppColors.surfaceGray,
                   contentPadding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 12),
                   border: OutlineInputBorder(
@@ -1872,16 +1874,16 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
               child: _loading
                   ? const Center(
                       child:
-                          CircularProgressIndicator(color: _C.primary))
+                          CircularProgressIndicator(color: AppColors.primary))
                   : _error != null
                       ? Center(
                           child: Text(_error!,
-                              style: const TextStyle(color: _C.danger)))
+                              style: const TextStyle(color: AppColors.danger)))
                       : _list.isEmpty
                           ? const Center(
                               child: Text('لا يوجد عملاء',
                                   style: TextStyle(
-                                      color: _C.textSecondary)))
+                                      color: AppColors.textSecondary)))
                           : ListView.separated(
                               padding:
                                   const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -1904,8 +1906,8 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
                                     style: TextStyle(
                                       fontWeight: FontWeight.w800,
                                       color: c.balance > 0
-                                          ? _C.danger
-                                          : _C.success,
+                                          ? AppColors.danger
+                                          : AppColors.success,
                                     ),
                                   ),
                                 );
@@ -1933,16 +1935,3 @@ String _fmtNum(double v) {
 
 String _fmtDate(DateTime d) => DateFormat('yyyy/MM/dd', 'en').format(d);
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const success = Color(0xFF2E7D32);
-  static const warning = Color(0xFFE65100);
-  static const danger = Color(0xFFC62828);
-  static const dangerLight = Color(0xFFFFEBEE);
-  static const surface = Colors.white;
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-}

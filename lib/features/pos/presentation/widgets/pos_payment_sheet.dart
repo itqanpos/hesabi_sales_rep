@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../sales/domain/sales_models.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
@@ -319,7 +321,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? _C.danger : _C.success,
+        backgroundColor: isError ? AppColors.danger : AppColors.success,
       ),
     );
   }
@@ -349,7 +351,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                     width: 42,
                     height: 4,
                     decoration: BoxDecoration(
-                        color: _C.border,
+                        color: AppColors.border,
                         borderRadius: BorderRadius.circular(2)),
                   ),
                 ),
@@ -358,7 +360,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                   children: [
                     const Text('الدفع',
                         style: TextStyle(
-                            fontSize: 20,
+                            fontSize: AppText.s20,
                             fontWeight: FontWeight.w800)),
                     const Spacer(),
                     IconButton(
@@ -370,19 +372,19 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                      color: _C.surfaceGray,
+                      color: AppColors.surfaceGray,
                       borderRadius: BorderRadius.circular(12)),
                   child: Row(
                     children: [
                       const Icon(Icons.person,
-                          color: _C.primary, size: 22),
+                          color: AppColors.primary, size: 22),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           widget.cart.customer?.name ?? 'عميل نقدي',
                           style: const TextStyle(
                               fontWeight: FontWeight.w700,
-                              fontSize: 15),
+                              fontSize: AppText.s15),
                         ),
                       ),
                     ],
@@ -393,7 +395,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                      color: _C.surfaceGray,
+                      color: AppColors.surfaceGray,
                       borderRadius: BorderRadius.circular(12)),
                   child: Column(
                     children: [
@@ -401,8 +403,8 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                         _row('الرصيد السابق',
                             '${_customerBalance.toStringAsFixed(2)} ج.م',
                             color: _customerBalance > 0
-                                ? _C.danger
-                                : _C.success),
+                                ? AppColors.danger
+                                : AppColors.success),
                         const SizedBox(height: 6),
                       ],
                       _row('قيمة الفاتورة',
@@ -410,7 +412,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                       const Divider(height: 16),
                       _row('الإجمالي المطلوب',
                           '${_settlementTotal.toStringAsFixed(2)} ج.م',
-                          emphasized: true, color: _C.primary),
+                          emphasized: true, color: AppColors.primary),
                     ],
                   ),
                 ),
@@ -439,7 +441,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                     padding: EdgeInsets.symmetric(horizontal: 4),
                     child: Text('طرق الدفع',
                         style: TextStyle(
-                            fontSize: 14,
+                            fontSize: AppText.s14,
                             fontWeight: FontWeight.w700)),
                   ),
                   const SizedBox(height: 8),
@@ -462,19 +464,19 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                        color: _C.warningLight,
+                        color: AppColors.warningLight,
                         borderRadius: BorderRadius.circular(12)),
                     child: const Row(
                       children: [
                         Icon(Icons.info_outline,
-                            size: 20, color: _C.warning),
+                            size: 20, color: AppColors.warning),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'سيتم إضافة كامل قيمة الفاتورة إلى رصيد العميل.',
                             style: TextStyle(
-                                fontSize: 13,
-                                color: _C.warning,
+                                fontSize: AppText.s13,
+                                color: AppColors.warning,
                                 fontWeight: FontWeight.w600),
                           ),
                         ),
@@ -500,13 +502,13 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                     label: Text(
                       _saving ? 'جاري الحفظ...' : 'إتمام البيع',
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w800),
+                          fontSize: AppText.s16, fontWeight: FontWeight.w800),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _C.primary,
+                      backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor: _C.border,
-                      disabledForegroundColor: _C.textSecondary,
+                      disabledBackgroundColor: AppColors.border,
+                      disabledForegroundColor: AppColors.textSecondary,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(28)),
@@ -532,12 +534,12 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 fontSize: fontSize - 2,
                 fontWeight:
                     emphasized ? FontWeight.w800 : FontWeight.w600,
-                color: color ?? _C.text)),
+                color: color ?? AppColors.text)),
         Text(value,
             style: TextStyle(
                 fontSize: fontSize,
                 fontWeight: emphasized ? FontWeight.w900 : FontWeight.w700,
-                color: color ?? _C.text)),
+                color: color ?? AppColors.text)),
       ],
     );
   }
@@ -550,17 +552,17 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
           decoration: BoxDecoration(
-            color: _C.primaryLight,
+            color: AppColors.primaryLight,
             borderRadius: BorderRadius.circular(10),
           ),
           child: DropdownButton<String>(
             value: p.method,
             underline: const SizedBox.shrink(),
-            icon: const Icon(Icons.arrow_drop_down, color: _C.primaryDark),
+            icon: const Icon(Icons.arrow_drop_down, color: AppColors.primaryDark),
             style: const TextStyle(
-                fontSize: 13,
+                fontSize: AppText.s13,
                 fontWeight: FontWeight.w700,
-                color: _C.primaryDark),
+                color: AppColors.primaryDark),
             items: PaymentEntry.methods.map((m) {
               return DropdownMenuItem(
                 value: m,
@@ -590,13 +592,13 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
               }),
             ],
             style: const TextStyle(
-                fontSize: 16, fontWeight: FontWeight.w800),
+                fontSize: AppText.s16, fontWeight: FontWeight.w800),
             decoration: InputDecoration(
               errorText: p.error,
               isDense: true,
               suffixText: 'ج.م',
               filled: true,
-              fillColor: _C.surfaceGray,
+              fillColor: AppColors.surfaceGray,
               border: const OutlineInputBorder(
                 borderRadius: BorderRadius.all(Radius.circular(10)),
               ),
@@ -617,7 +619,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         if (_payments.length > 1) ...[
           const SizedBox(width: 4),
           IconButton(
-            icon: const Icon(Icons.close, color: _C.danger, size: 20),
+            icon: const Icon(Icons.close, color: AppColors.danger, size: 20),
             onPressed: () => _removePayment(i),
           ),
         ],
@@ -632,15 +634,15 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
 
     if (_settlementTotal <= 0 && _totalPaid <= 0) {
       // المطلوب سالب أو صفر، ولم يُدفع شيء → مغطى بالرصيد
-      color = _C.success;
+      color = AppColors.success;
       icon = Icons.check_circle;
       label = 'الرصيد السابق يغطي الفاتورة — لا مبلغ مطلوب';
     } else if (_remaining > 0.001) {
-      color = _C.danger;
+      color = AppColors.danger;
       icon = Icons.pending_outlined;
       label = 'المتبقي: ${_remaining.toStringAsFixed(2)} ج.م';
     } else if (_overpay > 0.001) {
-      color = _C.success;
+      color = AppColors.success;
       // مع عميل مسجّل: الزيادة بتتحول لرصيد له. من غير عميل: مفيش رصيد
       // تتحول له، فالمبلغ ده باقي بيت رجع للعميل كاش — لازم الكاشير يعرف
       // كده صريح، وإلا هيفضل في الدرج من غير حساب.
@@ -651,7 +653,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
           ? 'زيادة: ${_overpay.toStringAsFixed(2)} ج.م (تُضاف لرصيد العميل)'
           : 'الباقي للعميل: ${_overpay.toStringAsFixed(2)} ج.م — يُرجّع كاش';
     } else {
-      color = _C.success;
+      color = AppColors.success;
       icon = Icons.check_circle;
       label = 'المدفوع مطابق للمطلوب';
     }
@@ -671,13 +673,13 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
           Expanded(
             child: Text(label,
                 style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppText.s13,
                     fontWeight: FontWeight.w700,
                     color: color)),
           ),
           Text('${_totalPaid.toStringAsFixed(2)} ج.م',
               style: TextStyle(
-                  fontSize: 15,
+                  fontSize: AppText.s15,
                   fontWeight: FontWeight.w900,
                   color: color)),
         ],
@@ -686,16 +688,3 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   }
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const warning = Color(0xFFE65100);
-  static const warningLight = Color(0xFFFFF3E0);
-  static const danger = Color(0xFFC62828);
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-}

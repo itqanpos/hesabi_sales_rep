@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 import '../../../../core/time/company_time.dart';
 
 import '../../data/invoice_settings_repository.dart';
@@ -11,21 +13,6 @@ import '../../domain/sales_models.dart';
 import '../widgets/invoice_printer.dart';
 import '../../../pos/data/pos_repository.dart' show CompanyHeader, PosRepository;
 import '../../../../core/errors/user_message.dart';
-
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const successLight = Color(0xFFE8F5E9);
-  static const warning = Color(0xFFE65100);
-  static const warningLight = Color(0xFFFFF3E0);
-  static const surface = Colors.white;
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-  static const bg = Color(0xFFFAFAFA);
-}
 
 /// فواتير الجهاز: كل فاتورة اتعملت من التطبيق ده، متزامنة أو لسه.
 ///
@@ -171,7 +158,7 @@ class _DeviceInvoicesPageState extends State<DeviceInvoicesPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('فشلت الطباعة: ${userMessage(error)}'),
-          backgroundColor: const Color(0xFFC62828),
+          backgroundColor: AppColors.danger,
         ),
       );
     }
@@ -193,22 +180,22 @@ class _DeviceInvoicesPageState extends State<DeviceInvoicesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _C.bg,
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        backgroundColor: _C.surface,
+        backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _C.text),
+        iconTheme: const IconThemeData(color: AppColors.text),
         title: const Text('فواتير الجهاز',
             style: TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 17, color: _C.text)),
+                fontWeight: FontWeight.bold, fontSize: AppText.s17, color: AppColors.text)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: _C.border),
+          child: Container(height: 1, color: AppColors.border),
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: _C.primary))
+          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
           : _buildBody(),
     );
   }
@@ -222,18 +209,18 @@ class _DeviceInvoicesPageState extends State<DeviceInvoicesPage> {
           const SizedBox(height: 12),
           Text('مفيش فواتير على الجهاز',
               style: TextStyle(
-                  fontSize: 16,
+                  fontSize: AppText.s16,
                   fontWeight: FontWeight.bold,
                   color: Colors.grey.shade600)),
           const SizedBox(height: 4),
           Text('أي بيعة بتتعمل من التطبيق بتتسجل هنا',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+              style: TextStyle(fontSize: AppText.s12, color: Colors.grey.shade500)),
         ]),
       );
     }
 
     return RefreshIndicator(
-      color: _C.primary,
+      color: AppColors.primary,
       onRefresh: _load,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
@@ -259,15 +246,15 @@ class _DeviceInvoicesPageState extends State<DeviceInvoicesPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: pending > 0 ? _C.warningLight : _C.primaryLight,
+        color: pending > 0 ? AppColors.warningLight : AppColors.primaryLight,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: (pending > 0 ? _C.warning : _C.primary).withOpacity(0.25),
+          color: (pending > 0 ? AppColors.warning : AppColors.primary).withOpacity(0.25),
         ),
       ),
       child: Row(children: [
         Icon(pending > 0 ? Icons.cloud_off : Icons.verified_outlined,
-            size: 18, color: pending > 0 ? _C.warning : _C.primaryDark),
+            size: 18, color: pending > 0 ? AppColors.warning : AppColors.primaryDark),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -276,10 +263,10 @@ class _DeviceInvoicesPageState extends State<DeviceInvoicesPage> {
                     'ولما تتزامن بيتطبع عليها رقمها الرسمي.'
                 : 'كل فواتير الجهاز متزامنة. إعادة الطباعة بتطلع بالرقم الرسمي.',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: AppText.s12,
               height: 1.5,
               fontWeight: FontWeight.w600,
-              color: pending > 0 ? _C.warning : _C.primaryDark,
+              color: pending > 0 ? AppColors.warning : AppColors.primaryDark,
             ),
           ),
         ),
@@ -305,7 +292,7 @@ class _InvoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool pending = invoice.isPending;
     return Material(
-      color: _C.surface,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -314,7 +301,7 @@ class _InvoiceCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _C.border),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(children: [
             Expanded(
@@ -325,9 +312,9 @@ class _InvoiceCard extends StatelessWidget {
                     Text(
                       invoice.printedNumber,
                       style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: AppText.s15,
                           fontWeight: FontWeight.w800,
-                          color: _C.text),
+                          color: AppColors.text),
                     ),
                     const SizedBox(width: 8),
                     _badge(pending),
@@ -336,16 +323,16 @@ class _InvoiceCard extends StatelessWidget {
                   Text(
                     '${invoice.customerName} · ${dateFormat.format(CompanyTime.of(invoice.createdAt))}',
                     style: const TextStyle(
-                        fontSize: 11.5, color: _C.textSecondary),
+                        fontSize: AppText.s115, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '${invoice.total.toStringAsFixed(2)} ج.م · '
                     '${invoice.items.length} صنف',
                     style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: AppText.s125,
                         fontWeight: FontWeight.w700,
-                        color: _C.primaryDark),
+                        color: AppColors.primaryDark),
                   ),
                 ],
               ),
@@ -353,7 +340,7 @@ class _InvoiceCard extends StatelessWidget {
             IconButton(
               onPressed: onPrint,
               icon: const Icon(Icons.print_outlined),
-              color: _C.primary,
+              color: AppColors.primary,
               tooltip: 'طباعة',
             ),
           ]),
@@ -366,15 +353,15 @@ class _InvoiceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: pending ? _C.warningLight : _C.successLight,
+        color: pending ? AppColors.warningLight : AppColors.successLight,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         pending ? 'على الجهاز' : 'متزامنة',
         style: TextStyle(
-          fontSize: 10,
+          fontSize: AppText.s10,
           fontWeight: FontWeight.w700,
-          color: pending ? _C.warning : _C.success,
+          color: pending ? AppColors.warning : AppColors.success,
         ),
       ),
     );
@@ -409,14 +396,14 @@ class _InvoiceSheet extends StatelessWidget {
                   children: [
                     Text('فاتورة ${invoice.printedNumber}',
                         style: const TextStyle(
-                            fontSize: 17, fontWeight: FontWeight.w800)),
+                            fontSize: AppText.s17, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 2),
                     Text(
                       pending
                           ? 'لسه في الطابور — المرجع المحلي: ${invoice.localRef}'
                           : 'متزامنة — الرقم الرسمي: ${invoice.invoiceNumber ?? 'لسه مش معروف'}',
                       style: const TextStyle(
-                          fontSize: 11.5, color: _C.textSecondary),
+                          fontSize: AppText.s115, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -426,9 +413,9 @@ class _InvoiceSheet extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: _C.bg,
+                color: AppColors.bg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _C.border),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(children: [
                 for (final SaleItemLine line in invoice.items)
@@ -440,14 +427,14 @@ class _InvoiceSheet extends StatelessWidget {
                           line.productName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5),
+                          style: const TextStyle(fontSize: AppText.s125),
                         ),
                       ),
                       Text(
                         '${line.quantity.toStringAsFixed(line.quantity == line.quantity.roundToDouble() ? 0 : 2)} × '
                         '${line.unitPrice.toStringAsFixed(2)}',
                         style: const TextStyle(
-                            fontSize: 11.5, color: _C.textSecondary),
+                            fontSize: AppText.s115, color: AppColors.textSecondary),
                       ),
                       const SizedBox(width: 8),
                       SizedBox(
@@ -456,7 +443,7 @@ class _InvoiceSheet extends StatelessWidget {
                           line.lineTotal.toStringAsFixed(2),
                           textAlign: TextAlign.left,
                           style: const TextStyle(
-                              fontSize: 12.5, fontWeight: FontWeight.w700),
+                              fontSize: AppText.s125, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ]),
@@ -473,7 +460,7 @@ class _InvoiceSheet extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               dateFormat.format(CompanyTime.of(invoice.createdAt)),
-              style: const TextStyle(fontSize: 11, color: _C.textSecondary),
+              style: const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 14),
             Row(children: [
@@ -488,7 +475,7 @@ class _InvoiceSheet extends StatelessWidget {
                       style: TextStyle(fontWeight: FontWeight.w800)),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 48),
-                    backgroundColor: _C.primary,
+                    backgroundColor: AppColors.primary,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24)),
                   ),
@@ -507,15 +494,15 @@ class _InvoiceSheet extends StatelessWidget {
           Expanded(
             child: Text(label,
                 style: TextStyle(
-                    fontSize: 12,
-                    color: _C.textSecondary,
+                    fontSize: AppText.s12,
+                    color: AppColors.textSecondary,
                     fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
           ),
           Text('${value.toStringAsFixed(2)} ج.م',
               style: TextStyle(
                   fontSize: bold ? 14 : 12.5,
                   fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-                  color: bold ? _C.primaryDark : _C.text)),
+                  color: bold ? AppColors.primaryDark : AppColors.text)),
         ]),
       );
 }

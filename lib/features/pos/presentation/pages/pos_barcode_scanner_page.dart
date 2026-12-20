@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 class PosBarcodeScannerPage extends StatefulWidget {
   const PosBarcodeScannerPage({super.key});
@@ -133,7 +134,7 @@ class _PosBarcodeScannerPageState
                   'وجّه الكاميرا نحو الباركود',
                   style: TextStyle(
                       color: Colors.white,
-                      fontSize: 13,
+                      fontSize: AppText.s13,
                       fontWeight: FontWeight.w600),
                 ),
               ),

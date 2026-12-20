@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 
 /// A customer balance as a person reads it: which way it points, then the
 /// signed number.
@@ -56,9 +57,9 @@ class CustomerBalanceLabel extends StatelessWidget {
   }
 
   static Color colorOf(double balance) {
-    if (isDebit(balance)) return const Color(0xFFC62828);
-    if (isCredit(balance)) return const Color(0xFF2E7D32);
-    return const Color(0xFF757575);
+    if (isDebit(balance)) return AppColors.danger;
+    if (isCredit(balance)) return AppColors.success;
+    return AppColors.textSecondary;
   }
 
   @override

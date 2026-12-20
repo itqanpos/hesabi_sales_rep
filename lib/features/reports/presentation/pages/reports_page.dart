@@ -3,6 +3,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/local/presentation/offline_note.dart';
 import '../../../../core/local/snapshot_cache.dart';
@@ -108,7 +111,7 @@ class _ReportsPageState extends State<ReportsPage>
     return Directionality(
       textDirection: ui.TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: _C.bg,
+        backgroundColor: AppColors.bg,
         body: Column(
           children: [
             if (_fromCache) OfflineSnapshotNote(savedAt: _savedAt),
@@ -125,46 +128,25 @@ class _ReportsPageState extends State<ReportsPage>
   // ── Header ─────────────────────────────────────────────────────────────
 
   Widget _buildHeader() {
-    final top = MediaQuery.of(context).padding.top;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(20, top + 16, 20, 16),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [_C.primary, _C.primaryDark],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back, color: Colors.white),
-          ),
-          const Expanded(
-            child: Text('التقارير',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700)),
-          ),
-          if (!_loading && _report != null)
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    return ScreenHeader(
+      title: 'التقارير',
+      badge: !_loading && _report != null
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: Colors.white.withOpacity(0.2),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Text(_periodLabel(_period),
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700)),
-            ),
-        ],
-      ),
+              child: Text(
+                _periodLabel(_period),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: AppText.s11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          : null,
     );
   }
 
@@ -188,14 +170,14 @@ class _ReportsPageState extends State<ReportsPage>
                   setState(() => _period = p);
                   _load();
                 },
-                selectedColor: _C.primaryLight,
+                selectedColor: AppColors.primaryLight,
                 labelStyle: TextStyle(
-                  color: selected ? _C.primaryDark : _C.text,
+                  color: selected ? AppColors.primaryDark : AppColors.text,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  fontSize: 12,
+                  fontSize: AppText.s12,
                 ),
                 side: BorderSide(
-                    color: selected ? _C.primary : _C.border),
+                    color: selected ? AppColors.primary : AppColors.border),
                 backgroundColor: Colors.white,
                 visualDensity: VisualDensity.compact,
               ),
@@ -213,14 +195,14 @@ class _ReportsPageState extends State<ReportsPage>
       color: Colors.white,
       child: TabBar(
         controller: _tab,
-        labelColor: _C.primary,
-        unselectedLabelColor: _C.textSecondary,
-        indicatorColor: _C.primary,
+        labelColor: AppColors.primary,
+        unselectedLabelColor: AppColors.textSecondary,
+        indicatorColor: AppColors.primary,
         indicatorWeight: 3,
         labelStyle: const TextStyle(
-            fontWeight: FontWeight.w800, fontSize: 13),
+            fontWeight: FontWeight.w800, fontSize: AppText.s13),
         unselectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w500, fontSize: 13),
+            fontWeight: FontWeight.w500, fontSize: AppText.s13),
         tabs: const [
           Tab(text: 'عام'),
           Tab(text: 'المبيعات'),
@@ -235,7 +217,7 @@ class _ReportsPageState extends State<ReportsPage>
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: _C.primary));
+      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
     }
     if (_error != null) {
       return Center(
@@ -245,12 +227,12 @@ class _ReportsPageState extends State<ReportsPage>
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.error_outline,
-                  size: 48, color: _C.danger),
+                  size: 48, color: AppColors.danger),
               const SizedBox(height: 12),
               Text(_error!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      color: _C.textSecondary, fontSize: 13)),
+                      color: AppColors.textSecondary, fontSize: AppText.s13)),
               const SizedBox(height: 12),
               ElevatedButton(
                   onPressed: _load, child: const Text('إعادة المحاولة')),
@@ -283,7 +265,7 @@ class _OverviewTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
-      color: _C.primary,
+      color: AppColors.primary,
       onRefresh: () async {},
       child: ListView(
         padding: const EdgeInsets.all(16),
@@ -293,7 +275,7 @@ class _OverviewTab extends StatelessWidget {
             label: 'إجمالي المبيعات',
             value: _fmt(report.salesTotal),
             sub: '${report.salesCount} فاتورة',
-            color: _C.success,
+            color: AppColors.success,
           ),
           const SizedBox(height: 10),
           _SummaryCard(
@@ -301,7 +283,7 @@ class _OverviewTab extends StatelessWidget {
             label: 'إجمالي التحصيلات',
             value: _fmt(report.collectionsTotal),
             sub: '${report.collectionsCount} دفعة',
-            color: _C.warning,
+            color: AppColors.warning,
           ),
           const SizedBox(height: 10),
           _SummaryCard(
@@ -309,7 +291,7 @@ class _OverviewTab extends StatelessWidget {
             label: 'إجمالي المرتجعات',
             value: _fmt(report.returnsTotal),
             sub: '${report.returnsCount} مرتجع',
-            color: _C.danger,
+            color: AppColors.danger,
           ),
           const SizedBox(height: 10),
           _SummaryCard(
@@ -317,7 +299,7 @@ class _OverviewTab extends StatelessWidget {
             label: 'صافي الأداء',
             value: _fmt(report.netTotal),
             sub: 'المبيعات − المرتجعات',
-            color: _C.primary,
+            color: AppColors.primary,
             highlighted: true,
           ),
           if (report.isEmpty) ...[
@@ -354,7 +336,7 @@ class _SummaryCard extends StatelessWidget {
         color: highlighted ? color.withOpacity(0.06) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-            color: highlighted ? color.withOpacity(0.35) : _C.border),
+            color: highlighted ? color.withOpacity(0.35) : AppColors.border),
       ),
       child: Row(
         children: [
@@ -374,17 +356,17 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 Text(label,
                     style: const TextStyle(
-                        fontSize: 12, color: _C.textSecondary)),
+                        fontSize: AppText.s12, color: AppColors.textSecondary)),
                 const SizedBox(height: 2),
                 Text(value,
                     style: TextStyle(
-                        fontSize: 20,
+                        fontSize: AppText.s20,
                         fontWeight: FontWeight.w800,
                         color: color)),
                 const SizedBox(height: 2),
                 Text(sub,
                     style: const TextStyle(
-                        fontSize: 11, color: _C.textSecondary)),
+                        fontSize: AppText.s11, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -423,7 +405,7 @@ class _SalesTab extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _C.border),
+              border: Border.all(color: AppColors.border),
             ),
             child: Column(
               children: [
@@ -433,7 +415,7 @@ class _SalesTab extends StatelessWidget {
                     product: report.topProducts[i],
                   ),
                   if (i < report.topProducts.length - 1)
-                    const Divider(height: 1, color: _C.border),
+                    const Divider(height: 1, color: AppColors.border),
                 ],
               ],
             ),
@@ -448,7 +430,7 @@ class _SalesTab extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _C.border),
+              border: Border.all(color: AppColors.border),
             ),
             child: Column(
               children: [
@@ -458,7 +440,7 @@ class _SalesTab extends StatelessWidget {
                     customer: report.topCustomers[i],
                   ),
                   if (i < report.topCustomers.length - 1)
-                    const Divider(height: 1, color: _C.border),
+                    const Divider(height: 1, color: AppColors.border),
                 ],
               ],
             ),
@@ -483,7 +465,7 @@ class _DailySalesChart extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: SizedBox(
         height: 160,
@@ -500,7 +482,7 @@ class _DailySalesChart extends StatelessWidget {
                     Text(
                       _fmtShort(d.total),
                       style: const TextStyle(
-                          fontSize: 9, color: _C.textSecondary),
+                          fontSize: AppText.s9, color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 2),
                     Flexible(
@@ -509,7 +491,7 @@ class _DailySalesChart extends StatelessWidget {
                         child: Container(
                           width: double.infinity,
                           decoration: BoxDecoration(
-                            color: _C.primary,
+                            color: AppColors.primary,
                             borderRadius: const BorderRadius.vertical(
                                 top: Radius.circular(4)),
                           ),
@@ -520,7 +502,7 @@ class _DailySalesChart extends StatelessWidget {
                     Text(
                       DateFormat('d/M', 'en').format(d.day),
                       style: const TextStyle(
-                          fontSize: 9, color: _C.textSecondary),
+                          fontSize: AppText.s9, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -549,16 +531,16 @@ class _TopProductRow extends StatelessWidget {
             height: 24,
             decoration: BoxDecoration(
               color: index <= 3
-                  ? _C.primary.withOpacity(0.15)
-                  : _C.surfaceGray,
+                  ? AppColors.primary.withOpacity(0.15)
+                  : AppColors.surfaceGray,
               borderRadius: BorderRadius.circular(6),
             ),
             alignment: Alignment.center,
             child: Text('$index',
                 style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppText.s11,
                     fontWeight: FontWeight.w800,
-                    color: index <= 3 ? _C.primary : _C.textSecondary)),
+                    color: index <= 3 ? AppColors.primary : AppColors.textSecondary)),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -569,18 +551,18 @@ class _TopProductRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600)),
+                        fontSize: AppText.s13, fontWeight: FontWeight.w600)),
                 Text('${_fmtNum(product.qty)} وحدة',
                     style: const TextStyle(
-                        fontSize: 11, color: _C.textSecondary)),
+                        fontSize: AppText.s11, color: AppColors.textSecondary)),
               ],
             ),
           ),
           Text(_fmt(product.total),
               style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: AppText.s13,
                   fontWeight: FontWeight.w800,
-                  color: _C.success)),
+                  color: AppColors.success)),
         ],
       ),
     );
@@ -603,16 +585,16 @@ class _TopCustomerRow extends StatelessWidget {
             height: 24,
             decoration: BoxDecoration(
               color: index <= 3
-                  ? _C.primary.withOpacity(0.15)
-                  : _C.surfaceGray,
+                  ? AppColors.primary.withOpacity(0.15)
+                  : AppColors.surfaceGray,
               borderRadius: BorderRadius.circular(6),
             ),
             alignment: Alignment.center,
             child: Text('$index',
                 style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppText.s11,
                     fontWeight: FontWeight.w800,
-                    color: index <= 3 ? _C.primary : _C.textSecondary)),
+                    color: index <= 3 ? AppColors.primary : AppColors.textSecondary)),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -623,18 +605,18 @@ class _TopCustomerRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600)),
+                        fontSize: AppText.s13, fontWeight: FontWeight.w600)),
                 Text('${customer.invoices} فاتورة',
                     style: const TextStyle(
-                        fontSize: 11, color: _C.textSecondary)),
+                        fontSize: AppText.s11, color: AppColors.textSecondary)),
               ],
             ),
           ),
           Text(_fmt(customer.total),
               style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: AppText.s13,
                   fontWeight: FontWeight.w800,
-                  color: _C.primary)),
+                  color: AppColors.primary)),
         ],
       ),
     );
@@ -658,25 +640,25 @@ class _CollectionsTab extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _C.success.withOpacity(0.08),
+            color: AppColors.success.withOpacity(0.08),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _C.success.withOpacity(0.3)),
+            border: Border.all(color: AppColors.success.withOpacity(0.3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('إجمالي التحصيلات',
                   style: TextStyle(
-                      fontSize: 12, color: _C.textSecondary)),
+                      fontSize: AppText.s12, color: AppColors.textSecondary)),
               const SizedBox(height: 4),
               Text(_fmt(total),
                   style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: AppText.s24,
                       fontWeight: FontWeight.w800,
-                      color: _C.success)),
+                      color: AppColors.success)),
               Text('${report.collectionsCount} دفعة',
                   style: const TextStyle(
-                      fontSize: 11, color: _C.textSecondary)),
+                      fontSize: AppText.s11, color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -694,7 +676,7 @@ class _CollectionsTab extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _C.border),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 children: [
@@ -703,20 +685,20 @@ class _CollectionsTab extends StatelessWidget {
                       Expanded(
                         child: Text(m.label,
                             style: const TextStyle(
-                                fontSize: 14,
+                                fontSize: AppText.s14,
                                 fontWeight: FontWeight.w700)),
                       ),
                       Text('${(pct * 100).toStringAsFixed(0)}%',
                           style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: AppText.s12,
                               fontWeight: FontWeight.w700,
-                              color: _C.textSecondary)),
+                              color: AppColors.textSecondary)),
                       const SizedBox(width: 8),
                       Text(_fmt(m.total),
                           style: const TextStyle(
-                              fontSize: 14,
+                              fontSize: AppText.s14,
                               fontWeight: FontWeight.w800,
-                              color: _C.warning)),
+                              color: AppColors.warning)),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -725,9 +707,9 @@ class _CollectionsTab extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: pct,
                       minHeight: 6,
-                      backgroundColor: _C.surfaceGray,
+                      backgroundColor: AppColors.surfaceGray,
                       valueColor:
-                          const AlwaysStoppedAnimation(_C.warning),
+                          const AlwaysStoppedAnimation(AppColors.warning),
                     ),
                   ),
                 ],
@@ -755,25 +737,25 @@ class _DebtsTab extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _C.danger.withOpacity(0.08),
+            color: AppColors.danger.withOpacity(0.08),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _C.danger.withOpacity(0.3)),
+            border: Border.all(color: AppColors.danger.withOpacity(0.3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('إجمالي المديونيات',
                   style: TextStyle(
-                      fontSize: 12, color: _C.textSecondary)),
+                      fontSize: AppText.s12, color: AppColors.textSecondary)),
               const SizedBox(height: 4),
               Text(_fmt(report.debtsTotal),
                   style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: AppText.s24,
                       fontWeight: FontWeight.w800,
-                      color: _C.danger)),
+                      color: AppColors.danger)),
               Text('${report.debts.length} عميل مدين',
                   style: const TextStyle(
-                      fontSize: 11, color: _C.textSecondary)),
+                      fontSize: AppText.s11, color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -785,14 +767,14 @@ class _DebtsTab extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _C.border),
+              border: Border.all(color: AppColors.border),
             ),
             child: Column(
               children: [
                 for (int i = 0; i < report.debts.length; i++) ...[
                   _DebtRow(debt: report.debts[i]),
                   if (i < report.debts.length - 1)
-                    const Divider(height: 1, color: _C.border),
+                    const Divider(height: 1, color: AppColors.border),
                 ],
               ],
             ),
@@ -816,7 +798,7 @@ class _DebtRow extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: _C.dangerLight,
+              color: AppColors.dangerLight,
               borderRadius: BorderRadius.circular(10),
             ),
             alignment: Alignment.center,
@@ -825,9 +807,9 @@ class _DebtRow extends StatelessWidget {
                   ? debt.customerName.substring(0, 1)
                   : '؟',
               style: const TextStyle(
-                  color: _C.danger,
+                  color: AppColors.danger,
                   fontWeight: FontWeight.w800,
-                  fontSize: 15),
+                  fontSize: AppText.s15),
             ),
           ),
           const SizedBox(width: 12),
@@ -839,19 +821,19 @@ class _DebtRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700)),
+                        fontSize: AppText.s13, fontWeight: FontWeight.w700)),
                 if (debt.phone != null && debt.phone!.isNotEmpty)
                   Text(debt.phone!,
                       style: const TextStyle(
-                          fontSize: 11, color: _C.textSecondary)),
+                          fontSize: AppText.s11, color: AppColors.textSecondary)),
               ],
             ),
           ),
           Text(_fmt(debt.balance),
               style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: AppText.s14,
                   fontWeight: FontWeight.w800,
-                  color: _C.danger)),
+                  color: AppColors.danger)),
         ],
       ),
     );
@@ -870,9 +852,9 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(text,
         style: const TextStyle(
-            fontSize: 14,
+            fontSize: AppText.s14,
             fontWeight: FontWeight.w800,
-            color: _C.text));
+            color: AppColors.text));
   }
 }
 
@@ -880,13 +862,13 @@ Widget _emptyNote(String text) {
   return Container(
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      color: _C.surfaceGray,
+      color: AppColors.surfaceGray,
       borderRadius: BorderRadius.circular(12),
     ),
     child: Center(
       child: Text(text,
           style: const TextStyle(
-              fontSize: 13, color: _C.textSecondary)),
+              fontSize: AppText.s13, color: AppColors.textSecondary)),
     ),
   );
 }
@@ -906,17 +888,3 @@ String _fmtNum(double v) {
   return v.toStringAsFixed(2);
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const warning = Color(0xFFE65100);
-  static const danger = Color(0xFFC62828);
-  static const dangerLight = Color(0xFFFFEBEE);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const bg = Color(0xFFFAFAFA);
-}

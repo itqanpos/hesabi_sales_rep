@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 import '../../../../core/push/push_service.dart';
 
 import '../../../sales/data/invoice_settings_repository.dart';
@@ -8,23 +10,6 @@ import '../../../sales/presentation/widgets/bluetooth_printer_service.dart';
 import '../../../sales/presentation/widgets/direct_invoice_printer.dart';
 import '../../domain/settings_models.dart';
 import '../../../../core/errors/user_message.dart';
-
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const successLight = Color(0xFFE8F5E9);
-  static const warning = Color(0xFFE65100);
-  static const warningLight = Color(0xFFFFF3E0);
-  static const danger = Color(0xFFC62828);
-  static const surface = Colors.white;
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-  static const bg = Color(0xFFFAFAFA);
-}
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -178,7 +163,7 @@ class _SettingsPageState extends State<SettingsPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? _C.danger : _C.success,
+        backgroundColor: isError ? AppColors.danger : AppColors.success,
       ),
     );
   }
@@ -191,11 +176,11 @@ class _SettingsPageState extends State<SettingsPage> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: _C.bg,
+        backgroundColor: AppColors.bg,
         appBar: _buildAppBar(),
         body: _loading
             ? const Center(
-                child: CircularProgressIndicator(color: _C.primary))
+                child: CircularProgressIndicator(color: AppColors.primary))
             : _error != null
                 ? _buildError()
                 : _buildBody(),
@@ -206,11 +191,11 @@ class _SettingsPageState extends State<SettingsPage> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      backgroundColor: _C.primary,
+      backgroundColor: AppColors.primary,
       foregroundColor: Colors.white,
       elevation: 0,
       title: const Text('الإعدادات',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppText.s18)),
       actions: [
         IconButton(
           onPressed: _loading ? null : _load,
@@ -228,7 +213,7 @@ class _SettingsPageState extends State<SettingsPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, color: _C.danger, size: 56),
+            const Icon(Icons.error_outline, color: AppColors.danger, size: 56),
             const SizedBox(height: 12),
             Text(_error!, textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -291,30 +276,30 @@ class _SettingsPageState extends State<SettingsPage> {
           // Header with "read only" badge
           Row(
             children: [
-              const Icon(Icons.business, color: _C.primary, size: 20),
+              const Icon(Icons.business, color: AppColors.primary, size: 20),
               const SizedBox(width: 8),
               const Text('بيانات الشركة',
                   style: TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w800)),
+                      fontSize: AppText.s14, fontWeight: FontWeight.w800)),
               const Spacer(),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: _C.warningLight,
+                  color: AppColors.warningLight,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.lock_outline,
-                        size: 12, color: _C.warning),
+                        size: 12, color: AppColors.warning),
                     SizedBox(width: 4),
                     Text('قراءة فقط',
                         style: TextStyle(
-                            fontSize: 10,
+                            fontSize: AppText.s10,
                             fontWeight: FontWeight.w700,
-                            color: _C.warning)),
+                            color: AppColors.warning)),
                   ],
                 ),
               ),
@@ -328,15 +313,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: _C.surfaceGray,
+                  color: AppColors.surfaceGray,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _C.border),
+                  border: Border.all(color: AppColors.border),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: logoUrl != null
                     ? Image.network(logoUrl, fit: BoxFit.cover)
                     : const Icon(Icons.business,
-                        size: 32, color: _C.textSecondary),
+                        size: 32, color: AppColors.textSecondary),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -346,7 +331,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     Text(
                       _company?.name ?? '—',
                       style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w800),
+                          fontSize: AppText.s15, fontWeight: FontWeight.w800),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -356,11 +341,11 @@ class _SettingsPageState extends State<SettingsPage> {
                       Row(
                         children: [
                           const Icon(Icons.phone,
-                              size: 12, color: _C.textSecondary),
+                              size: 12, color: AppColors.textSecondary),
                           const SizedBox(width: 4),
                           Text(_company!.phone!,
                               style: const TextStyle(
-                                  fontSize: 11, color: _C.textSecondary)),
+                                  fontSize: AppText.s11, color: AppColors.textSecondary)),
                         ],
                       ),
                     ],
@@ -370,7 +355,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 12),
-          const Divider(height: 1, color: _C.border),
+          const Divider(height: 1, color: AppColors.border),
           const SizedBox(height: 12),
           // Hesabi print settings (read-only preview)
           _readOnlyRow(
@@ -395,19 +380,19 @@ class _SettingsPageState extends State<SettingsPage> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: _C.primaryLight,
+              color: AppColors.primaryLight,
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Row(
               children: [
-                Icon(Icons.info_outline, size: 16, color: _C.primaryDark),
+                Icon(Icons.info_outline, size: 16, color: AppColors.primaryDark),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'لتعديل بيانات الشركة أو إعدادات الطباعة، افتح تطبيق Hesabi الرئيسي.',
                     style: TextStyle(
-                        fontSize: 11,
-                        color: _C.primaryDark,
+                        fontSize: AppText.s11,
+                        color: AppColors.primaryDark,
                         fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -426,18 +411,18 @@ class _SettingsPageState extends State<SettingsPage> {
   }) {
     return Row(
       children: [
-        Icon(icon, size: 14, color: _C.textSecondary),
+        Icon(icon, size: 14, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(label,
               style: const TextStyle(
-                  fontSize: 12, color: _C.textSecondary)),
+                  fontSize: AppText.s12, color: AppColors.textSecondary)),
         ),
         Text(value,
             style: const TextStyle(
-                fontSize: 12,
+                fontSize: AppText.s12,
                 fontWeight: FontWeight.w700,
-                color: _C.text)),
+                color: AppColors.text)),
       ],
     );
   }
@@ -456,38 +441,38 @@ class _SettingsPageState extends State<SettingsPage> {
               height: 40,
               decoration: BoxDecoration(
                 color: _printerAddress != null
-                    ? _C.successLight
-                    : _C.surfaceGray,
+                    ? AppColors.successLight
+                    : AppColors.surfaceGray,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
                 Icons.print,
                 color: _printerAddress != null
-                    ? _C.success
-                    : _C.textSecondary,
+                    ? AppColors.success
+                    : AppColors.textSecondary,
                 size: 22,
               ),
             ),
             title: Text(
               _printerName ?? 'لا توجد طابعة',
               style: const TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w700),
+                  fontSize: AppText.s14, fontWeight: FontWeight.w700),
             ),
             subtitle: _printerAddress != null
                 ? Text(
                     '$_printerAddress — الطباعة بتطلع عليها على طول',
                     style: const TextStyle(
-                        fontSize: 11, color: _C.textSecondary),
+                        fontSize: AppText.s11, color: AppColors.textSecondary),
                   )
                 : const Text('لم يتم ربط طابعة بعد',
                     style:
-                        TextStyle(fontSize: 11, color: _C.textSecondary)),
+                        TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary)),
             trailing: _loadingPrinter
                 ? const SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: _C.primary),
+                        strokeWidth: 2, color: AppColors.primary),
                   )
                 : TextButton(
                     onPressed: _changePrinter,
@@ -495,26 +480,26 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
           ),
           if (_printerAddress != null) ...[
-            const Divider(height: 1, color: _C.border),
+            const Divider(height: 1, color: AppColors.border),
             ListTile(
               leading: Container(
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: _C.primaryLight,
+                  color: AppColors.primaryLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.receipt_long,
-                    color: _C.primary, size: 22),
+                    color: AppColors.primary, size: 22),
               ),
               title: const Text('طباعة تجريبية',
                   style:
-                      TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                      TextStyle(fontSize: AppText.s14, fontWeight: FontWeight.w700)),
               subtitle: const Text('اختبار جودة الطباعة والترميز العربي',
                   style:
-                      TextStyle(fontSize: 11, color: _C.textSecondary)),
+                      TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary)),
               trailing:
-                  const Icon(Icons.chevron_left, color: _C.textSecondary),
+                  const Icon(Icons.chevron_left, color: AppColors.textSecondary),
               onTap: _testPrint,
             ),
           ],
@@ -545,18 +530,18 @@ class _SettingsPageState extends State<SettingsPage> {
                     Row(
                       children: [
                         const Icon(Icons.description_outlined,
-                            size: 20, color: _C.textSecondary),
+                            size: 20, color: AppColors.textSecondary),
                         const SizedBox(width: 12),
                         const Expanded(
                           child: Text('حجم الورق على جهازي',
                               style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: AppText.s14,
                                   fontWeight: FontWeight.w700)),
                         ),
                         // Toggle to enable override
                         Switch(
                           value: _edited.paperWidth != null,
-                          activeColor: _C.primary,
+                          activeColor: AppColors.primary,
                           onChanged: (enabled) {
                             setState(() {
                               _edited = LocalPrintOverrides(
@@ -575,10 +560,10 @@ class _SettingsPageState extends State<SettingsPage> {
                           ? 'مخصص لجهازك'
                           : 'يستخدم إعداد Hesabi ($hesabiPaper)',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: AppText.s11,
                         color: _edited.paperWidth != null
-                            ? _C.primary
-                            : _C.textSecondary,
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -601,15 +586,15 @@ class _SettingsPageState extends State<SettingsPage> {
                           });
                         },
                         style: SegmentedButton.styleFrom(
-                          selectedBackgroundColor: _C.primaryLight,
-                          selectedForegroundColor: _C.primaryDark,
+                          selectedBackgroundColor: AppColors.primaryLight,
+                          selectedForegroundColor: AppColors.primaryDark,
                         ),
                       ),
                     ],
                   ],
                 ),
               ),
-              const Divider(height: 1, color: _C.border),
+              const Divider(height: 1, color: AppColors.border),
 
               // Font scale override
               Padding(
@@ -620,17 +605,17 @@ class _SettingsPageState extends State<SettingsPage> {
                     Row(
                       children: [
                         const Icon(Icons.text_fields,
-                            size: 20, color: _C.textSecondary),
+                            size: 20, color: AppColors.textSecondary),
                         const SizedBox(width: 12),
                         const Expanded(
                           child: Text('حجم الخط على جهازي',
                               style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: AppText.s14,
                                   fontWeight: FontWeight.w700)),
                         ),
                         Switch(
                           value: _edited.fontScale != null,
-                          activeColor: _C.primary,
+                          activeColor: AppColors.primary,
                           onChanged: (enabled) {
                             setState(() {
                               _edited = LocalPrintOverrides(
@@ -649,10 +634,10 @@ class _SettingsPageState extends State<SettingsPage> {
                           ? 'مخصص لجهازك (${_edited.fontScale!.toStringAsFixed(2)}×)'
                           : 'يستخدم إعداد Hesabi (${hesabiFont.toStringAsFixed(2)}×)',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: AppText.s11,
                         color: _edited.fontScale != null
-                            ? _C.primary
-                            : _C.textSecondary,
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -663,7 +648,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         min: 0.8,
                         max: 2.0,
                         divisions: 12,
-                        activeColor: _C.primary,
+                        activeColor: AppColors.primary,
                         label:
                             '${_edited.fontScale!.toStringAsFixed(1)}×',
                         onChanged: (v) {
@@ -683,12 +668,12 @@ class _SettingsPageState extends State<SettingsPage> {
                           children: [
                             Text('صغير',
                                 style: TextStyle(
-                                    fontSize: 11,
-                                    color: _C.textSecondary)),
+                                    fontSize: AppText.s11,
+                                    color: AppColors.textSecondary)),
                             Text('كبير',
                                 style: TextStyle(
-                                    fontSize: 11,
-                                    color: _C.textSecondary)),
+                                    fontSize: AppText.s11,
+                                    color: AppColors.textSecondary)),
                           ],
                         ),
                       ),
@@ -711,7 +696,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Text(
                   'التخصيص يُحفظ على جهازك فقط — لا يؤثر على Hesabi أو أجهزة المندوبين الآخرين.',
                   style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppText.s11,
                       color: Colors.grey.shade600,
                       height: 1.4),
                 ),
@@ -737,48 +722,48 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Column(
         children: [
           ListTile(
-            leading: const Icon(Icons.person, color: _C.primary),
+            leading: const Icon(Icons.person, color: AppColors.primary),
             title: const Text('مسجل الدخول بـ',
-                style: TextStyle(fontSize: 12, color: _C.textSecondary)),
+                style: TextStyle(fontSize: AppText.s12, color: AppColors.textSecondary)),
             subtitle: Text(fullName,
                 style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: AppText.s14,
                     fontWeight: FontWeight.w700,
-                    color: _C.text)),
+                    color: AppColors.text)),
             trailing: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 140),
               child: Text(
                 email,
                 textAlign: TextAlign.left,
                 style: const TextStyle(
-                    fontSize: 11, color: _C.textSecondary),
+                    fontSize: AppText.s11, color: AppColors.textSecondary),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
           ),
-          const Divider(height: 1, color: _C.border),
+          const Divider(height: 1, color: AppColors.border),
           ListTile(
             leading: const Icon(Icons.info_outline,
-                color: _C.textSecondary),
+                color: AppColors.textSecondary),
             title: const Text('إصدار التطبيق',
                 style:
-                    TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                    TextStyle(fontSize: AppText.s14, fontWeight: FontWeight.w700)),
             trailing: const Text('1.0.0',
                 style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppText.s13,
                     fontWeight: FontWeight.w600,
-                    color: _C.textSecondary)),
+                    color: AppColors.textSecondary)),
           ),
-          const Divider(height: 1, color: _C.border),
+          const Divider(height: 1, color: AppColors.border),
           ListTile(
-            leading: const Icon(Icons.logout, color: _C.danger),
+            leading: const Icon(Icons.logout, color: AppColors.danger),
             title: const Text('تسجيل الخروج',
                 style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppText.s14,
                     fontWeight: FontWeight.w700,
-                    color: _C.danger)),
+                    color: AppColors.danger)),
             trailing:
-                const Icon(Icons.chevron_left, color: _C.danger),
+                const Icon(Icons.chevron_left, color: AppColors.danger),
             onTap: _confirmLogout,
           ),
         ],
@@ -799,7 +784,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: _C.danger),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             child: const Text('تسجيل الخروج'),
           ),
         ],
@@ -840,7 +825,7 @@ class _SettingsPageState extends State<SettingsPage> {
           child: ElevatedButton.icon(
             onPressed: _saving ? null : _save,
             style: ElevatedButton.styleFrom(
-              backgroundColor: _C.primary,
+              backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(28),
@@ -857,7 +842,7 @@ class _SettingsPageState extends State<SettingsPage> {
             label: Text(
               _saving ? 'جاري الحفظ...' : 'حفظ التخصيص',
               style: const TextStyle(
-                  fontSize: 15, fontWeight: FontWeight.w800),
+                  fontSize: AppText.s15, fontWeight: FontWeight.w800),
             ),
           ),
         ),
@@ -870,9 +855,9 @@ class _SettingsPageState extends State<SettingsPage> {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Text(title,
           style: const TextStyle(
-              fontSize: 15,
+              fontSize: AppText.s15,
               fontWeight: FontWeight.w800,
-              color: _C.text)),
+              color: AppColors.text)),
     );
   }
 }
@@ -890,9 +875,9 @@ class _Card extends StatelessWidget {
     return Container(
       padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _C.surface,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: child,
     );
@@ -920,7 +905,7 @@ class _PrinterPickerSheet extends StatelessWidget {
               width: 42,
               height: 6,
               decoration: BoxDecoration(
-                color: _C.border,
+                color: AppColors.border,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -928,27 +913,27 @@ class _PrinterPickerSheet extends StatelessWidget {
               padding: EdgeInsets.all(16),
               child: Text('اختر الطابعة',
                   style: TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w800)),
+                      fontSize: AppText.s16, fontWeight: FontWeight.w800)),
             ),
-            const Divider(height: 1, color: _C.border),
+            const Divider(height: 1, color: AppColors.border),
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: printers.length,
                 separatorBuilder: (_, __) =>
-                    const Divider(height: 1, color: _C.border),
+                    const Divider(height: 1, color: AppColors.border),
                 itemBuilder: (_, i) {
                   final d = printers[i];
                   final name = d.name as String? ?? 'طابعة';
                   final address = d.address as String? ?? '';
                   return ListTile(
-                    leading: const Icon(Icons.print, color: _C.primary),
+                    leading: const Icon(Icons.print, color: AppColors.primary),
                     title: Text(name,
                         style:
                             const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(address,
                         style: const TextStyle(
-                            fontSize: 11, color: _C.textSecondary)),
+                            fontSize: AppText.s11, color: AppColors.textSecondary)),
                     onTap: () async {
                       if (address.isEmpty) return;
                       await BluetoothPrinterService.savePrinter(

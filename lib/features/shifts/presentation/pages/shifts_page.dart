@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
 import '../../../../core/network/offline_queue.dart';
@@ -201,7 +203,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
                   const Text(
                     'آخر الورديات',
                     style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        TextStyle(fontSize: AppText.s16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   if (_historyError != null) ...<Widget>[
@@ -217,7 +219,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: Text(
                         'مفيش ورديات مسجلة لسه.',
-                        style: TextStyle(color: Color(0xFF6B7280)),
+                        style: TextStyle(color: AppColors.meta),
                       ),
                     ),
                   for (final Shift shift in _history) _historyTile(shift),
@@ -234,10 +236,10 @@ class _ShiftsPageState extends State<ShiftsPage> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: open ? const Color(0xFFE8F5F1) : const Color(0xFFFDECEC),
+        color: open ? AppColors.brandTint : AppColors.dangerSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: open ? const Color(0xFF0F7B6C) : const Color(0xFFB91C1C),
+          color: open ? AppColors.brand : AppColors.dangerStrong,
         ),
       ),
       child: Column(
@@ -247,16 +249,16 @@ class _ShiftsPageState extends State<ShiftsPage> {
             children: <Widget>[
               Icon(
                 open ? Icons.lock_open : Icons.lock_outline,
-                color: open ? const Color(0xFF0F7B6C) : const Color(0xFFB91C1C),
+                color: open ? AppColors.brand : AppColors.dangerStrong,
               ),
               const SizedBox(width: 8),
               Text(
                 open ? 'ورديتك مفتوحة' : 'مفيش وردية مفتوحة',
                 style: TextStyle(
-                  fontSize: 17,
+                  fontSize: AppText.s17,
                   fontWeight: FontWeight.w800,
                   color:
-                      open ? const Color(0xFF0F7B6C) : const Color(0xFFB91C1C),
+                      open ? AppColors.brand : AppColors.dangerStrong,
                 ),
               ),
             ],
@@ -266,9 +268,9 @@ class _ShiftsPageState extends State<ShiftsPage> {
             const Text(
               'دي آخر حالة معروفة قبل الخطأ، ومش مؤكدة.',
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: AppText.s125,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFFB45309),
+                color: AppColors.warningStrong,
               ),
             ),
             const SizedBox(height: 6),
@@ -277,28 +279,28 @@ class _ShiftsPageState extends State<ShiftsPage> {
             Text(
               'اتفتحت ${_dateLabel(current.businessDate ?? current.openedAt)} '
               'الساعة ${_timeLabel(current.openedAt)}',
-              style: const TextStyle(fontSize: 13.5),
+              style: const TextStyle(fontSize: AppText.s135),
             ),
             const SizedBox(height: 4),
             Text(
               'الرصيد الافتتاحي: ${current.openingFloat.toStringAsFixed(2)} ج.م',
-              style: const TextStyle(fontSize: 13.5),
+              style: const TextStyle(fontSize: AppText.s135),
             ),
             if (current.isFromPreviousDay) ...<Widget>[
               const SizedBox(height: 8),
               const Text(
                 'الوردية دي من يوم سابق. لازم تتقفل بمعدود وفرق قبل أي حركة كاش النهاردة.',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppText.s13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFFB45309),
+                  color: AppColors.warningStrong,
                 ),
               ),
             ],
           ] else
             const Text(
               'قبل أي بيع نقدي أو تحصيل كاش، افتح ورديتك وحدد الرصيد الافتتاحي.',
-              style: TextStyle(fontSize: 13.5),
+              style: TextStyle(fontSize: AppText.s135),
             ),
           const SizedBox(height: 16),
           SizedBox(
@@ -328,8 +330,8 @@ class _ShiftsPageState extends State<ShiftsPage> {
     ].join(' • ');
 
     final Color varianceColor = variance == null || variance.abs() < 0.005
-        ? const Color(0xFF0F7B6C)
-        : (variance > 0 ? const Color(0xFF1D4ED8) : const Color(0xFFB91C1C));
+        ? AppColors.brand
+        : (variance > 0 ? AppColors.infoStrong : AppColors.dangerStrong);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -337,12 +339,12 @@ class _ShiftsPageState extends State<ShiftsPage> {
         title: Text(
           '${_dateLabel(shift.businessDate ?? shift.openedAt)} — '
           '${_timeLabel(shift.openedAt)}',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppText.s14),
         ),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 12.5)),
+        subtitle: Text(subtitle, style: const TextStyle(fontSize: AppText.s125)),
         trailing: open
             ? const Chip(
-                label: Text('مفتوحة', style: TextStyle(fontSize: 11)),
+                label: Text('مفتوحة', style: TextStyle(fontSize: AppText.s11)),
               )
             : (variance == null
                 ? null
@@ -374,31 +376,31 @@ class _StatusErrorCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDECEC),
+        color: AppColors.dangerSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFB91C1C)),
+        border: Border.all(color: AppColors.dangerStrong),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(Icons.cloud_off, color: Color(0xFFB91C1C), size: 20),
+              const Icon(Icons.cloud_off, color: AppColors.dangerStrong, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: AppText.s15,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFFB91C1C),
+                    color: AppColors.dangerStrong,
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(message, style: const TextStyle(fontSize: 13)),
+          Text(message, style: const TextStyle(fontSize: AppText.s13)),
           const SizedBox(height: 8),
           TextButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
         ],
@@ -431,21 +433,21 @@ class _SnapshotNote extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF7ED),
+        color: AppColors.warningSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFDBA74)),
+        border: Border.all(color: AppColors.warningBorder),
       ),
       child: Row(
         children: <Widget>[
-          const Icon(Icons.cloud_off, size: 16, color: Color(0xFFB45309)),
+          const Icon(Icons.cloud_off, size: 16, color: AppColors.warningStrong),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               'مفيش اتصال — دي نسخة الجهاز ($when).',
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: AppText.s12,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFFB45309),
+                color: AppColors.warningStrong,
               ),
             ),
           ),

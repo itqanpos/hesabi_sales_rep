@@ -2,8 +2,9 @@
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
 import '../../../pos/presentation/pages/pos_barcode_scanner_page.dart';
@@ -11,18 +12,6 @@ import '../../../../core/utils/arabic_count.dart';
 import '../../data/custody_repository.dart' show translateCustodyError;
 import '../../domain/entities/stock_item.dart';
 import '../providers/custody_providers.dart';
-
-/// ألوان الشاشة زي التصميم المعتمد.
-abstract final class _R {
-  static const Color primary = AppTheme.primary;
-  static const Color bg = Color(0xFFF7F8FA);
-  static const Color border = Color(0xFFE3E6EC);
-  static const Color text = Color(0xFF1A1D23);
-  static const Color textSecondary = Color(0xFF6B7280);
-  /// خلفية السطر اللي في الطلب: نفس تدرّج الهوية بتاع التطبيق.
-  static const Color selectedBg = Color(0xFFF1F7F4);
-}
-
 /// صفحة «طلب بضاعة» للمندوب.
 ///
 /// المندوب بيدور بالاسم أو الكود أو الباركود، بيزوّد الكمية بزرار + و−،
@@ -178,15 +167,15 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
         ref.watch(mainWarehouseStockForRepProvider(widget.companyId));
 
     return Scaffold(
-      backgroundColor: _R.bg,
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        iconTheme: const IconThemeData(color: _R.text),
+        iconTheme: const IconThemeData(color: AppColors.ink),
         title: const Text(
           'طلب بضاعة',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: AppText.s17, fontWeight: FontWeight.w700),
         ),
         centerTitle: true,
       ),
@@ -198,7 +187,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
             child: Text(
               translateCustodyError(e),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _R.textSecondary),
+              style: const TextStyle(color: AppColors.meta),
             ),
           ),
         ),
@@ -229,11 +218,11 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                     contentPadding: const EdgeInsets.symmetric(vertical: 14),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: _R.border),
+                      borderSide: const BorderSide(color: AppColors.line),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: _R.border),
+                      borderSide: const BorderSide(color: AppColors.line),
                     ),
                   ),
                 ),
@@ -249,8 +238,8 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                         child: Text(
                           'الأكثر طلبًا عندك',
                           style: TextStyle(
-                            fontSize: 11.5,
-                            color: _R.textSecondary,
+                            fontSize: AppText.s115,
+                            color: AppColors.meta,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -266,13 +255,13 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                             final WarehouseStockItem item = suggestions[i];
                             return ActionChip(
                               label: Text(item.productName,
-                                  style: const TextStyle(fontSize: 12)),
+                                  style: const TextStyle(fontSize: AppText.s12)),
                               onPressed: () {
                                 _searchCtrl.text = item.productName;
                                 setState(() => _query = item.productName);
                               },
                               backgroundColor: Colors.white,
-                              side: const BorderSide(color: _R.border),
+                              side: const BorderSide(color: AppColors.line),
                             );
                           },
                         ),
@@ -308,9 +297,9 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                       child: Text(
                         'الصنف · المتاح بالمخزن',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppText.s115,
                           fontWeight: FontWeight.w700,
-                          color: _R.textSecondary,
+                          color: AppColors.meta,
                         ),
                       ),
                     ),
@@ -321,9 +310,9 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: AppText.s11,
                           fontWeight: FontWeight.w700,
-                          color: _R.textSecondary,
+                          color: AppColors.meta,
                         ),
                       ),
                     ),
@@ -340,7 +329,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                                 ? 'مفيش أصناف متاحة في المخزن الرئيسي دلوقتي.'
                                 : 'الصنف مش موجود: ${_query.trim()}',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: _R.textSecondary),
+                            style: const TextStyle(color: AppColors.meta),
                           ),
                         ),
                       )
@@ -348,7 +337,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                         padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
                         itemCount: visible.length,
                         separatorBuilder: (_, __) =>
-                            const Divider(height: 1, color: _R.border),
+                            const Divider(height: 1, color: AppColors.line),
                         itemBuilder: (BuildContext _, int i) => _StockRow(
                           item: visible[i],
                           quantity: _quantities[visible[i].productId] ?? 0,
@@ -388,7 +377,7 @@ class _StockRow extends StatelessWidget {
     // سطر جدول: الاسم وتفاصيله على اليمين وخانة الكمية على الشمال، والسطر
     // اللي في الطلب بياخد خلفية فاتحة عشان يبان وسط القايمة.
     return Container(
-      color: selected ? _R.selectedBg : Colors.white,
+      color: selected ? AppColors.brandSelected : Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: <Widget>[
@@ -402,9 +391,9 @@ class _StockRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: AppText.s14,
                     fontWeight: FontWeight.w700,
-                    color: _R.text,
+                    color: AppColors.ink,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -418,8 +407,8 @@ class _StockRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 11.5,
-                    color: _R.textSecondary,
+                    fontSize: AppText.s115,
+                    color: AppColors.meta,
                   ),
                 ),
               ],
@@ -457,16 +446,16 @@ class _FilterChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? _R.primary.withAlpha(18) : Colors.white,
+          color: selected ? AppColors.brand.withAlpha(18) : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: selected ? _R.primary : _R.border),
+          border: Border.all(color: selected ? AppColors.brand : AppColors.line),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: AppText.s125,
             fontWeight: FontWeight.w700,
-            color: selected ? _R.primary : _R.textSecondary,
+            color: selected ? AppColors.brand : AppColors.meta,
           ),
         ),
       ),
@@ -573,17 +562,17 @@ class _StepperState extends State<_Stepper> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textInputAction: TextInputAction.done,
         style: TextStyle(
-          fontSize: 15,
+          fontSize: AppText.s15,
           fontWeight: FontWeight.w800,
-          color: widget.highlighted ? _R.primary : _R.text,
+          color: widget.highlighted ? AppColors.brand : AppColors.ink,
         ),
         decoration: InputDecoration(
           isDense: true,
           hintText: '0',
           hintStyle: const TextStyle(
-            fontSize: 15,
+            fontSize: AppText.s15,
             fontWeight: FontWeight.w400,
-            color: _R.textSecondary,
+            color: AppColors.meta,
           ),
           filled: true,
           fillColor: Colors.white,
@@ -591,13 +580,13 @@ class _StepperState extends State<_Stepper> {
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide(
-              color: widget.highlighted ? _R.primary : _R.border,
+              color: widget.highlighted ? AppColors.brand : AppColors.line,
               width: widget.highlighted ? 1.6 : 1,
             ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: _R.primary, width: 1.6),
+            borderSide: const BorderSide(color: AppColors.brand, width: 1.6),
           ),
         ),
         onChanged: (String v) {
@@ -635,7 +624,7 @@ class _BottomBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: _R.border)),
+        border: Border(top: BorderSide(color: AppColors.line)),
       ),
       child: SafeArea(
         top: false,
@@ -650,17 +639,17 @@ class _BottomBar extends StatelessWidget {
                   child: Text(
                     '${arabicCount(lines, ArabicNoun.product)} في الطلب',
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: AppText.s13,
                       fontWeight: FontWeight.w800,
-                      color: _R.text,
+                      color: AppColors.ink,
                     ),
                   ),
                 ),
                 Text(
                   arabicQuantity(units, ArabicNoun.unit),
                   style: const TextStyle(
-                    fontSize: 12,
-                    color: _R.textSecondary,
+                    fontSize: AppText.s12,
+                    color: AppColors.meta,
                   ),
                 ),
               ],
@@ -679,7 +668,7 @@ class _BottomBar extends StatelessWidget {
                     : const Icon(Icons.send, size: 18),
                 label: const Text('إرسال الطلب'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: _R.primary,
+                  backgroundColor: AppColors.brand,
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

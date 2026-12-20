@@ -3,6 +3,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
 import '../../data/collections_repository.dart';
@@ -139,26 +142,26 @@ class _CollectionsPageState extends State<CollectionsPage> {
     return Directionality(
       textDirection: ui.TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: _C.bg,
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _openNewPayment,
-          backgroundColor: _C.primary,
-          icon: const Icon(Icons.add, color: Colors.white),
-          label: const Text(
-            'تسجيل دفعة',
-            style: TextStyle(
-                color: Colors.white, fontWeight: FontWeight.w700),
-          ),
-        ),
+        backgroundColor: AppColors.bg,
         body: Column(
           children: [
-            _Header(total: _total, count: _entries.length),
+            ScreenHeader(
+              title: 'التحصيلات',
+              stats: <ScreenStat>[
+                ScreenStat('إجمالي', _fmtMoney(_total)),
+                ScreenStat('عدد الدفعات', '${_entries.length}'),
+              ],
+            ),
             _FilterStrip(
               current: _filter,
               onChanged: (f) {
                 setState(() => _filter = f);
                 _load();
               },
+              trailing: AddActionButton(
+                label: 'تسجيل دفعة',
+                onPressed: _openNewPayment,
+              ),
             ),
             if (_fromCache) _SnapshotNote(savedAt: _savedAt),
             Expanded(child: _buildBody()),
@@ -171,7 +174,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
   Widget _buildBody() {
     if (_loading) {
       return const Center(
-          child: CircularProgressIndicator(color: _C.primary));
+          child: CircularProgressIndicator(color: AppColors.primary));
     }
     if (_error != null) {
       return _ErrorView(message: _error!, onRetry: _load);
@@ -184,12 +187,12 @@ class _CollectionsPageState extends State<CollectionsPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.payments_outlined,
-                  size: 56, color: _C.textSecondary),
+                  size: 56, color: AppColors.textSecondary),
               SizedBox(height: 12),
               Text(
                 'لا توجد تحصيلات في هذه الفترة',
                 style:
-                    TextStyle(color: _C.textSecondary, fontSize: 15),
+                    TextStyle(color: AppColors.textSecondary, fontSize: AppText.s15),
               ),
             ],
           ),
@@ -197,10 +200,10 @@ class _CollectionsPageState extends State<CollectionsPage> {
       );
     }
     return RefreshIndicator(
-      color: _C.primary,
+      color: AppColors.primary,
       onRefresh: _load,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         itemCount: _entries.length,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (_, i) => _CollectionTile(entry: _entries[i]),
@@ -211,95 +214,17 @@ class _CollectionsPageState extends State<CollectionsPage> {
 
 // ─── Header ─────────────────────────────────────────────────────────────────
 
-class _Header extends StatelessWidget {
-  final double total;
-  final int count;
-  const _Header({required this.total, required this.count});
-
-  @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.of(context).padding.top;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(20, top + 16, 20, 20),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [_C.primary, _C.primaryDark],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-              ),
-              const Text(
-                'التحصيلات',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _StatChip(label: 'إجمالي', value: _fmtMoney(total)),
-              const SizedBox(width: 10),
-              _StatChip(label: 'عدد الدفعات', value: '$count'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  final String label;
-  final String value;
-  const _StatChip({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.18),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style:
-                  const TextStyle(color: Colors.white70, fontSize: 11)),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // ─── Filter strip ───────────────────────────────────────────────────────────
 
 class _FilterStrip extends StatelessWidget {
   final _Filter current;
   final ValueChanged<_Filter> onChanged;
-  const _FilterStrip({required this.current, required this.onChanged});
+  final Widget? trailing;
+  const _FilterStrip({
+    required this.current,
+    required this.onChanged,
+    this.trailing,
+  });
 
   static const _labels = {
     _Filter.today: 'اليوم',
@@ -313,10 +238,13 @@ class _FilterStrip extends StatelessWidget {
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: _Filter.values.map((f) {
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: _Filter.values.map((f) {
             final selected = f == current;
             return Padding(
               padding: const EdgeInsets.only(left: 8),
@@ -324,19 +252,26 @@ class _FilterStrip extends StatelessWidget {
                 label: Text(_labels[f]!),
                 selected: selected,
                 onSelected: (_) => onChanged(f),
-                selectedColor: _C.primaryLight,
+                selectedColor: AppColors.primaryLight,
                 labelStyle: TextStyle(
-                  color: selected ? _C.primaryDark : _C.text,
+                  color: selected ? AppColors.primaryDark : AppColors.text,
                   fontWeight:
                       selected ? FontWeight.w700 : FontWeight.w500,
                 ),
                 side: BorderSide(
-                    color: selected ? _C.primary : _C.border),
+                    color: selected ? AppColors.primary : AppColors.border),
                 backgroundColor: Colors.white,
               ),
             );
           }).toList(),
-        ),
+              ),
+            ),
+          ),
+          if (trailing != null) ...<Widget>[
+            const SizedBox(width: 8),
+            trailing!,
+          ],
+        ],
       ),
     );
   }
@@ -355,7 +290,7 @@ class _CollectionTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -363,10 +298,10 @@ class _CollectionTile extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: _C.successLight,
+              color: AppColors.successLight,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.payments, color: _C.success),
+            child: const Icon(Icons.payments, color: AppColors.success),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -378,13 +313,13 @@ class _CollectionTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w700),
+                      fontSize: AppText.s15, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${entry.methodLabel} · ${_fmtDateTime(entry.createdAt)}',
                   style: const TextStyle(
-                      fontSize: 12, color: _C.textSecondary),
+                      fontSize: AppText.s12, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -393,9 +328,9 @@ class _CollectionTile extends StatelessWidget {
           Text(
             _fmtMoney(entry.amount),
             style: const TextStyle(
-                fontSize: 16,
+                fontSize: AppText.s16,
                 fontWeight: FontWeight.w800,
-                color: _C.success),
+                color: AppColors.success),
           ),
         ],
       ),
@@ -419,13 +354,13 @@ class _ErrorView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.error_outline,
-                size: 48, color: _C.danger),
+                size: 48, color: AppColors.danger),
             const SizedBox(height: 12),
             Text(
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  color: _C.textSecondary, fontSize: 13),
+                  color: AppColors.textSecondary, fontSize: AppText.s13),
             ),
             const SizedBox(height: 12),
             ElevatedButton(
@@ -451,19 +386,6 @@ String _fmtDateTime(DateTime d) {
   return df.format(d);
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const successLight = Color(0xFFE8F5E9);
-  static const danger = Color(0xFFC62828);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-  static const bg = Color(0xFFFAFAFA);
-}
-
 /// «دي نسخة الجهاز» — التحصيل بيتقرا من آخر تحديث ناجح، مش لحظة الفتح.
 class _SnapshotNote extends StatelessWidget {
   const _SnapshotNote({required this.savedAt});
@@ -484,20 +406,20 @@ class _SnapshotNote extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF7ED),
+        color: AppColors.warningSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFDBA74)),
+        border: Border.all(color: AppColors.warningBorder),
       ),
       child: Row(children: <Widget>[
-        const Icon(Icons.cloud_off, size: 16, color: Color(0xFFB45309)),
+        const Icon(Icons.cloud_off, size: 16, color: AppColors.warningStrong),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             'مفيش اتصال — دي نسخة الجهاز ($when).',
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: AppText.s12,
               fontWeight: FontWeight.w600,
-              color: Color(0xFFB45309),
+              color: AppColors.warningStrong,
             ),
           ),
         ),

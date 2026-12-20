@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../../domain/pos_models.dart';
@@ -22,7 +24,7 @@ class PosCustomerBar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Material(
-        color: _C.primaryLight,
+        color: AppColors.primaryLight,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: onTap,
@@ -32,7 +34,7 @@ class PosCustomerBar extends StatelessWidget {
             child: Row(
               children: [
                 Icon(Icons.person,
-                    color: _C.primaryDark, size: 22),
+                    color: AppColors.primaryDark, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -42,9 +44,9 @@ class PosCustomerBar extends StatelessWidget {
                       Text(
                         hasCustomer ? customer!.name : 'عميل نقدي',
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: AppText.s15,
                           fontWeight: FontWeight.w700,
-                          color: _C.primaryDark,
+                          color: AppColors.primaryDark,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -52,7 +54,7 @@ class PosCustomerBar extends StatelessWidget {
                       if (hasCustomer)
                         CustomerBalanceLabel(
                           balance: customer!.balance,
-                          fontSize: 12,
+                          fontSize: AppText.s12,
                         ),
                     ],
                   ),
@@ -60,14 +62,14 @@ class PosCustomerBar extends StatelessWidget {
                 Text(
                   'تغيير',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppText.s13,
                     fontWeight: FontWeight.w600,
-                    color: _C.primaryDark.withOpacity(0.8),
+                    color: AppColors.primaryDark.withOpacity(0.8),
                   ),
                 ),
                 const SizedBox(width: 2),
                 Icon(Icons.chevron_left,
-                    size: 18, color: _C.primaryDark.withOpacity(0.8)),
+                    size: 18, color: AppColors.primaryDark.withOpacity(0.8)),
               ],
             ),
           ),
@@ -77,7 +79,3 @@ class PosCustomerBar extends StatelessWidget {
   }
 }
 
-class _C {
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-}

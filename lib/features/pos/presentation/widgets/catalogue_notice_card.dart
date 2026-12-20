@@ -1,6 +1,8 @@
 // lib/features/pos/presentation/widgets/catalogue_notice_card.dart
 
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 /// الرسالة اللي بتقعد فوق قسم الأصناف في شاشة البيع.
 ///
@@ -25,15 +27,15 @@ class CatalogueNoticeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color = isWarning ? _C.danger : _C.textSecondary;
+    final Color color = isWarning ? AppColors.danger : AppColors.textSecondary;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
-        color: isWarning ? _C.danger.withAlpha(18) : _C.bg,
+        color: isWarning ? AppColors.danger.withAlpha(18) : AppColors.bg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isWarning ? _C.danger : _C.border),
+        border: Border.all(color: isWarning ? AppColors.danger : AppColors.border),
       ),
       child: Row(
         children: <Widget>[
@@ -47,7 +49,7 @@ class CatalogueNoticeCard extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppText.s13,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),
@@ -59,9 +61,3 @@ class CatalogueNoticeCard extends StatelessWidget {
   }
 }
 
-class _C {
-  static const danger = Color(0xFFC62828);
-  static const border = Color(0xFFE0E0E0);
-  static const textSecondary = Color(0xFF757575);
-  static const bg = Color(0xFFFAFAFA);
-}

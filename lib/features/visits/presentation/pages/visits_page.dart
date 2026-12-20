@@ -5,6 +5,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/errors/user_message.dart';
 import '../../../../core/local/presentation/offline_note.dart';
@@ -264,7 +267,7 @@ class _VisitsPageState extends State<VisitsPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? _C.danger : _C.primary,
+        backgroundColor: isError ? AppColors.danger : AppColors.primary,
       ),
     );
   }
@@ -280,25 +283,29 @@ class _VisitsPageState extends State<VisitsPage> {
     return Directionality(
       textDirection: ui.TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: _C.bg,
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _openCheckIn(),
-          backgroundColor: _C.purple,
-          icon: const Icon(Icons.location_on, color: Colors.white),
-          label: const Text('زيارة بدون خطة',
-              style: TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w700)),
-        ),
+        backgroundColor: AppColors.bg,
         body: Column(
           children: <Widget>[
-            _Header(
-              planCount: _plan.length,
-              doneCount: _todayDone,
-              collections: _todayCollections,
-              onFollowups: _openFollowups,
+            ScreenHeader(
+              title: 'الزيارات',
+              gradient: const <Color>[AppColors.purple, AppColors.purpleDark],
+              actions: <ScreenAction>[
+                ScreenAction('المتابعة', _openFollowups),
+              ],
+              stats: <ScreenStat>[
+                ScreenStat('خطة النهاردة', '${_plan.length}'),
+                ScreenStat('اتعمل', '$_todayDone'),
+                ScreenStat('تحصيل النهاردة', '${formatVisitMoney(_todayCollections)} ج'),
+              ],
             ),
             _TabStrip(
               showHistory: _showHistory,
+              trailing: AddActionButton(
+                label: 'زيارة بدون خطة',
+                icon: Icons.location_on,
+                color: AppColors.purple,
+                onPressed: () => _openCheckIn(),
+              ),
               onChanged: (bool history) {
                 setState(() => _showHistory = history);
                 if (history && _history.isEmpty) {
@@ -327,14 +334,14 @@ class _VisitsPageState extends State<VisitsPage> {
 
   Widget _buildPlan() {
     if (_planLoading) {
-      return const Center(child: CircularProgressIndicator(color: _C.primary));
+      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
     }
     if (_planError != null) {
       return _ErrorState(message: _planError!, onRetry: _loadPlan);
     }
 
     return RefreshIndicator(
-      color: _C.primary,
+      color: AppColors.primary,
       onRefresh: _loadPlan,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 96),
@@ -343,13 +350,13 @@ class _VisitsPageState extends State<VisitsPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: _C.primaryLight,
+              color: AppColors.primaryLight,
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Text(
               'الخطة بتتولد لوحدها: أي عميل عليه رصيد وما اتزارش من 7 أيام. '
               'تقدر تشيل أي عميل أو تضيف واحد.',
-              style: TextStyle(fontSize: 10.5, color: _C.primaryDark, height: 1.6),
+              style: TextStyle(fontSize: AppText.s105, color: AppColors.primaryDark, height: 1.6),
             ),
           ),
           const SizedBox(height: 10),
@@ -369,16 +376,16 @@ class _VisitsPageState extends State<VisitsPage> {
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFBF7FD),
+                  color: AppColors.purpleSurface,
                   borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: const Color(0xFFC9B3D8), width: 1.4),
+                  border: Border.all(color: AppColors.purpleBorder, width: 1.4),
                 ),
                 child: const Center(
                   child: Text('+ أضف عميل للخطة',
                       style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppText.s12,
                           fontWeight: FontWeight.w800,
-                          color: _C.purple)),
+                          color: AppColors.purple)),
                 ),
               ),
             ),
@@ -390,7 +397,7 @@ class _VisitsPageState extends State<VisitsPage> {
 
   Widget _buildHistory() {
     if (_historyLoading) {
-      return const Center(child: CircularProgressIndicator(color: _C.primary));
+      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
     }
     if (_historyError != null) {
       return _ErrorState(message: _historyError!, onRetry: _loadHistory);
@@ -403,17 +410,17 @@ class _VisitsPageState extends State<VisitsPage> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Icon(Icons.location_off_outlined,
-                  size: 56, color: _C.textSecondary),
+                  size: 56, color: AppColors.textSecondary),
               SizedBox(height: 12),
               Text('لا توجد زيارات في هذه الفترة',
-                  style: TextStyle(color: _C.textSecondary, fontSize: 15)),
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: AppText.s15)),
             ],
           ),
         ),
       );
     }
     return RefreshIndicator(
-      color: _C.primary,
+      color: AppColors.primary,
       onRefresh: _loadHistory,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 96),
@@ -433,116 +440,17 @@ class _VisitsPageState extends State<VisitsPage> {
 
 // ─── Header ─────────────────────────────────────────────────────────────────
 
-class _Header extends StatelessWidget {
-  final int planCount;
-  final int doneCount;
-  final double collections;
-  final VoidCallback onFollowups;
-
-  const _Header({
-    required this.planCount,
-    required this.doneCount,
-    required this.collections,
-    required this.onFollowups,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final double top = MediaQuery.of(context).padding.top;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(16, top + 12, 16, 14),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: <Color>[_C.purple, Color(0xFF4A148C)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              IconButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-              ),
-              const Text('الزيارات',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700)),
-              const Spacer(),
-              TextButton(
-                onPressed: onFollowups,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: const Size(0, 32),
-                ),
-                child: const Text('المتابعة',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: <Widget>[
-              _Stat(label: 'خطة النهاردة', value: '$planCount'),
-              const SizedBox(width: 7),
-              _Stat(label: 'اتعمل', value: '$doneCount'),
-              const SizedBox(width: 7),
-              _Stat(label: 'تحصيل النهاردة', value: '${formatVisitMoney(collections)} ج'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  final String label;
-  final String value;
-  const _Stat({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.17),
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(label,
-                style: TextStyle(
-                    fontSize: 9.5, color: Colors.white.withOpacity(0.78))),
-            const SizedBox(height: 1),
-            Text(value,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ─── Tabs + filters ─────────────────────────────────────────────────────────
 
 class _TabStrip extends StatelessWidget {
   final bool showHistory;
   final ValueChanged<bool> onChanged;
-  const _TabStrip({required this.showHistory, required this.onChanged});
+  final Widget? trailing;
+  const _TabStrip({
+    required this.showHistory,
+    required this.onChanged,
+    this.trailing,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -554,6 +462,10 @@ class _TabStrip extends StatelessWidget {
           _tab('خطة النهاردة', !showHistory, () => onChanged(false)),
           const SizedBox(width: 8),
           _tab('سجل الزيارات', showHistory, () => onChanged(true)),
+          if (trailing != null) ...<Widget>[
+            const SizedBox(width: 8),
+            trailing!,
+          ],
         ],
       ),
     );
@@ -566,17 +478,17 @@ class _TabStrip extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? _C.purple.withOpacity(0.12) : Colors.white,
+            color: selected ? AppColors.purple.withOpacity(0.12) : Colors.white,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: selected ? _C.purple : _C.border),
+            border: Border.all(color: selected ? AppColors.purple : AppColors.border),
           ),
           child: Center(
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppText.s12,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? _C.purple : _C.textSecondary,
+                color: selected ? AppColors.purple : AppColors.textSecondary,
               ),
             ),
           ),
@@ -614,12 +526,12 @@ class _FilterStrip extends StatelessWidget {
                 label: Text(_labels[f]!),
                 selected: selected,
                 onSelected: (_) => onChanged(f),
-                selectedColor: _C.purple.withOpacity(0.15),
+                selectedColor: AppColors.purple.withOpacity(0.15),
                 labelStyle: TextStyle(
-                  color: selected ? _C.purple : _C.text,
+                  color: selected ? AppColors.purple : AppColors.text,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
-                side: BorderSide(color: selected ? _C.purple : _C.border),
+                side: BorderSide(color: selected ? AppColors.purple : AppColors.border),
                 backgroundColor: Colors.white,
                 visualDensity: VisualDensity.compact,
               ),
@@ -652,7 +564,7 @@ class _PlanTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: <Widget>[
@@ -660,7 +572,7 @@ class _PlanTile extends StatelessWidget {
             width: 33,
             height: 33,
             decoration: BoxDecoration(
-              color: _C.purple.withOpacity(0.1),
+              color: AppColors.purple.withOpacity(0.1),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Center(
@@ -669,9 +581,9 @@ class _PlanTile extends StatelessWidget {
                     ? '؟'
                     : entry.customerName.trim().substring(0, 1),
                 style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: AppText.s135,
                     fontWeight: FontWeight.w800,
-                    color: _C.purple),
+                    color: AppColors.purple),
               ),
             ),
           ),
@@ -688,7 +600,7 @@ class _PlanTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 12.5, fontWeight: FontWeight.w800),
+                            fontSize: AppText.s125, fontWeight: FontWeight.w800),
                       ),
                     ),
                     if (entry.fromManager) ...<Widget>[
@@ -697,14 +609,14 @@ class _PlanTile extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 5, vertical: 1),
                         decoration: BoxDecoration(
-                          color: _C.primaryLight,
+                          color: AppColors.primaryLight,
                           borderRadius: BorderRadius.circular(5),
                         ),
                         child: const Text('الإدارة',
                             style: TextStyle(
-                                fontSize: 8.5,
+                                fontSize: AppText.s85,
                                 fontWeight: FontWeight.w800,
-                                color: _C.primaryDark)),
+                                color: AppColors.primaryDark)),
                       ),
                     ],
                   ],
@@ -717,8 +629,8 @@ class _PlanTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10,
-                    color: entry.balance > 0 ? _C.danger : _C.textSecondary,
+                    fontSize: AppText.s10,
+                    color: entry.balance > 0 ? AppColors.danger : AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -733,15 +645,15 @@ class _PlanTile extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                   decoration: BoxDecoration(
-                    color: _C.primaryLight,
+                    color: AppColors.primaryLight,
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: Text(
                     '${entry.distanceKm!.toStringAsFixed(1)} كم',
                     style: const TextStyle(
-                        fontSize: 9.5,
+                        fontSize: AppText.s95,
                         fontWeight: FontWeight.w700,
-                        color: _C.primaryDark),
+                        color: AppColors.primaryDark),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -752,13 +664,13 @@ class _PlanTile extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _C.purple,
+                    color: AppColors.purple,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Text('زيارة',
                       style: TextStyle(
                           color: Colors.white,
-                          fontSize: 10.5,
+                          fontSize: AppText.s105,
                           fontWeight: FontWeight.w800)),
                 ),
               ),
@@ -772,10 +684,10 @@ class _PlanTile extends StatelessWidget {
               height: 20,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: _C.border),
+                border: Border.all(color: AppColors.border),
               ),
               child: const Center(
-                child: Icon(Icons.close, size: 12, color: _C.textSecondary),
+                child: Icon(Icons.close, size: 12, color: AppColors.textSecondary),
               ),
             ),
           ),
@@ -798,7 +710,7 @@ class _VisitTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -814,7 +726,7 @@ class _VisitTile extends StatelessWidget {
                 child: Text(
                   entry.outcomeLabel,
                   style: TextStyle(
-                      fontSize: 10,
+                      fontSize: AppText.s10,
                       fontWeight: FontWeight.w800,
                       color: _outcomeColor(entry.outcome)),
                 ),
@@ -826,12 +738,12 @@ class _VisitTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w800),
+                      fontSize: AppText.s13, fontWeight: FontWeight.w800),
                 ),
               ),
               Text(
                 _fmtDateTime(entry.visitDate),
-                style: const TextStyle(fontSize: 10, color: _C.textSecondary),
+                style: const TextStyle(fontSize: AppText.s10, color: AppColors.textSecondary),
               ),
             ],
           ),
@@ -840,7 +752,7 @@ class _VisitTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
-                color: _C.surfaceGray,
+                color: AppColors.surfaceGray,
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Row(
@@ -851,14 +763,14 @@ class _VisitTile extends StatelessWidget {
                           ? 'فاتورة ${entry.invoiceNumber}'
                           : 'إيصال تحصيل',
                       style: const TextStyle(
-                          fontSize: 10.5, color: _C.textSecondary),
+                          fontSize: AppText.s105, color: AppColors.textSecondary),
                     ),
                   ),
                   if (entry.paymentAmount != null)
                     Text(
                       '${formatVisitMoney(entry.paymentAmount!)} ج',
                       style: const TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w800),
+                          fontSize: AppText.s11, fontWeight: FontWeight.w800),
                     ),
                 ],
               ),
@@ -868,17 +780,17 @@ class _VisitTile extends StatelessWidget {
             const SizedBox(height: 6),
             Text(entry.notes!,
                 style:
-                    const TextStyle(fontSize: 11, color: _C.textSecondary)),
+                    const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary)),
           ],
           if (entry.hasLocation) ...<Widget>[
             const SizedBox(height: 6),
             Row(
               children: <Widget>[
-                const Icon(Icons.my_location, size: 11, color: _C.success),
+                const Icon(Icons.my_location, size: 11, color: AppColors.success),
                 const SizedBox(width: 4),
                 Text(
                   'الموقع متسجل',
-                  style: const TextStyle(fontSize: 10, color: _C.success),
+                  style: const TextStyle(fontSize: AppText.s10, color: AppColors.success),
                 ),
               ],
             ),
@@ -901,15 +813,15 @@ class _EmptyPlan extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
       child: Column(
         children: <Widget>[
-          const Icon(Icons.check_circle_outline, size: 52, color: _C.success),
+          const Icon(Icons.check_circle_outline, size: 52, color: AppColors.success),
           const SizedBox(height: 10),
           const Text('خلصت خطة النهاردة',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              style: TextStyle(fontSize: AppText.s14, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           const Text(
             'مفيش عملاء فاضلين في خطة النهاردة. تقدر تضيف عميل أو تسجل زيارة بدون خطة.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: _C.textSecondary, height: 1.6),
+            style: TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary, height: 1.6),
           ),
           const SizedBox(height: 12),
           OutlinedButton(
@@ -935,11 +847,11 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(Icons.error_outline, size: 48, color: _C.danger),
+            const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
             const SizedBox(height: 12),
             Text(message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: _C.textSecondary, fontSize: 13)),
+                style: const TextStyle(color: AppColors.textSecondary, fontSize: AppText.s13)),
             const SizedBox(height: 12),
             ElevatedButton(
               onPressed: () => onRetry(),
@@ -953,27 +865,13 @@ class _ErrorState extends StatelessWidget {
 }
 
 Color _outcomeColor(String? outcome) => switch (outcome) {
-      kOutcomeSale => _C.primary,
-      kOutcomeCollection => _C.success,
-      kOutcomeRefused => _C.warning,
-      kOutcomeClosed => _C.textSecondary,
-      _ => _C.purple,
+      kOutcomeSale => AppColors.primary,
+      kOutcomeCollection => AppColors.success,
+      kOutcomeRefused => AppColors.warning,
+      kOutcomeClosed => AppColors.textSecondary,
+      _ => AppColors.purple,
     };
 
 String _fmtDateTime(DateTime d) =>
     DateFormat('yyyy/MM/dd HH:mm', 'en').format(d);
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const warning = Color(0xFFE65100);
-  static const danger = Color(0xFFC62828);
-  static const purple = Color(0xFF6A1B9A);
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-  static const bg = Color(0xFFFAFAFA);
-}

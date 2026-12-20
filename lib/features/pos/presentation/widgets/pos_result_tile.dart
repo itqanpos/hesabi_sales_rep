@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../domain/pos_models.dart';
 
@@ -25,10 +27,10 @@ class PosResultTile extends StatelessWidget {
     // مخزن الفرع، و«نفد» لما الرصيد صفر. الشارة القديمة كانت بتقول «متاح».
     final bool low = qty <= 10;
     final Color badgeBg = !inStock
-        ? _C.dangerLight
-        : (low ? _C.warningLight : _C.successLight);
+        ? AppColors.dangerLight
+        : (low ? AppColors.warningLight : AppColors.successLight);
     final Color badgeFg =
-        !inStock ? _C.danger : (low ? _C.warning : _C.success);
+        !inStock ? AppColors.danger : (low ? AppColors.warning : AppColors.success);
     final String badgeText =
         inStock ? '${isCustody ? 'عهدة' : 'مخزن'} $qty' : 'نفد';
 
@@ -43,11 +45,11 @@ class PosResultTile extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: _C.primaryLight,
+                color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.inventory_2_outlined,
-                  color: _C.primary, size: 22),
+                  color: AppColors.primary, size: 22),
             ),
             const SizedBox(width: 10),
 
@@ -60,7 +62,7 @@ class PosResultTile extends StatelessWidget {
                   Text(
                     product.name,
                     style: const TextStyle(
-                        fontSize: 13.5, fontWeight: FontWeight.w700),
+                        fontSize: AppText.s135, fontWeight: FontWeight.w700),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -68,7 +70,7 @@ class PosResultTile extends StatelessWidget {
                   Text(
                     product.defaultUnitName,
                     style: const TextStyle(
-                        fontSize: 11, color: _C.textSecondary),
+                        fontSize: AppText.s11, color: AppColors.textSecondary),
                   ),
                 ],
               ),
@@ -90,7 +92,7 @@ class PosResultTile extends StatelessWidget {
                   child: Text(
                     badgeText,
                     style: TextStyle(
-                        fontSize: 10,
+                        fontSize: AppText.s10,
                         fontWeight: FontWeight.w700,
                         color: badgeFg),
                   ),
@@ -99,14 +101,14 @@ class PosResultTile extends StatelessWidget {
                 Text(
                   '${product.defaultPrice.toStringAsFixed(2)} ج.م',
                   style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppText.s125,
                       fontWeight: FontWeight.w800,
-                      color: _C.primary),
+                      color: AppColors.primary),
                 ),
               ],
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_left, size: 18, color: _C.textSecondary),
+            const Icon(Icons.chevron_left, size: 18, color: AppColors.textSecondary),
           ],
         ),
       ),
@@ -114,14 +116,3 @@ class PosResultTile extends StatelessWidget {
   }
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const successLight = Color(0xFFE8F5E9);
-  static const warning = Color(0xFFE65100);
-  static const warningLight = Color(0xFFFFF3E0);
-  static const danger = Color(0xFFC62828);
-  static const dangerLight = Color(0xFFFFEBEE);
-  static const textSecondary = Color(0xFF757575);
-}

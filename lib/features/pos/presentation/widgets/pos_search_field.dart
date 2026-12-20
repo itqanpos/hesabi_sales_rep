@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 class PosSearchField extends StatelessWidget {
   final TextEditingController controller;
@@ -62,15 +64,15 @@ class PosSearchField extends StatelessWidget {
         // فالاتصال بيفضل مفتوح والمسح اللي بعده بيشتغل. Enter لسه بينادي
         // onSubmitted زي ما هو.
         textInputAction: TextInputAction.none,
-        style: const TextStyle(fontSize: 14, color: _C.text),
+        style: const TextStyle(fontSize: AppText.s14, color: AppColors.text),
         decoration: InputDecoration(
           hintText: 'ابحث بالاسم أو الكود أو امسح الباركود',
           hintStyle: const TextStyle(
-              fontSize: 13, color: _C.textSecondary),
+              fontSize: AppText.s13, color: AppColors.textSecondary),
           filled: true,
           fillColor: Colors.white,
           prefixIcon: const Icon(Icons.search,
-              color: _C.primary, size: 22),
+              color: AppColors.primary, size: 22),
           suffixIcon: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -78,14 +80,14 @@ class PosSearchField extends StatelessWidget {
                 IconButton(
                   icon: const Icon(Icons.clear, size: 20),
                   onPressed: onClear,
-                  color: _C.textSecondary,
+                  color: AppColors.textSecondary,
                   tooltip: 'مسح',
                 ),
               if (onScannerTap != null)
                 IconButton(
                   icon: const Icon(Icons.qr_code_scanner, size: 22),
                   onPressed: onScannerTap,
-                  color: _C.primary,
+                  color: AppColors.primary,
                   tooltip: 'مسح باركود',
                 ),
             ],
@@ -94,15 +96,15 @@ class PosSearchField extends StatelessWidget {
               horizontal: 12, vertical: 14),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: _C.primary, width: 1.2),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.2),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: _C.primary, width: 1.2),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.2),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: _C.primary, width: 2),
+            borderSide: const BorderSide(color: AppColors.primary, width: 2),
           ),
         ),
       ),
@@ -110,8 +112,3 @@ class PosSearchField extends StatelessWidget {
   }
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-}

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../domain/barcode_input.dart';
 import '../../domain/pos_models.dart';
@@ -142,7 +144,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: const BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: _C.border, width: 0.5),
+          bottom: BorderSide(color: AppColors.border, width: 0.5),
         ),
       ),
       child: Row(
@@ -157,14 +159,14 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                 Text(
                   widget.line.productName,
                   style: const TextStyle(
-                      fontSize: 12.5, fontWeight: FontWeight.w700),
+                      fontSize: AppText.s125, fontWeight: FontWeight.w700),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   widget.line.unitName,
                   style: const TextStyle(
-                      fontSize: 10, color: _C.textSecondary),
+                      fontSize: AppText.s10, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -189,7 +191,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                 FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d{0,2}')),
               ],
               style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w800),
+                  fontSize: AppText.s13, fontWeight: FontWeight.w800),
               onChanged: (v) {
                 // مسحة باركود وقعت هنا (أو مسحة شغالة على الشاشة): بنرجّع
                 // الكمية زي ما كانت، والأرقام بتتنقل لخانة البحث.
@@ -241,7 +243,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
               ],
               style: const TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w700),
+                  fontSize: AppText.s125, fontWeight: FontWeight.w700),
               onChanged: (v) {
                 // نفس الحكاية: مسحة باركود في خانة السعر بتروح للبحث.
                 if (_guardBarcode(
@@ -266,9 +268,9 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
               '${widget.line.lineTotal.toStringAsFixed(2)} ج.م',
               textAlign: TextAlign.left,
               style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: AppText.s125,
                   fontWeight: FontWeight.w800,
-                  color: _C.primary),
+                  color: AppColors.primary),
             ),
           ),
           const SizedBox(width: 2),
@@ -280,7 +282,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
             child: Container(
               padding: const EdgeInsets.all(4),
               child: const Icon(Icons.close,
-                  size: 16, color: _C.textSecondary),
+                  size: 16, color: AppColors.textSecondary),
             ),
           ),
         ],
@@ -296,24 +298,17 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
   InputDecoration _inputDec() => InputDecoration(
         isDense: true,
         filled: true,
-        fillColor: _C.surfaceGray,
+        fillColor: AppColors.surfaceGray,
         contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
-          borderSide: const BorderSide(color: _C.border),
+          borderSide: const BorderSide(color: AppColors.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
-          borderSide: const BorderSide(color: _C.border),
+          borderSide: const BorderSide(color: AppColors.border),
         ),
       );
-}
-
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const textSecondary = Color(0xFF757575);
 }
 
 /// «−» وسط/آخر رقم = بداية جديدة: «1-» بتتحول لـ«-» بدل ما الحرف يتشال

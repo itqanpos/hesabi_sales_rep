@@ -2,6 +2,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../pos/domain/pos_models.dart' show PaymentEntry;
 import '../../domain/sales_models.dart';
@@ -48,14 +50,14 @@ class InvoiceTotalsCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _P.surface,
-        border: Border.all(color: _P.border),
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          border: Border.all(color: _P.border),
+          border: Border.all(color: AppColors.border),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
@@ -83,7 +85,7 @@ class InvoiceTotalsCard extends StatelessWidget {
               _row(
                 'الرصيد السابق',
                 previous.abs(),
-                color: previous > 0 ? _P.danger : _P.success,
+                color: previous > 0 ? AppColors.danger : AppColors.success,
               ),
             ],
 
@@ -96,7 +98,7 @@ class InvoiceTotalsCard extends StatelessWidget {
                 'المطلوب',
                 required,
                 emphasized: true,
-                color: _P.primaryDark,
+                color: AppColors.primaryDark,
               ),
             ],
 
@@ -104,7 +106,7 @@ class InvoiceTotalsCard extends StatelessWidget {
             ..._paymentRows(),
 
             _divider(),
-            _row('المدفوع', collected, emphasized: true, color: _P.success),
+            _row('المدفوع', collected, emphasized: true, color: AppColors.success),
 
             if (hasSnapshot) ...<Widget>[
               _divider(),
@@ -116,7 +118,7 @@ class InvoiceTotalsCard extends StatelessWidget {
                         : 'الرصيد الجديد'),
                 newBalance.abs(),
                 emphasized: true,
-                color: newBalance > 0.005 ? _P.danger : _P.success,
+                color: newBalance > 0.005 ? AppColors.danger : AppColors.success,
               ),
             ],
 
@@ -125,8 +127,8 @@ class InvoiceTotalsCard extends StatelessWidget {
               const Text(
                 'أرقام الرصيد مش محفوظة للفاتورة دي، فالمعروض أرقام الفاتورة لوحدها.',
                 style: TextStyle(
-                  fontSize: 10.5,
-                  color: _P.warning,
+                  fontSize: AppText.s105,
+                  color: AppColors.warning,
                   fontWeight: FontWeight.w600,
                   height: 1.3,
                 ),
@@ -172,7 +174,7 @@ class InvoiceTotalsCard extends StatelessWidget {
   }
 
   Widget _divider() =>
-      const Divider(height: 16, thickness: 1, color: _P.border);
+      const Divider(height: 16, thickness: 1, color: AppColors.border);
 
   Widget _row(
     String label,
@@ -181,7 +183,7 @@ class InvoiceTotalsCard extends StatelessWidget {
     Color? color,
     bool emphasized = false,
   }) {
-    final Color ink = color ?? _P.text;
+    final Color ink = color ?? AppColors.text;
     final TextStyle style = TextStyle(
       fontSize: emphasized ? 15 : 13,
       fontWeight: emphasized ? FontWeight.bold : FontWeight.w500,
@@ -199,12 +201,3 @@ class InvoiceTotalsCard extends StatelessWidget {
 
 final NumberFormat _money = NumberFormat('#,##0.00', 'en');
 
-class _P {
-  static const Color primaryDark = Color(0xFF00695C);
-  static const Color success = Color(0xFF2E7D32);
-  static const Color warning = Color(0xFFE65100);
-  static const Color danger = Color(0xFFC62828);
-  static const Color surface = Colors.white;
-  static const Color border = Color(0xFFE0E0E0);
-  static const Color text = Color(0xFF1A1A1A);
-}

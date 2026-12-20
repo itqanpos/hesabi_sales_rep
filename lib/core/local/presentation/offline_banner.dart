@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 import '../../time/company_time.dart';
 
 import '../../network/offline_queue.dart';
@@ -69,9 +71,9 @@ class _OfflineBannerState extends State<OfflineBanner> {
 
         final bool isWarning = offline;
         final Color background =
-            isWarning ? const Color(0xFFFFF4E5) : const Color(0xFFE8F5E9);
+            isWarning ? AppColors.warningTint : AppColors.successLight;
         final Color foreground =
-            isWarning ? const Color(0xFF8A4B00) : const Color(0xFF1B5E20);
+            isWarning ? AppColors.warningDeep : AppColors.successDark;
 
         final List<String> parts = <String>[];
         if (offline) {
@@ -103,7 +105,7 @@ class _OfflineBannerState extends State<OfflineBanner> {
                     child: Text(
                       parts.join(' · '),
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: AppText.s12,
                         height: 1.35,
                         color: foreground,
                         fontWeight: FontWeight.w600,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../domain/pos_models.dart';
 
@@ -33,12 +35,12 @@ class PosUnitSelectorSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.inventory_2, color: _C.primary),
+                const Icon(Icons.inventory_2, color: AppColors.primary),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text('اختر وحدة البيع',
                       style: TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.w800)),
+                          fontSize: AppText.s18, fontWeight: FontWeight.w800)),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close),
@@ -48,7 +50,7 @@ class PosUnitSelectorSheet extends StatelessWidget {
             ),
             Text('المنتج: ${product.name}',
                 style:
-                    const TextStyle(fontSize: 12, color: _C.textSecondary)),
+                    const TextStyle(fontSize: AppText.s12, color: AppColors.textSecondary)),
             const SizedBox(height: 16),
             for (final unit in product.allUnits)
               Padding(
@@ -88,10 +90,10 @@ class _UnitCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isBase ? _C.primaryLight : Colors.white,
+          color: isBase ? AppColors.primaryLight : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-              color: isBase ? _C.primary : _C.border,
+              color: isBase ? AppColors.primary : AppColors.border,
               width: isBase ? 1.5 : 1),
         ),
         child: Row(
@@ -102,7 +104,7 @@ class _UnitCard extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                    color: isBase ? _C.primary : _C.border, width: 2),
+                    color: isBase ? AppColors.primary : AppColors.border, width: 2),
               ),
               child: isBase
                   ? Center(
@@ -110,7 +112,7 @@ class _UnitCard extends StatelessWidget {
                         width: 8,
                         height: 8,
                         decoration: const BoxDecoration(
-                            shape: BoxShape.circle, color: _C.primary),
+                            shape: BoxShape.circle, color: AppColors.primary),
                       ),
                     )
                   : null,
@@ -123,14 +125,14 @@ class _UnitCard extends StatelessWidget {
                 children: [
                   Text(unit.unitName,
                       style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w800)),
+                          fontSize: AppText.s14, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 2),
                   Text(
                     isBase
                         ? 'الوحدة الأساسية'
                         : '${unit.conversionFactor.toInt()} ${product.defaultUnitName}',
                     style: const TextStyle(
-                        fontSize: 11, color: _C.textSecondary),
+                        fontSize: AppText.s11, color: AppColors.textSecondary),
                   ),
                 ],
               ),
@@ -138,9 +140,9 @@ class _UnitCard extends StatelessWidget {
             Text(
               '${price.toStringAsFixed(2)} ج.م',
               style: TextStyle(
-                  fontSize: 15,
+                  fontSize: AppText.s15,
                   fontWeight: FontWeight.w800,
-                  color: isBase ? _C.primary : _C.text),
+                  color: isBase ? AppColors.primary : AppColors.text),
             ),
           ],
         ),
@@ -149,10 +151,3 @@ class _UnitCard extends StatelessWidget {
   }
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-}

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/errors/user_message.dart';
 import '../../data/visits_repository.dart';
@@ -156,7 +158,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? _C.danger : _C.primary,
+        backgroundColor: isError ? AppColors.danger : AppColors.primary,
       ),
     );
   }
@@ -168,7 +170,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
         decoration: const BoxDecoration(
-          color: _C.surface,
+          color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
@@ -180,14 +182,14 @@ class _CheckInSheetState extends State<CheckInSheet> {
               children: <Widget>[
                 _handle(),
                 _title(),
-                const Divider(height: 1, color: _C.border),
+                const Divider(height: 1, color: AppColors.border),
                 const SizedBox(height: 12),
                 _customerCard(),
                 const SizedBox(height: 8),
                 _locationChip(),
                 const SizedBox(height: 12),
                 const Text('الزيارة نتيجتها إيه؟',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    style: TextStyle(fontSize: AppText.s12, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
                 _outcomeGrid(),
                 const SizedBox(height: 10),
@@ -202,7 +204,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                   child: ElevatedButton(
                     onPressed: _saving ? null : _save,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _C.primary,
+                      backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(28),
@@ -218,7 +220,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                           )
                         : const Text('حفظ الزيارة',
                             style: TextStyle(
-                                fontSize: 15, fontWeight: FontWeight.w800)),
+                                fontSize: AppText.s15, fontWeight: FontWeight.w800)),
                   ),
                 ),
               ],
@@ -235,7 +237,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
           width: 42,
           height: 4,
           decoration: BoxDecoration(
-            color: _C.border,
+            color: AppColors.border,
             borderRadius: BorderRadius.circular(4),
           ),
         ),
@@ -247,11 +249,11 @@ class _CheckInSheetState extends State<CheckInSheet> {
           children: <Widget>[
             const Expanded(
               child: Text('نتيجة الزيارة',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  style: TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.w800)),
             ),
             IconButton(
               onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.close, color: _C.textSecondary),
+              icon: const Icon(Icons.close, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -262,13 +264,13 @@ class _CheckInSheetState extends State<CheckInSheet> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _C.primaryLight,
+        color: AppColors.primaryLight,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _C.primary.withOpacity(0.35)),
+        border: Border.all(color: AppColors.primary.withOpacity(0.35)),
       ),
       child: Row(
         children: <Widget>[
-          const Icon(Icons.person, color: _C.primaryDark),
+          const Icon(Icons.person, color: AppColors.primaryDark),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -277,9 +279,9 @@ class _CheckInSheetState extends State<CheckInSheet> {
                 Text(
                   customer?.name ?? 'اختار العميل',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppText.s14,
                     fontWeight: FontWeight.w800,
-                    color: customer == null ? _C.textSecondary : _C.primaryDark,
+                    color: customer == null ? AppColors.textSecondary : AppColors.primaryDark,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -289,7 +291,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                   customer == null
                       ? 'الزيارة لازم تكون على عميل عشان تتحسب في متابعته'
                       : 'عليه ${_money(customer.balance)}',
-                  style: const TextStyle(fontSize: 11, color: _C.textSecondary),
+                  style: const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -302,7 +304,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
             ),
             child: Text(
               customer == null ? 'اختار' : 'تغيير',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: AppText.s11, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -317,11 +319,11 @@ class _CheckInSheetState extends State<CheckInSheet> {
           SizedBox(
             width: 12,
             height: 12,
-            child: CircularProgressIndicator(strokeWidth: 2, color: _C.primary),
+            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
           ),
           SizedBox(width: 6),
           Text('بنسجل الموقع…',
-              style: TextStyle(fontSize: 11, color: _C.textSecondary)),
+              style: TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary)),
         ],
       );
     }
@@ -329,19 +331,19 @@ class _CheckInSheetState extends State<CheckInSheet> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
-          color: _C.success.withOpacity(0.1),
+          color: AppColors.success.withOpacity(0.1),
           borderRadius: BorderRadius.circular(9),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: const <Widget>[
-            Icon(Icons.check_circle, size: 14, color: _C.success),
+            Icon(Icons.check_circle, size: 14, color: AppColors.success),
             SizedBox(width: 5),
             Text('الموقع اتسجل تلقائيًا',
                 style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppText.s11,
                     fontWeight: FontWeight.w700,
-                    color: _C.success)),
+                    color: AppColors.success)),
           ],
         ),
       );
@@ -351,12 +353,12 @@ class _CheckInSheetState extends State<CheckInSheet> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: _C.surfaceGray,
+        color: AppColors.surfaceGray,
         borderRadius: BorderRadius.circular(9),
       ),
       child: Row(
         children: <Widget>[
-          const Icon(Icons.place_outlined, size: 15, color: _C.textSecondary),
+          const Icon(Icons.place_outlined, size: 15, color: AppColors.textSecondary),
           const SizedBox(width: 6),
           Expanded(
             child: Column(
@@ -365,15 +367,15 @@ class _CheckInSheetState extends State<CheckInSheet> {
                 const Text(
                   'الزيارة هتتسجل من غير موقع',
                   style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppText.s11,
                       fontWeight: FontWeight.w700,
-                      color: _C.text),
+                      color: AppColors.textDark),
                 ),
                 if (_locationError != null)
                   Text(
                     _locationError!,
                     style: const TextStyle(
-                        fontSize: 10, color: _C.textSecondary, height: 1.4),
+                        fontSize: AppText.s10, color: AppColors.textSecondary, height: 1.4),
                   ),
               ],
             ),
@@ -393,7 +395,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
               minimumSize: const Size(0, 24),
             ),
             child: const Text('حدد موقعي',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                style: TextStyle(fontSize: AppText.s11, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -414,32 +416,32 @@ class _CheckInSheetState extends State<CheckInSheet> {
           label: 'بيع',
           hint: 'تفتح الفاتورة على نفس العميل',
           icon: Icons.receipt_long,
-          color: _C.primary,
-          tint: _C.primaryLight,
+          color: AppColors.primary,
+          tint: AppColors.primaryLight,
         ),
         _outcomeTile(
           value: kOutcomeCollection,
           label: 'تحصيل',
           hint: 'تفتح التحصيل برصيده',
           icon: Icons.payments_outlined,
-          color: _C.success,
-          tint: const Color(0xFFE8F5E9),
+          color: AppColors.success,
+          tint: AppColors.successLight,
         ),
         _outcomeTile(
           value: kOutcomeRefused,
           label: 'مش عايز',
           hint: 'تظهر في المتابعة',
           icon: Icons.block,
-          color: _C.warning,
-          tint: const Color(0xFFFFF3E0),
+          color: AppColors.warning,
+          tint: AppColors.warningLight,
         ),
         _outcomeTile(
           value: kOutcomeClosed,
           label: 'مغلق',
           hint: 'المحل مقفول',
           icon: Icons.lock_outline,
-          color: _C.textSecondary,
-          tint: _C.surfaceGray,
+          color: AppColors.textSecondary,
+          tint: AppColors.surfaceGray,
         ),
       ],
     );
@@ -463,7 +465,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
           color: tint,
           borderRadius: BorderRadius.circular(13),
           border: Border.all(
-            color: selected ? color : _C.border,
+            color: selected ? color : AppColors.border,
             width: selected ? 2 : 1,
           ),
         ),
@@ -478,7 +480,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: AppText.s145,
                     fontWeight: FontWeight.w800,
                     color: color,
                   ),
@@ -493,7 +495,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
               hint,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10, color: color.withOpacity(0.85)),
+              style: TextStyle(fontSize: AppText.s10, color: color.withOpacity(0.85)),
             ),
           ],
         ),
@@ -504,7 +506,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
   InputDecoration _inputDec(String hint) => InputDecoration(
         hintText: hint,
         filled: true,
-        fillColor: _C.surfaceGray,
+        fillColor: AppColors.surfaceGray,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         border: OutlineInputBorder(
@@ -516,16 +518,3 @@ class _CheckInSheetState extends State<CheckInSheet> {
   static String _money(double v) => formatVisitMoney(v);
 }
 
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const warning = Color(0xFFE65100);
-  static const danger = Color(0xFFC62828);
-  static const surface = Colors.white;
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF212121);
-  static const textSecondary = Color(0xFF757575);
-}

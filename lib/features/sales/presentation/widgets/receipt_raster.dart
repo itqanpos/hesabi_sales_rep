@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart' show ByteData, FontLoader, rootBundle;
 import 'package:image/image.dart' as img;
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 
 import '../../../pos/domain/pos_models.dart' show PaymentEntry;
 import '../../data/invoice_settings_repository.dart';
@@ -210,10 +211,10 @@ class _Painter {
   double _y = 0;
   String _currency = '';
 
-  static const Color _black = Color(0xFF000000);
-  static const Color _grey = Color(0xFF444444);
-  static const Color _danger = Color(0xFFC62828);
-  static const Color _dividerColor = Color(0xFFAAAAAA);
+  static const Color _black = AppColors.black;
+  static const Color _grey = AppColors.grey;
+  static const Color _danger = AppColors.danger;
+  static const Color _dividerColor = AppColors.receiptDivider;
 
   double get _fontScale => settings.fontScale.clamp(0.8, 2.5);
 
@@ -252,7 +253,7 @@ class _Painter {
     _currency = settings.showCurrencySymbol ? 'ج.م' : '';
     canvas.drawRect(
       Rect.fromLTWH(0, 0, paperWidthDots.toDouble(), 100000),
-      Paint()..color = const Color(0xFFFFFFFF),
+      Paint()..color = AppColors.surface,
     );
     _y = _paddingTop;
 
@@ -274,7 +275,7 @@ class _Painter {
         temporaryNote,
         fontSize: _font(15),
         emphasized: true,
-        color: const Color(0xFFC62828),
+        color: AppColors.danger,
         align: TextAlign.center,
       );
     }
@@ -293,7 +294,7 @@ class _Painter {
   void paintTestPage() {
     canvas.drawRect(
       Rect.fromLTWH(0, 0, paperWidthDots.toDouble(), 100000),
-      Paint()..color = const Color(0xFFFFFFFF),
+      Paint()..color = AppColors.surface,
     );
     _y = _paddingTop;
 
@@ -550,7 +551,7 @@ class _Painter {
     canvas.drawRect(
         Rect.fromLTWH(
             _paddingH, _y + rowH - 0.5 * _scale, _contentWidth, 0.5 * _scale),
-        Paint()..color = const Color(0xFF888888));
+        Paint()..color = AppColors.receiptGrey);
     _y += rowH;
   }
 
@@ -810,7 +811,7 @@ class _Painter {
   void _divider() {
     canvas.drawRect(
         Rect.fromLTWH(_paddingH, _y, _contentWidth, 0.7 * _scale),
-        Paint()..color = const Color(0xFF666666));
+        Paint()..color = AppColors.receiptGreyDark);
     _y += 1 * _scale;
   }
 

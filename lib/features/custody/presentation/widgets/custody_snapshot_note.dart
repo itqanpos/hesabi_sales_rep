@@ -1,6 +1,8 @@
 // lib/features/custody/presentation/widgets/custody_snapshot_note.dart
 
 import 'package:flutter/material.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 /// «دي نسخة الجهاز» — المندوب لازم يعرف إن الأرقام دي من آخر تحديث، مش
 /// لحظة القراءة.
@@ -29,20 +31,20 @@ class CustodySnapshotNote extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF7ED),
+        color: AppColors.warningSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFDBA74)),
+        border: Border.all(color: AppColors.warningBorder),
       ),
       child: Row(children: <Widget>[
-        const Icon(Icons.cloud_off, size: 16, color: Color(0xFFB45309)),
+        const Icon(Icons.cloud_off, size: 16, color: AppColors.warningStrong),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             'مفيش اتصال — $subjectدي نسخة الجهاز ($when).',
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: AppText.s12,
               fontWeight: FontWeight.w600,
-              color: Color(0xFFB45309),
+              color: AppColors.warningStrong,
             ),
           ),
         ),

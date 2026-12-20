@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
 import '../../../../core/network/offline_queue.dart';
@@ -64,7 +66,7 @@ class _MyCustodyPageState extends ConsumerState<MyCustodyPage>
   Widget build(BuildContext context) {
     final async = ref.watch(ownCustodyDashboardProvider(widget.companyId));
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAFA),
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -72,7 +74,7 @@ class _MyCustodyPageState extends ConsumerState<MyCustodyPage>
         centerTitle: true,
         title: const Text(
           'عهدتي',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: AppText.s17, fontWeight: FontWeight.w700),
         ),
         actions: <Widget>[
           IconButton(
@@ -146,13 +148,13 @@ class _TabHeader extends StatelessWidget {
       color: Colors.white,
       child: TabBar(
         controller: controller,
-        labelColor: const Color(0xFF0F7B6C),
-        unselectedLabelColor: const Color(0xFF6B7280),
-        indicatorColor: const Color(0xFF0F7B6C),
+        labelColor: AppColors.brand,
+        unselectedLabelColor: AppColors.meta,
+        indicatorColor: AppColors.brand,
         indicatorWeight: 3,
-        labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+        labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppText.s13),
         unselectedLabelStyle:
-            const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+            const TextStyle(fontWeight: FontWeight.w500, fontSize: AppText.s13),
         tabs: const <Widget>[
           Tab(text: 'منتجاتي'),
           Tab(text: 'الخزنة والحركات'),
@@ -224,7 +226,7 @@ class _CashCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final positive = balance >= 0;
-    final color = positive ? const Color(0xFF0F7B6C) : Theme.of(context).colorScheme.error;
+    final color = positive ? AppColors.brand : Theme.of(context).colorScheme.error;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -235,8 +237,8 @@ class _CashCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Icon(Icons.account_balance_wallet, color: color), const SizedBox(width: 8), Text('الرصيد النقدي', style: TextStyle(color: color, fontWeight: FontWeight.w700))]),
         const SizedBox(height: 12),
-        Text(_formatMoney(balance), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 32)),
-        if (!positive) ...[const SizedBox(height: 8), Text('رصيد سالب — عليك توريد هذا المبلغ.', style: TextStyle(color: color, fontSize: 12))],
+        Text(_formatMoney(balance), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: AppText.s32)),
+        if (!positive) ...[const SizedBox(height: 8), Text('رصيد سالب — عليك توريد هذا المبلغ.', style: TextStyle(color: color, fontSize: AppText.s12))],
       ]),
     );
   }
@@ -302,12 +304,12 @@ class _LedgerTile extends StatelessWidget {
   const _LedgerTile({required this.entry});
   @override
   Widget build(BuildContext context) {
-    final color = entry.isIncoming ? const Color(0xFF0F7B6C) : Theme.of(context).colorScheme.error;
+    final color = entry.isIncoming ? AppColors.brand : Theme.of(context).colorScheme.error;
     final sign = entry.isIncoming ? '+' : '-';
     return ListTile(
       leading: CircleAvatar(radius: 18, backgroundColor: color.withValues(alpha: 0.12), child: Icon(entry.isIncoming ? Icons.south_west : Icons.north_east, size: 18, color: color)),
       title: Text(entry.sourceLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(DateFormat('yyyy/MM/dd HH:mm').format(entry.transactionDate), style: const TextStyle(fontSize: 11)),
+      subtitle: Text(DateFormat('yyyy/MM/dd HH:mm').format(entry.transactionDate), style: const TextStyle(fontSize: AppText.s11)),
       trailing: Text('$sign ${_formatMoney(entry.amount)}', style: TextStyle(color: color, fontWeight: FontWeight.w800)),
     );
   }
@@ -323,7 +325,7 @@ class _EmptyState extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: compact ? 40 : 64, color: Colors.grey.withValues(alpha: 0.6)),
         const SizedBox(height: 12),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15), textAlign: TextAlign.center),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppText.s15), textAlign: TextAlign.center),
         const SizedBox(height: 6),
         Text(message, style: const TextStyle(color: Colors.grey), textAlign: TextAlign.center),
         if (onRetry != null) ...[const SizedBox(height: 16), FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('تحديث'))],
@@ -368,7 +370,7 @@ class _DrawerSection extends ConsumerWidget {
                 size: 20, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             const Text('الخزنة',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                style: TextStyle(fontSize: AppText.s15, fontWeight: FontWeight.w800)),
             const Spacer(),
             TextButton(
               onPressed: () =>
@@ -388,7 +390,7 @@ class _DrawerSection extends ConsumerWidget {
             error: (Object e, StackTrace _) => Text(
               'تعذّر قراءة الوردية: ${userMessage(e)}',
               style: TextStyle(
-                  fontSize: 12, color: Theme.of(context).colorScheme.error),
+                  fontSize: AppText.s12, color: Theme.of(context).colorScheme.error),
             ),
             data: (CachedResult<Shift?> result) => result.data == null
                 ? _closedState(context, ref)
@@ -405,7 +407,7 @@ class _DrawerSection extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text(
         'مفيش وردية مفتوحة — افتحها قبل أي بيع أو تحصيل نقدي.',
-        style: TextStyle(fontSize: 12.5),
+        style: TextStyle(fontSize: AppText.s125),
       ),
       const SizedBox(height: 10),
       SizedBox(
@@ -426,14 +428,14 @@ class _DrawerSection extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(
         'مفتوحة من $openedAt • افتتاحي ${_formatMoney(shift.openingFloat)}',
-        style: const TextStyle(fontSize: 12.5),
+        style: const TextStyle(fontSize: AppText.s125),
       ),
       if (shift.isFromPreviousDay) ...[
         const SizedBox(height: 6),
         Text(
           'الوردية دي من يوم سابق — لازم تتقفل بمعدود وفرق الأول.',
           style: TextStyle(
-              fontSize: 12,
+              fontSize: AppText.s12,
               fontWeight: FontWeight.w600,
               color: Colors.orange.shade800),
         ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 import '../../../../core/time/company_time.dart';
 
 import '../../../../core/local/presentation/offline_note.dart';
@@ -19,24 +21,6 @@ import '../widgets/invoice_printer.dart';
 import 'device_invoices_page.dart';
 import '../widgets/invoice_totals_card.dart';
 import '../../../../core/errors/user_message.dart';
-
-class _C {
-  static const primary       = Color(0xFF00897B);
-  static const primaryDark   = Color(0xFF00695C);
-  static const primaryLight  = Color(0xFFE0F2F1);
-  static const success       = Color(0xFF2E7D32);
-  static const successLight  = Color(0xFFE8F5E9);
-  static const warning       = Color(0xFFE65100);
-  static const warningLight  = Color(0xFFFFF3E0);
-  static const danger        = Color(0xFFC62828);
-  static const dangerLight   = Color(0xFFFFEBEE);
-  static const surface       = Colors.white;
-  static const surfaceGray   = Color(0xFFF5F5F5);
-  static const border        = Color(0xFFE0E0E0);
-  static const text          = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-  static const bg            = Color(0xFFFAFAFA);
-}
 
 enum _DateFilter { today, week, month, all }
 
@@ -162,17 +146,17 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _C.bg,
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        backgroundColor: _C.surface,
+        backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _C.text),
+        iconTheme: const IconThemeData(color: AppColors.text),
         title: const Text('سجل الفواتير',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: _C.text)),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppText.s17, color: AppColors.text)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: _C.border),
+          child: Container(height: 1, color: AppColors.border),
         ),
       ),
       body: Column(children: [
@@ -192,14 +176,14 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
       child: TextField(
         controller: _searchCtrl,
         focusNode: _searchFocus,
-        style: const TextStyle(fontSize: 14, color: _C.text),
+        style: const TextStyle(fontSize: AppText.s14, color: AppColors.text),
         decoration: InputDecoration(
           hintText: 'ابحث برقم الفاتورة أو اسم العميل',
-          hintStyle: TextStyle(fontSize: 13, color: Colors.grey.shade500),
-          filled: true, fillColor: _C.surface,
-          prefixIcon: const Icon(Icons.search, color: _C.textSecondary),
+          hintStyle: TextStyle(fontSize: AppText.s13, color: Colors.grey.shade500),
+          filled: true, fillColor: AppColors.surface,
+          prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
           suffixIcon: _searchQuery.isEmpty ? null : IconButton(
-            icon: const Icon(Icons.close, color: _C.textSecondary),
+            icon: const Icon(Icons.close, color: AppColors.textSecondary),
             onPressed: () {
               _searchCtrl.clear();
               setState(() => _searchQuery = '');
@@ -207,11 +191,11 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
             },
           ),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: _C.border)),
+              borderSide: const BorderSide(color: AppColors.border)),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: _C.border)),
+              borderSide: const BorderSide(color: AppColors.border)),
           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: _C.primary, width: 1.5)),
+              borderSide: const BorderSide(color: AppColors.primary, width: 1.5)),
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
         ),
         onChanged: (v) => setState(() => _searchQuery = v),
@@ -246,18 +230,18 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
                 child: Container(
                   height: 38,
                   decoration: BoxDecoration(
-                    color: selected ? _C.primary : _C.surface,
+                    color: selected ? AppColors.primary : AppColors.surface,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                        color: selected ? _C.primary : _C.border),
+                        color: selected ? AppColors.primary : AppColors.border),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     labels[f]!,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppText.s13,
                       fontWeight: FontWeight.w700,
-                      color: selected ? Colors.white : _C.textSecondary,
+                      color: selected ? Colors.white : AppColors.textSecondary,
                     ),
                   ),
                 ),
@@ -274,31 +258,31 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: _C.primaryLight,
+        color: AppColors.primaryLight,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _C.primary.withOpacity(0.2)),
+        border: Border.all(color: AppColors.primary.withOpacity(0.2)),
       ),
       child: Row(children: [
         Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('الإجمالي',
-                style: TextStyle(fontSize: 11, color: _C.primaryDark, fontWeight: FontWeight.w600)),
+                style: TextStyle(fontSize: AppText.s11, color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text('${_totalAmount.toStringAsFixed(2)} ج.م',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _C.primaryDark)),
+                style: const TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
           ],
         )),
-        Container(width: 1, height: 30, color: _C.primary.withOpacity(0.2)),
+        Container(width: 1, height: 30, color: AppColors.primary.withOpacity(0.2)),
         const SizedBox(width: 16),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             const Text('عدد الفواتير',
-                style: TextStyle(fontSize: 11, color: _C.primaryDark, fontWeight: FontWeight.w600)),
+                style: TextStyle(fontSize: AppText.s11, color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text('$_validCount',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _C.primaryDark)),
+                style: const TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
           ],
         ),
       ]),
@@ -312,7 +296,7 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Material(
-        color: _C.surface,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -322,12 +306,12 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                  color: hasPending ? _C.warning : _C.border),
+                  color: hasPending ? AppColors.warning : AppColors.border),
             ),
             child: Row(children: [
               Icon(hasPending ? Icons.cloud_off : Icons.smartphone,
                   size: 18,
-                  color: hasPending ? _C.warning : _C.primary),
+                  color: hasPending ? AppColors.warning : AppColors.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -335,17 +319,17 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
                   children: [
                     Text('فواتير الجهاز ($_deviceCount)',
                         style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w800)),
+                            fontSize: AppText.s13, fontWeight: FontWeight.w800)),
                     if (hasPending)
                       Text('$_devicePending فاتورة لسه في الطابور',
                           style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: AppText.s11,
                               fontWeight: FontWeight.w600,
-                              color: _C.warning)),
+                              color: AppColors.warning)),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_left, color: _C.textSecondary),
+              const Icon(Icons.chevron_left, color: AppColors.textSecondary),
             ]),
           ),
         ),
@@ -354,11 +338,11 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
   }
 
   Widget _buildList() {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: _C.primary));
+    if (_loading) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
     if (_error != null) {
       return Center(child: Padding(padding: const EdgeInsets.all(24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.error_outline, color: _C.danger, size: 48),
+          const Icon(Icons.error_outline, color: AppColors.danger, size: 48),
           const SizedBox(height: 12),
           Text(_error!, textAlign: TextAlign.center),
           const SizedBox(height: 12),
@@ -375,14 +359,14 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
         Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey.shade400),
         const SizedBox(height: 12),
         Text('لا توجد فواتير',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey.shade600)),
+            style: TextStyle(fontSize: AppText.s16, fontWeight: FontWeight.bold, color: Colors.grey.shade600)),
         const SizedBox(height: 4),
         Text(_searchQuery.isEmpty ? 'ابدأ ببيع جديد من نقطة البيع' : 'جرّب تعديل البحث أو الفلتر',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+            style: TextStyle(fontSize: AppText.s12, color: Colors.grey.shade500)),
       ]));
     }
     return RefreshIndicator(
-      color: _C.primary,
+      color: AppColors.primary,
       onRefresh: _load,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
@@ -412,15 +396,15 @@ class _SaleCard extends StatelessWidget {
     // «٢٦/١٢/١٤» لأن الأرقام محايدة في سياق RTL.
     String dateFmt(DateTime at) => CompanyTime.dateTimeLatin(at);
     final (Color statusBg, Color statusFg, String statusLabel) = sale.isCancelled
-        ? (_C.dangerLight, _C.danger, 'ملغاة')
+        ? (AppColors.dangerLight, AppColors.danger, 'ملغاة')
         : sale.isPaid
-            ? (_C.successLight, _C.success, 'مدفوعة')
+            ? (AppColors.successLight, AppColors.success, 'مدفوعة')
             : sale.isPartial
-                ? (_C.warningLight, _C.warning, 'مدفوعة جزئياً')
-                : (_C.dangerLight, _C.danger, 'آجلة');
+                ? (AppColors.warningLight, AppColors.warning, 'مدفوعة جزئياً')
+                : (AppColors.dangerLight, AppColors.danger, 'آجلة');
 
     return Material(
-      color: _C.surface,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -428,7 +412,7 @@ class _SaleCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            border: Border.all(color: _C.border),
+            border: Border.all(color: AppColors.border),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Column(children: [
@@ -436,10 +420,10 @@ class _SaleCard extends StatelessWidget {
               Container(
                 width: 42, height: 42,
                 decoration: BoxDecoration(
-                  color: _C.primaryLight,
+                  color: AppColors.primaryLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.receipt_long, color: _C.primary, size: 22),
+                child: const Icon(Icons.receipt_long, color: AppColors.primary, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(child: Column(
@@ -449,7 +433,7 @@ class _SaleCard extends StatelessWidget {
                     Expanded(child: Text(
                       sale.invoiceNumber ?? 'بدون رقم',
                       style: const TextStyle(fontWeight: FontWeight.bold,
-                          fontSize: 14, color: _C.text),
+                          fontSize: AppText.s14, color: AppColors.text),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                     )),
                     Container(
@@ -459,17 +443,17 @@ class _SaleCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(statusLabel,
-                          style: TextStyle(fontSize: 10.5,
+                          style: TextStyle(fontSize: AppText.s105,
                               fontWeight: FontWeight.bold, color: statusFg)),
                     ),
                   ]),
                   const SizedBox(height: 3),
                   Text(sale.customerName,
-                      style: const TextStyle(fontSize: 12.5, color: _C.textSecondary),
+                      style: const TextStyle(fontSize: AppText.s125, color: AppColors.textSecondary),
                       maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
                   Text(dateFmt(sale.saleDate),
-                      style: const TextStyle(fontSize: 11, color: _C.textSecondary)),
+                      style: const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary)),
                 ],
               )),
               const SizedBox(width: 8),
@@ -478,10 +462,10 @@ class _SaleCard extends StatelessWidget {
                 children: [
                   Text('${sale.total.toStringAsFixed(2)} ج.م',
                       style: const TextStyle(fontWeight: FontWeight.bold,
-                          fontSize: 15, color: _C.primary)),
+                          fontSize: AppText.s15, color: AppColors.primary)),
                   const SizedBox(height: 3),
                   Text('${sale.itemCount} صنف',
-                      style: const TextStyle(fontSize: 10.5, color: _C.textSecondary)),
+                      style: const TextStyle(fontSize: AppText.s105, color: AppColors.textSecondary)),
                 ],
               ),
             ]),
@@ -490,18 +474,18 @@ class _SaleCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: sale.isPartial ? _C.warningLight : _C.dangerLight,
+                  color: sale.isPartial ? AppColors.warningLight : AppColors.dangerLight,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(children: [
                   Icon(Icons.info_outline, size: 14,
-                      color: sale.isPartial ? _C.warning : _C.danger),
+                      color: sale.isPartial ? AppColors.warning : AppColors.danger),
                   const SizedBox(width: 6),
                   Expanded(child: Text(
                     'متبقي: ${sale.remaining.toStringAsFixed(2)} ج.م',
-                    style: TextStyle(fontSize: 11,
+                    style: TextStyle(fontSize: AppText.s11,
                         fontWeight: FontWeight.bold,
-                        color: sale.isPartial ? _C.warning : _C.danger),
+                        color: sale.isPartial ? AppColors.warning : AppColors.danger),
                   )),
                 ]),
               ),
@@ -709,18 +693,18 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _C.bg,
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        backgroundColor: _C.surface,
+        backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _C.text),
+        iconTheme: const IconThemeData(color: AppColors.text),
         title: Text(_sale?.invoiceNumber ?? 'تفاصيل الفاتورة',
             style: const TextStyle(fontWeight: FontWeight.bold,
-                fontSize: 16, color: _C.text)),
+                fontSize: AppText.s16, color: AppColors.text)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: _C.border),
+          child: Container(height: 1, color: AppColors.border),
         ),
       ),
       body: _buildBody(),
@@ -728,11 +712,11 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
   }
 
   Widget _buildBody() {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: _C.primary));
+    if (_loading) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
     if (_error != null || _sale == null) {
       return Center(child: Padding(padding: const EdgeInsets.all(24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.error_outline, color: _C.danger, size: 48),
+          const Icon(Icons.error_outline, color: AppColors.danger, size: 48),
           const SizedBox(height: 12),
           Text(_error ?? 'الفاتورة غير موجودة', textAlign: TextAlign.center),
           const SizedBox(height: 12),
@@ -753,9 +737,9 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
             Container(
               width: 44, height: 44,
               decoration: BoxDecoration(
-                color: _C.primaryLight,
+                color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(10)),
-              child: const Icon(Icons.receipt_long, color: _C.primary),
+              child: const Icon(Icons.receipt_long, color: AppColors.primary),
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(
@@ -763,19 +747,19 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
               children: [
                 Text(sale.invoiceNumber ?? 'بدون رقم',
                     style: const TextStyle(fontWeight: FontWeight.bold,
-                        fontSize: 16, color: _C.text)),
+                        fontSize: AppText.s16, color: AppColors.text)),
                 const SizedBox(height: 3),
                 Text(dateFmt(sale.saleDate),
-                    style: const TextStyle(fontSize: 11.5, color: _C.textSecondary)),
+                    style: const TextStyle(fontSize: AppText.s115, color: AppColors.textSecondary)),
               ],
             )),
             OutlinedButton.icon(
               onPressed: () => _openReturn(sale),
               icon: const Icon(Icons.assignment_return_outlined, size: 16),
-              label: const Text('مرتجع', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              label: const Text('مرتجع', style: TextStyle(fontSize: AppText.s11, fontWeight: FontWeight.bold)),
               style: OutlinedButton.styleFrom(
-                foregroundColor: _C.danger,
-                side: const BorderSide(color: _C.danger),
+                foregroundColor: AppColors.danger,
+                side: const BorderSide(color: AppColors.danger),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 minimumSize: const Size(0, 32),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -784,7 +768,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
             ),
           ]),
           const SizedBox(height: 12),
-          const Divider(height: 1, color: _C.border),
+          const Divider(height: 1, color: AppColors.border),
           const SizedBox(height: 12),
           _InfoRow(icon: Icons.person_outline, label: 'العميل', value: sale.customerName),
           if (sale.customerPhone != null) ...[
@@ -800,22 +784,22 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
           children: [
             Row(children: [
               const Icon(Icons.inventory_2_outlined,
-                  size: 18, color: _C.primary),
+                  size: 18, color: AppColors.primary),
               const SizedBox(width: 6),
               const Text('المنتجات',
                   style: TextStyle(fontWeight: FontWeight.bold,
-                      fontSize: 14, color: _C.text)),
+                      fontSize: AppText.s14, color: AppColors.text)),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: _C.primaryLight,
+                  color: AppColors.primaryLight,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text('${sale.items.length} صنف',
-                    style: const TextStyle(fontSize: 10.5,
+                    style: const TextStyle(fontSize: AppText.s105,
                         fontWeight: FontWeight.bold,
-                        color: _C.primaryDark)),
+                        color: AppColors.primaryDark)),
               ),
             ]),
             const SizedBox(height: 10),
@@ -837,10 +821,10 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
             children: [
               const Text('ملاحظات',
                   style: TextStyle(fontWeight: FontWeight.bold,
-                      fontSize: 13, color: _C.text)),
+                      fontSize: AppText.s13, color: AppColors.text)),
               const SizedBox(height: 6),
               Text(sale.notes!,
-                  style: const TextStyle(fontSize: 12.5, color: _C.textSecondary)),
+                  style: const TextStyle(fontSize: AppText.s125, color: AppColors.textSecondary)),
             ],
           )),
         ],
@@ -854,8 +838,8 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
             label: const Text('مشاركة', style: TextStyle(fontWeight: FontWeight.w800)),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 48),
-              side: const BorderSide(color: _C.primary),
-              foregroundColor: _C.primary,
+              side: const BorderSide(color: AppColors.primary),
+              foregroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
             ),
           )),
@@ -866,7 +850,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
             label: const Text('طباعة', style: TextStyle(fontWeight: FontWeight.w800)),
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 48),
-              backgroundColor: _C.primary,
+              backgroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
             ),
           )),
@@ -883,13 +867,13 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
 
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: _C.border, width: 0.8),
+        border: Border.all(color: AppColors.border, width: 0.8),
         borderRadius: BorderRadius.circular(8),
       ),
       clipBehavior: Clip.antiAlias,
       child: Table(
         border: TableBorder.symmetric(
-          inside: const BorderSide(color: _C.border, width: 0.5),
+          inside: const BorderSide(color: AppColors.border, width: 0.5),
         ),
         columnWidths: const {
           0: FixedColumnWidth(26),
@@ -900,7 +884,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
         },
         children: [
           TableRow(
-            decoration: BoxDecoration(color: _C.surfaceGray),
+            decoration: BoxDecoration(color: AppColors.surfaceGray),
             children: [
               _tableCell('م', bold: true, center: true, small: true),
               _tableCell('الصنف', bold: true, right: true, small: true),
@@ -938,7 +922,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
               ],
             ),
           TableRow(
-            decoration: BoxDecoration(color: _C.surfaceGray),
+            decoration: BoxDecoration(color: AppColors.surfaceGray),
             children: [
               _tableCell('', small: true),
               _tableCell('المجموع الفرعي',
@@ -970,7 +954,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
         style: TextStyle(
           fontSize: small ? 10.5 : 11.5,
           fontWeight: bold ? FontWeight.bold : FontWeight.w500,
-          color: _C.text,
+          color: AppColors.text,
           height: 1.25,
         ),
         textAlign: center
@@ -1004,8 +988,8 @@ class _Card extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _C.surface,
-        border: Border.all(color: _C.border),
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(14),
       ),
       child: child,
@@ -1020,11 +1004,11 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(children: [
-      Icon(icon, size: 18, color: _C.textSecondary),
+      Icon(icon, size: 18, color: AppColors.textSecondary),
       const SizedBox(width: 8),
-      Text('$label: ', style: const TextStyle(fontSize: 12.5, color: _C.textSecondary)),
+      Text('$label: ', style: const TextStyle(fontSize: AppText.s125, color: AppColors.textSecondary)),
       Expanded(child: Text(value, style: const TextStyle(
-          fontSize: 12.5, fontWeight: FontWeight.w600, color: _C.text),
+          fontSize: AppText.s125, fontWeight: FontWeight.w600, color: AppColors.text),
           maxLines: 1, overflow: TextOverflow.ellipsis)),
     ]);
   }

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';          // ⬅️ السطر المضاف
 import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_text.dart';
 import '../../../../core/time/company_time.dart';
 
 import '../../../sales/data/invoice_settings_repository.dart';
@@ -10,22 +12,6 @@ import '../../data/customers_repository.dart';
 import '../../domain/customer_models.dart';
 import '../widgets/statement_pdf_builder.dart';
 import '../../../../core/errors/user_message.dart';
-
-class _C {
-  static const primary = Color(0xFF00897B);
-  static const primaryDark = Color(0xFF00695C);
-  static const primaryLight = Color(0xFFE0F2F1);
-  static const success = Color(0xFF2E7D32);
-  static const successLight = Color(0xFFE8F5E9);
-  static const warning = Color(0xFFE65100);
-  static const danger = Color(0xFFC62828);
-  static const dangerLight = Color(0xFFFFEBEE);
-  static const surfaceGray = Color(0xFFF5F5F5);
-  static const border = Color(0xFFE0E0E0);
-  static const text = Color(0xFF1A1A1A);
-  static const textSecondary = Color(0xFF757575);
-  static const bg = Color(0xFFFAFAFA);
-}
 
 class CustomerStatementPage extends StatefulWidget {
   final String companyId;
@@ -156,7 +142,7 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
       context: context,
       barrierDismissible: false,
       builder: (_) =>
-          const Center(child: CircularProgressIndicator(color: _C.primary)),
+          const Center(child: CircularProgressIndicator(color: AppColors.primary)),
     );
 
     try {
@@ -182,7 +168,7 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('فشل الطباعة: ${userMessage(e)}'), backgroundColor: _C.danger),
+            content: Text('فشل الطباعة: ${userMessage(e)}'), backgroundColor: AppColors.danger),
       );
     }
   }
@@ -199,9 +185,9 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
     return Directionality(
       textDirection: ui.TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: _C.bg,
+        backgroundColor: AppColors.bg,
         appBar: AppBar(
-          backgroundColor: _C.primary,
+          backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           title: const Text('كشف حساب',
               style: TextStyle(fontWeight: FontWeight.bold)),
@@ -242,7 +228,7 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
   Widget _buildBody() {
     if (_loading) {
       return const Center(
-          child: CircularProgressIndicator(color: _C.primary));
+          child: CircularProgressIndicator(color: AppColors.primary));
     }
     if (_error != null) {
       return Center(
@@ -251,12 +237,12 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: _C.danger),
+              const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
               const SizedBox(height: 12),
               Text(_error!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      color: _C.textSecondary, fontSize: 13)),
+                      color: AppColors.textSecondary, fontSize: AppText.s13)),
               const SizedBox(height: 12),
               ElevatedButton(
                   onPressed: _load, child: const Text('إعادة المحاولة')),
@@ -273,18 +259,18 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.receipt_long_outlined,
-                  size: 56, color: _C.textSecondary),
+                  size: 56, color: AppColors.textSecondary),
               SizedBox(height: 12),
               Text('لا توجد حركات في هذه الفترة',
                   style:
-                      TextStyle(color: _C.textSecondary, fontSize: 15)),
+                      TextStyle(color: AppColors.textSecondary, fontSize: AppText.s15)),
             ],
           ),
         ),
       );
     }
     return RefreshIndicator(
-      color: _C.primary,
+      color: AppColors.primary,
       onRefresh: _load,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -313,7 +299,7 @@ class _Header extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(20, top + 16, 20, 20),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [_C.primary, _C.primaryDark],
+          colors: [AppColors.primary, AppColors.primaryDark],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
@@ -334,7 +320,7 @@ class _Header extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 20,
+                      fontSize: AppText.s20,
                       fontWeight: FontWeight.w700),
                 ),
               ),
@@ -346,7 +332,7 @@ class _Header extends StatelessWidget {
               padding: const EdgeInsets.only(right: 12),
               child: Text(phone!,
                   style: const TextStyle(
-                      color: Colors.white70, fontSize: 13)),
+                      color: Colors.white70, fontSize: AppText.s13)),
             ),
           ],
           const SizedBox(height: 14),
@@ -367,14 +353,14 @@ class _Header extends StatelessWidget {
                           ? 'رصيد دائن'
                           : 'مسدَّد',
                   style: const TextStyle(
-                      color: Colors.white70, fontSize: 12),
+                      color: Colors.white70, fontSize: AppText.s12),
                 ),
                 const SizedBox(width: 10),
                 Text(
                   fmtMoney(balance.abs()),
                   style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 18,
+                      fontSize: AppText.s18,
                       fontWeight: FontWeight.w800),
                 ),
               ],
@@ -415,14 +401,14 @@ class _FilterStrip extends StatelessWidget {
                 label: Text(_labels[f]!),
                 selected: selected,
                 onSelected: (_) => onChanged(f),
-                selectedColor: _C.primaryLight,
+                selectedColor: AppColors.primaryLight,
                 labelStyle: TextStyle(
-                  color: selected ? _C.primaryDark : _C.text,
+                  color: selected ? AppColors.primaryDark : AppColors.text,
                   fontWeight:
                       selected ? FontWeight.w700 : FontWeight.w500,
                 ),
                 side: BorderSide(
-                    color: selected ? _C.primary : _C.border),
+                    color: selected ? AppColors.primary : AppColors.border),
                 backgroundColor: Colors.white,
               ),
             );
@@ -452,7 +438,7 @@ class _SummaryStrip extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -460,23 +446,23 @@ class _SummaryStrip extends StatelessWidget {
             child: _SumItem(
               label: 'مدين (فواتير)',
               value: fmtMoney(debit),
-              color: _C.danger,
+              color: AppColors.danger,
             ),
           ),
-          Container(width: 1, height: 32, color: _C.border),
+          Container(width: 1, height: 32, color: AppColors.border),
           Expanded(
             child: _SumItem(
               label: 'دائن (دفعات)',
               value: fmtMoney(credit),
-              color: _C.success,
+              color: AppColors.success,
             ),
           ),
-          Container(width: 1, height: 32, color: _C.border),
+          Container(width: 1, height: 32, color: AppColors.border),
           Expanded(
             child: _SumItem(
               label: 'حركات',
               value: '$count',
-              color: _C.text,
+              color: AppColors.text,
             ),
           ),
         ],
@@ -502,11 +488,11 @@ class _SumItem extends StatelessWidget {
       children: [
         Text(label,
             style:
-                const TextStyle(fontSize: 11, color: _C.textSecondary)),
+                const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary)),
         const SizedBox(height: 4),
         Text(value,
             style: TextStyle(
-                fontSize: 14,
+                fontSize: AppText.s14,
                 fontWeight: FontWeight.w800,
                 color: color)),
       ],
@@ -526,7 +512,7 @@ class _EntryTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _C.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -537,12 +523,12 @@ class _EntryTile extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: entry.isSale ? _C.dangerLight : _C.successLight,
+                  color: entry.isSale ? AppColors.dangerLight : AppColors.successLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   entry.isSale ? Icons.receipt_long : Icons.payments,
-                  color: entry.isSale ? _C.danger : _C.success,
+                  color: entry.isSale ? AppColors.danger : AppColors.success,
                   size: 22,
                 ),
               ),
@@ -556,13 +542,13 @@ class _EntryTile extends StatelessWidget {
                           ? 'فاتورة #${entry.refNumber ?? '—'}'
                           : 'دفعة ${entry.methodLabel}',
                       style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w700),
+                          fontSize: AppText.s14, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       fmtDateTime(entry.date),
                       style: const TextStyle(
-                          fontSize: 11, color: _C.textSecondary),
+                          fontSize: AppText.s11, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -573,9 +559,9 @@ class _EntryTile extends StatelessWidget {
                     ? fmtMoney(entry.amount)
                     : '- ${fmtMoney(entry.amount)}',
                 style: TextStyle(
-                    fontSize: 15,
+                    fontSize: AppText.s15,
                     fontWeight: FontWeight.w800,
-                    color: entry.isSale ? _C.danger : _C.success),
+                    color: entry.isSale ? AppColors.danger : AppColors.success),
               ),
             ],
           ),
@@ -587,14 +573,14 @@ class _EntryTile extends StatelessWidget {
                   child: _MiniStat(
                     label: 'مدفوع',
                     value: fmtMoney(entry.paidAmount!),
-                    color: _C.success,
+                    color: AppColors.success,
                   ),
                 ),
                 Expanded(
                   child: _MiniStat(
                     label: 'متبقي',
                     value: fmtMoney(entry.remaining ?? 0),
-                    color: _C.warning,
+                    color: AppColors.warning,
                   ),
                 ),
               ],
@@ -606,13 +592,13 @@ class _EntryTile extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: _C.surfaceGray,
+                color: AppColors.surfaceGray,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 entry.notes!,
                 style: const TextStyle(
-                    fontSize: 12, color: _C.textSecondary),
+                    fontSize: AppText.s12, color: AppColors.textSecondary),
               ),
             ),
           ],
@@ -646,12 +632,12 @@ class _MiniStat extends StatelessWidget {
         children: [
           Text(label,
               style: TextStyle(
-                  fontSize: 11,
+                  fontSize: AppText.s11,
                   color: color,
                   fontWeight: FontWeight.w600)),
           Text(value,
               style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppText.s12,
                   color: color,
                   fontWeight: FontWeight.w800)),
         ],

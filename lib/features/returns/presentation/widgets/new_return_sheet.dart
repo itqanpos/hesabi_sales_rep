@@ -1602,7 +1602,7 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                   const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary),
               isDense: true,
               filled: true,
-              fillColor: Colors.white,
+              fillColor: AppColors.surfaceGray,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               border: OutlineInputBorder(

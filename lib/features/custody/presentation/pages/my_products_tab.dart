@@ -285,7 +285,7 @@ class _SearchField extends StatelessWidget {
         ),
         suffixIcon: const Icon(Icons.search, size: 20),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppColors.surfaceGray,
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),

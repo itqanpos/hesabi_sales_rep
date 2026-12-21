@@ -159,6 +159,13 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       _refund = 'credit_note';
       _notesCtrl.clear();
     });
+    // الشيت بيفتح على اختيار النوع، والتحميل اللي في initState بيتمسح هنا
+    // (`_searchResults = const []` فوق) — فالقايمة كانت تفضل فاضية لحد ما
+    // المندوب يكتب حرف، مع إن الكتالوج محمّل أصلاً (تقرير طارق على 577).
+    // بنعيد التحميل بعد الدخول لوضع المرتجع الحر.
+    if (m == _Mode.free) {
+      unawaited(_searchProducts(query: ''));
+    }
     if (m == _Mode.linked || m == _Mode.free) {
       _openCustomerPicker();
     }

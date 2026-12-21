@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../state/pos_cart_state.dart';
 
@@ -100,7 +100,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                   Text(
                     'الأصناف: ${widget.cart.lineCount}',
                     style: const TextStyle(
-                      fontSize: AppText.s12,
+                      fontSize: AppFontSize.s12,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textSecondary,
                     ),
@@ -108,7 +108,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                   const Spacer(),
                   const Text('الخصم',
                       style: TextStyle(
-                          fontSize: AppText.s12, color: AppColors.textSecondary)),
+                          fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
                   const SizedBox(width: 6),
                   SizedBox(
                     width: 70,
@@ -123,7 +123,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                         FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                       ],
                       style: const TextStyle(
-                          fontSize: AppText.s13, fontWeight: FontWeight.w700),
+                          fontSize: AppFontSize.s13, fontWeight: FontWeight.w700),
                       decoration: InputDecoration(
                         hintText: '0',
                         isDense: true,
@@ -143,7 +143,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                   const SizedBox(width: 4),
                   const Text('ج.م',
                       style: TextStyle(
-                          fontSize: AppText.s12, color: AppColors.textSecondary)),
+                          fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
                 ],
               ),
               const SizedBox(height: 8),
@@ -155,7 +155,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                   const Text(
                     'الصافي',
                     style: TextStyle(
-                      fontSize: AppText.s15,
+                      fontSize: AppFontSize.s15,
                       fontWeight: FontWeight.w700,
                       color: AppColors.text,
                     ),
@@ -164,7 +164,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                   Text(
                     '${widget.cart.total.toStringAsFixed(2)} ج.م',
                     style: const TextStyle(
-                      fontSize: AppText.s26,
+                      fontSize: AppFontSize.s26,
                       fontWeight: FontWeight.w900,
                       color: AppColors.primary,
                       height: 1,
@@ -186,7 +186,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                         icon: const Icon(Icons.delete_outline, size: 18),
                         label: const Text('إلغاء',
                             style: TextStyle(
-                                fontSize: AppText.s14,
+                                fontSize: AppFontSize.s14,
                                 fontWeight: FontWeight.w700)),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.textSecondary,
@@ -211,7 +211,7 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                         icon: const Icon(Icons.check_circle_outline, size: 20),
                         label: const Text('دفع',
                             style: TextStyle(
-                                fontSize: AppText.s15,
+                                fontSize: AppFontSize.s15,
                                 fontWeight: FontWeight.w800)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,

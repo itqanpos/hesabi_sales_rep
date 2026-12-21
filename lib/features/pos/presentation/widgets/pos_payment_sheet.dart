@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../sales/domain/sales_models.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
@@ -360,7 +360,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                   children: [
                     const Text('الدفع',
                         style: TextStyle(
-                            fontSize: AppText.s20,
+                            fontSize: AppFontSize.s20,
                             fontWeight: FontWeight.w800)),
                     const Spacer(),
                     IconButton(
@@ -384,7 +384,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                           widget.cart.customer?.name ?? 'عميل نقدي',
                           style: const TextStyle(
                               fontWeight: FontWeight.w700,
-                              fontSize: AppText.s15),
+                              fontSize: AppFontSize.s15),
                         ),
                       ),
                     ],
@@ -441,7 +441,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                     padding: EdgeInsets.symmetric(horizontal: 4),
                     child: Text('طرق الدفع',
                         style: TextStyle(
-                            fontSize: AppText.s14,
+                            fontSize: AppFontSize.s14,
                             fontWeight: FontWeight.w700)),
                   ),
                   const SizedBox(height: 8),
@@ -475,7 +475,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                           child: Text(
                             'سيتم إضافة كامل قيمة الفاتورة إلى رصيد العميل.',
                             style: TextStyle(
-                                fontSize: AppText.s13,
+                                fontSize: AppFontSize.s13,
                                 color: AppColors.warning,
                                 fontWeight: FontWeight.w600),
                           ),
@@ -502,7 +502,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                     label: Text(
                       _saving ? 'جاري الحفظ...' : 'إتمام البيع',
                       style: const TextStyle(
-                          fontSize: AppText.s16, fontWeight: FontWeight.w800),
+                          fontSize: AppFontSize.s16, fontWeight: FontWeight.w800),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
@@ -560,7 +560,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
             underline: const SizedBox.shrink(),
             icon: const Icon(Icons.arrow_drop_down, color: AppColors.primaryDark),
             style: const TextStyle(
-                fontSize: AppText.s13,
+                fontSize: AppFontSize.s13,
                 fontWeight: FontWeight.w700,
                 color: AppColors.primaryDark),
             items: PaymentEntry.methods.map((m) {
@@ -592,7 +592,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
               }),
             ],
             style: const TextStyle(
-                fontSize: AppText.s16, fontWeight: FontWeight.w800),
+                fontSize: AppFontSize.s16, fontWeight: FontWeight.w800),
             decoration: InputDecoration(
               errorText: p.error,
               isDense: true,
@@ -673,13 +673,13 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
           Expanded(
             child: Text(label,
                 style: TextStyle(
-                    fontSize: AppText.s13,
+                    fontSize: AppFontSize.s13,
                     fontWeight: FontWeight.w700,
                     color: color)),
           ),
           Text('${_totalPaid.toStringAsFixed(2)} ج.م',
               style: TextStyle(
-                  fontSize: AppText.s15,
+                  fontSize: AppFontSize.s15,
                   fontWeight: FontWeight.w900,
                   color: color)),
         ],

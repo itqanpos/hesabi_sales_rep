@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../data/visits_repository.dart';
 import '../../domain/visit_models.dart';
@@ -111,7 +111,7 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
                 children: <Widget>[
                   Text(widget.title,
                       style: const TextStyle(
-                          fontSize: AppText.s16, fontWeight: FontWeight.w800)),
+                          fontSize: AppFontSize.s16, fontWeight: FontWeight.w800)),
                   const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
@@ -189,7 +189,7 @@ class _VisitCustomerPickerState extends State<_VisitCustomerPicker> {
                                         child: const Text(
                                           'في الخطة',
                                           style: TextStyle(
-                                              fontSize: AppText.s95,
+                                              fontSize: AppFontSize.s95,
                                               fontWeight: FontWeight.w800,
                                               color: AppColors.primaryDark),
                                         ),

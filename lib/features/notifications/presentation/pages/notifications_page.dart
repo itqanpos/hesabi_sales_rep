@@ -6,7 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
 
 import '../../data/notifications_repository.dart';
 import '../../domain/app_notification.dart';
@@ -25,14 +26,11 @@ class NotificationsPage extends ConsumerWidget {
         ref.watch(notificationsListProvider(companyId));
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('الإشعارات'),
-        actions: <Widget>[
-          IconButton(
-            tooltip: 'تعليم الكل كمقروء',
-            icon: const Icon(Icons.done_all),
-            onPressed: () => _markAllRead(context, ref),
-          ),
+      appBar: screenHeaderBar(
+        context,
+        title: 'الإشعارات',
+        actions: <ScreenAction>[
+          ScreenAction('تعليم الكل كمقروء', () => _markAllRead(context, ref)),
         ],
       ),
       body: Column(
@@ -237,7 +235,7 @@ class _NotificationTile extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               _relativeTime(notification.createdAt),
-              style: TextStyle(fontSize: AppText.s11, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: AppFontSize.s11, color: Colors.grey.shade600),
             ),
           ),
           if (onDownload != null)
@@ -271,7 +269,7 @@ class _EmptyView extends StatelessWidget {
         const Center(
           child: Text(
             'لا توجد إشعارات',
-            style: TextStyle(fontSize: AppText.s16, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: AppFontSize.s16, fontWeight: FontWeight.w700),
           ),
         ),
         const SizedBox(height: 6),

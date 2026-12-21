@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../domain/pos_models.dart';
 
@@ -62,7 +62,7 @@ class PosResultTile extends StatelessWidget {
                   Text(
                     product.name,
                     style: const TextStyle(
-                        fontSize: AppText.s135, fontWeight: FontWeight.w700),
+                        fontSize: AppFontSize.s135, fontWeight: FontWeight.w700),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -70,7 +70,7 @@ class PosResultTile extends StatelessWidget {
                   Text(
                     product.defaultUnitName,
                     style: const TextStyle(
-                        fontSize: AppText.s11, color: AppColors.textSecondary),
+                        fontSize: AppFontSize.s11, color: AppColors.textSecondary),
                   ),
                 ],
               ),
@@ -92,7 +92,7 @@ class PosResultTile extends StatelessWidget {
                   child: Text(
                     badgeText,
                     style: TextStyle(
-                        fontSize: AppText.s10,
+                        fontSize: AppFontSize.s10,
                         fontWeight: FontWeight.w700,
                         color: badgeFg),
                   ),
@@ -101,7 +101,7 @@ class PosResultTile extends StatelessWidget {
                 Text(
                   '${product.defaultPrice.toStringAsFixed(2)} ج.م',
                   style: const TextStyle(
-                      fontSize: AppText.s125,
+                      fontSize: AppFontSize.s125,
                       fontWeight: FontWeight.w800,
                       color: AppColors.primary),
                 ),

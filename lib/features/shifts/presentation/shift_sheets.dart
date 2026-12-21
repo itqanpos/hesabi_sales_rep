@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../core/network/offline_queue.dart';
 import '../data/shifts_repository.dart';
@@ -264,7 +264,7 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
         const Text(
           'الرصيد الافتتاحي هو الكاش اللي في إيدك أول اليوم. '
           'كل حركة كاش بعد كده بتتحسب على الوردية دي لحد ما تقفلها.',
-          style: TextStyle(fontSize: AppText.s13, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: AppFontSize.s13, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 16),
         if (_loadingDefault)
@@ -278,7 +278,7 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 SizedBox(width: 10),
-                Text('بنجيب رصيد عهدتك...', style: TextStyle(fontSize: AppText.s13)),
+                Text('بنجيب رصيد عهدتك...', style: TextStyle(fontSize: AppFontSize.s13)),
               ],
             ),
           )
@@ -296,13 +296,13 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
               children: <Widget>[
                 const Text(
                   'الرصيد الافتتاحي = رصيد عهدتك النقدي دلوقتي',
-                  style: TextStyle(fontSize: AppText.s125, color: AppColors.primary),
+                  style: TextStyle(fontSize: AppFontSize.s125, color: AppColors.primary),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   '${_custodyCash!.toStringAsFixed(2)} ج.م',
                   style: const TextStyle(
-                      fontSize: AppText.s22, fontWeight: FontWeight.w900),
+                      fontSize: AppFontSize.s22, fontWeight: FontWeight.w900),
                 ),
               ],
             ),
@@ -326,7 +326,7 @@ class _OpenShiftSheetState extends State<_OpenShiftSheet> {
           const SizedBox(height: 12),
           Text(
             _error!,
-            style: const TextStyle(color: AppColors.danger, fontSize: AppText.s13),
+            style: const TextStyle(color: AppColors.danger, fontSize: AppFontSize.s13),
           ),
         ],
         const SizedBox(height: 18),
@@ -417,7 +417,7 @@ class _CloseShiftSheetState extends State<_CloseShiftSheet> {
           Text(
             widget.reason!,
             style: const TextStyle(
-              fontSize: AppText.s13,
+              fontSize: AppFontSize.s13,
               color: AppColors.warningStrong,
               fontWeight: FontWeight.w600,
             ),
@@ -427,7 +427,7 @@ class _CloseShiftSheetState extends State<_CloseShiftSheet> {
         Text(
           'وردية $day — اتفتحت $opened، افتتاحي '
           '${widget.shift.openingFloat.toStringAsFixed(2)} ج.م',
-          style: const TextStyle(fontSize: AppText.s13, color: AppColors.textSecondary),
+          style: const TextStyle(fontSize: AppFontSize.s13, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 16),
         TextField(
@@ -455,7 +455,7 @@ class _CloseShiftSheetState extends State<_CloseShiftSheet> {
           const SizedBox(height: 12),
           Text(
             _error!,
-            style: const TextStyle(color: AppColors.danger, fontSize: AppText.s13),
+            style: const TextStyle(color: AppColors.danger, fontSize: AppFontSize.s13),
           ),
         ],
         const SizedBox(height: 18),
@@ -500,7 +500,7 @@ class _SheetShell extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                        fontSize: AppText.s18, fontWeight: FontWeight.bold),
+                        fontSize: AppFontSize.s18, fontWeight: FontWeight.bold),
                   ),
                   const Spacer(),
                   IconButton(
@@ -523,11 +523,11 @@ Widget _amountRow(String label, double amount, {bool bold = false}) {
   return Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: <Widget>[
-      Text(label, style: TextStyle(fontSize: AppText.s14, color: Colors.grey.shade700)),
+      Text(label, style: TextStyle(fontSize: AppFontSize.s14, color: Colors.grey.shade700)),
       Text(
         '${amount.toStringAsFixed(2)} ج.م',
         style: TextStyle(
-          fontSize: AppText.s15,
+          fontSize: AppFontSize.s15,
           fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
         ),
       ),

@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 /// عنوان قسم في شاشة البيع: خط رفيع، نص، وأيقونة.
 ///
@@ -39,7 +39,7 @@ class PosSectionLabel extends StatelessWidget {
           Text(
             text,
             style: TextStyle(
-              fontSize: AppText.s11,
+              fontSize: AppFontSize.s11,
               fontWeight: FontWeight.w800,
               color: color,
               letterSpacing: 0.3,

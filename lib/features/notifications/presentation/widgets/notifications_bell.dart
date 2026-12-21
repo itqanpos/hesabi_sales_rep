@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../providers/notifications_providers.dart';
 
@@ -107,7 +107,7 @@ class _UnreadBadge extends StatelessWidget {
           count > 99 ? '99+' : '$count',
           style: TextStyle(
             color: scheme.onError,
-            fontSize: AppText.s10,
+            fontSize: AppFontSize.s10,
             fontWeight: FontWeight.w800,
             height: 1.2,
           ),

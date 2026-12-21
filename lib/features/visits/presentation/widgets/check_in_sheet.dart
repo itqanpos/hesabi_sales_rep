@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../../core/errors/user_message.dart';
 import '../../data/visits_repository.dart';
@@ -189,7 +189,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                 _locationChip(),
                 const SizedBox(height: 12),
                 const Text('الزيارة نتيجتها إيه؟',
-                    style: TextStyle(fontSize: AppText.s12, fontWeight: FontWeight.w800)),
+                    style: TextStyle(fontSize: AppFontSize.s12, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
                 _outcomeGrid(),
                 const SizedBox(height: 10),
@@ -220,7 +220,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                           )
                         : const Text('حفظ الزيارة',
                             style: TextStyle(
-                                fontSize: AppText.s15, fontWeight: FontWeight.w800)),
+                                fontSize: AppFontSize.s15, fontWeight: FontWeight.w800)),
                   ),
                 ),
               ],
@@ -249,7 +249,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
           children: <Widget>[
             const Expanded(
               child: Text('نتيجة الزيارة',
-                  style: TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.w800)),
+                  style: TextStyle(fontSize: AppFontSize.s18, fontWeight: FontWeight.w800)),
             ),
             IconButton(
               onPressed: () => Navigator.of(context).maybePop(),
@@ -279,7 +279,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                 Text(
                   customer?.name ?? 'اختار العميل',
                   style: TextStyle(
-                    fontSize: AppText.s14,
+                    fontSize: AppFontSize.s14,
                     fontWeight: FontWeight.w800,
                     color: customer == null ? AppColors.textSecondary : AppColors.primaryDark,
                   ),
@@ -291,7 +291,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                   customer == null
                       ? 'الزيارة لازم تكون على عميل عشان تتحسب في متابعته'
                       : 'عليه ${_money(customer.balance)}',
-                  style: const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary),
+                  style: const TextStyle(fontSize: AppFontSize.s11, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -304,7 +304,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
             ),
             child: Text(
               customer == null ? 'اختار' : 'تغيير',
-              style: const TextStyle(fontSize: AppText.s11, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: AppFontSize.s11, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -323,7 +323,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
           ),
           SizedBox(width: 6),
           Text('بنسجل الموقع…',
-              style: TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary)),
+              style: TextStyle(fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
         ],
       );
     }
@@ -341,7 +341,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
             SizedBox(width: 5),
             Text('الموقع اتسجل تلقائيًا',
                 style: TextStyle(
-                    fontSize: AppText.s11,
+                    fontSize: AppFontSize.s11,
                     fontWeight: FontWeight.w700,
                     color: AppColors.success)),
           ],
@@ -367,7 +367,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                 const Text(
                   'الزيارة هتتسجل من غير موقع',
                   style: TextStyle(
-                      fontSize: AppText.s11,
+                      fontSize: AppFontSize.s11,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textDark),
                 ),
@@ -375,7 +375,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                   Text(
                     _locationError!,
                     style: const TextStyle(
-                        fontSize: AppText.s10, color: AppColors.textSecondary, height: 1.4),
+                        fontSize: AppFontSize.s10, color: AppColors.textSecondary, height: 1.4),
                   ),
               ],
             ),
@@ -395,7 +395,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
               minimumSize: const Size(0, 24),
             ),
             child: const Text('حدد موقعي',
-                style: TextStyle(fontSize: AppText.s11, fontWeight: FontWeight.w700)),
+                style: TextStyle(fontSize: AppFontSize.s11, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -480,7 +480,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: AppText.s145,
+                    fontSize: AppFontSize.s145,
                     fontWeight: FontWeight.w800,
                     color: color,
                   ),
@@ -495,7 +495,7 @@ class _CheckInSheetState extends State<CheckInSheet> {
               hint,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: AppText.s10, color: color.withOpacity(0.85)),
+              style: TextStyle(fontSize: AppFontSize.s10, color: color.withOpacity(0.85)),
             ),
           ],
         ),

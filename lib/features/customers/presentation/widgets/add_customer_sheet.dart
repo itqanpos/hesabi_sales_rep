@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../data/customers_repository.dart';
 import '../../../../core/errors/user_message.dart';
 
@@ -90,7 +90,7 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
                   children: [
                     const Text('إضافة عميل جديد',
                         style: TextStyle(
-                            fontSize: AppText.s18, fontWeight: FontWeight.w800)),
+                            fontSize: AppFontSize.s18, fontWeight: FontWeight.w800)),
                     const Spacer(),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
@@ -141,7 +141,7 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
                                     strokeWidth: 2, color: Colors.white))
                             : const Text('حفظ العميل',
                                 style: TextStyle(
-                                    fontSize: AppText.s16, fontWeight: FontWeight.w800)),
+                                    fontSize: AppFontSize.s16, fontWeight: FontWeight.w800)),
                       ),
                     ),
                   ],

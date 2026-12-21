@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 /// الرسالة اللي بتقعد فوق قسم الأصناف في شاشة البيع.
 ///
@@ -49,7 +49,7 @@ class CatalogueNoticeCard extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                fontSize: AppText.s13,
+                fontSize: AppFontSize.s13,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),

@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../../../core/network/offline_queue.dart';
 import '../../../../core/network/operation_processor.dart';
 import '../../../../core/time/company_time.dart';
@@ -737,7 +737,7 @@ class _PosPageState extends State<PosPage> {
                           '$pendingError',
                   style: const TextStyle(
                     color: AppColors.danger,
-                    fontSize: AppText.s12,
+                    fontSize: AppFontSize.s12,
                     height: 1.5,
                   ),
                 ),
@@ -1261,7 +1261,7 @@ class _PosPageState extends State<PosPage> {
             const Text(
               'نقطة البيع',
               style: TextStyle(
-                  fontSize: AppText.s17,
+                  fontSize: AppFontSize.s17,
                   fontWeight: FontWeight.w700,
                   color: AppColors.text),
             ),
@@ -1269,7 +1269,7 @@ class _PosPageState extends State<PosPage> {
               Text(
                 widget.branchName!,
                 style: const TextStyle(
-                    fontSize: AppText.s11, color: AppColors.textSecondary),
+                    fontSize: AppFontSize.s11, color: AppColors.textSecondary),
               ),
           ],
         ),
@@ -1432,7 +1432,7 @@ class _PosPageState extends State<PosPage> {
             const SizedBox(width: 8),
             Text(
               '$_catalogueTitle هتظهر هنا لما تبحث',
-              style: const TextStyle(fontSize: AppText.s125, color: AppColors.textSecondary),
+              style: const TextStyle(fontSize: AppFontSize.s125, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -1513,7 +1513,7 @@ class CustomerPickerSheetState extends State<CustomerPickerSheet> {
               padding: EdgeInsets.all(16),
               child: Text('اختيار عميل',
                   style: TextStyle(
-                      fontSize: AppText.s17, fontWeight: FontWeight.w800)),
+                      fontSize: AppFontSize.s17, fontWeight: FontWeight.w800)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -1546,7 +1546,7 @@ class CustomerPickerSheetState extends State<CustomerPickerSheet> {
                               c.phone != null ? Text(c.phone!) : null,
                           trailing: CustomerBalanceLabel(
                             balance: c.balance,
-                            fontSize: AppText.s14,
+                            fontSize: AppFontSize.s14,
                           ),
                           onTap: () => Navigator.pop(context, c),
                         );

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 class PosPaymentDialog extends StatefulWidget {
   final String companyId; 
@@ -60,7 +60,7 @@ class _PosPaymentDialogState extends State<PosPaymentDialog> {
 
     return Padding(padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('إتمام الدفع', style: TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.bold)),
+        const Text('إتمام الدفع', style: TextStyle(fontSize: AppFontSize.s18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
         
         Container(

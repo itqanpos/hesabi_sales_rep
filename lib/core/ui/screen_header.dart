@@ -1,6 +1,6 @@
 // lib/core/ui/screen_header.dart
 import 'package:flutter/material.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../theme/app_colors.dart';
 
@@ -72,7 +72,7 @@ class ScreenHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: AppText.s19,
+                    fontSize: AppFontSize.s19,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -134,7 +134,7 @@ class _HeaderStat extends StatelessWidget {
           Text(
             stat.label,
             style: TextStyle(
-              fontSize: AppText.s11,
+              fontSize: AppFontSize.s11,
               color: Colors.white.withOpacity(0.8),
             ),
           ),
@@ -142,7 +142,7 @@ class _HeaderStat extends StatelessWidget {
           Text(
             stat.value,
             style: const TextStyle(
-              fontSize: AppText.s16,
+              fontSize: AppFontSize.s16,
               fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
@@ -188,7 +188,7 @@ class AddActionButton extends StatelessWidget {
                 label,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: AppText.s13,
+                  fontSize: AppFontSize.s13,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -198,4 +198,51 @@ class AddActionButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// صف الإجراء الأساسي: صف لوحده فوق القايمة مباشرة.
+///
+/// القاعدة (2026-12-21): زر «جديد / تسجيل / إضافة» **مش** جوه صف البحث،
+/// ومش جوه شيبس الفلتر، ومش زر عايم فوق المحتوى — عشان المستخدم مايغلطش بين
+/// الفلتر اللي بيغيّر اللي شايفه والزر اللي بيعمل حاجة جديدة.
+class ActionRow extends StatelessWidget {
+  const ActionRow({super.key, required this.child, this.padding});
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding ?? const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Align(alignment: AlignmentDirectional.centerStart, child: child),
+    );
+  }
+}
+
+/// نفس [ScreenHeader] بس كـ`appBar` جاهز.
+///
+/// الشاشات القديمة بتفتح بـ`Scaffold(appBar: AppBar(...))`، وده بيخلي تحويلها
+/// للهيدر الموحّد سطر واحد بدل ما نعيد بناء جسم الشاشة كله.
+PreferredSizeWidget screenHeaderBar(
+  BuildContext context, {
+  required String title,
+  List<ScreenStat> stats = const <ScreenStat>[],
+  List<ScreenAction> actions = const <ScreenAction>[],
+  Widget? badge,
+  List<Color> gradient = const <Color>[AppColors.primary, AppColors.primaryDark],
+}) {
+  const double rowHeight = 48;
+  const double statsHeight = 46;
+  final double content = 6 + rowHeight + (stats.isEmpty ? 8 : 4 + statsHeight + 12);
+  return PreferredSize(
+    preferredSize: Size.fromHeight(content + MediaQuery.of(context).padding.top),
+    child: ScreenHeader(
+      title: title,
+      stats: stats,
+      actions: actions,
+      badge: badge,
+      gradient: gradient,
+    ),
+  );
 }

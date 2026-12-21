@@ -6,7 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../../core/local/presentation/offline_note.dart';
 import '../../../../core/local/snapshot_cache.dart';
@@ -112,9 +112,9 @@ class _TargetsPageState extends State<TargetsPage>
         indicatorColor: AppColors.primary,
         indicatorWeight: 3,
         labelStyle:
-            const TextStyle(fontWeight: FontWeight.w800, fontSize: AppText.s13),
+            const TextStyle(fontWeight: FontWeight.w800, fontSize: AppFontSize.s13),
         unselectedLabelStyle:
-            const TextStyle(fontWeight: FontWeight.w500, fontSize: AppText.s13),
+            const TextStyle(fontWeight: FontWeight.w500, fontSize: AppFontSize.s13),
         tabs: const [
           Tab(text: 'الهدف'),
           Tab(text: 'العمولة'),
@@ -142,7 +142,7 @@ class _TargetsPageState extends State<TargetsPage>
               Text(_error!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: AppText.s13)),
+                      color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
               const SizedBox(height: 12),
               ElevatedButton(
                   onPressed: _load, child: const Text('إعادة المحاولة')),
@@ -231,14 +231,14 @@ class _TargetTab extends StatelessWidget {
                 children: [
                   Text('${pct.toStringAsFixed(0)}%',
                       style: TextStyle(
-                          fontSize: AppText.s40,
+                          fontSize: AppFontSize.s40,
                           fontWeight: FontWeight.w800,
                           color: color)),
                   const SizedBox(height: 4),
                   Text(
                     data.achieved ? 'تم تحقيق الهدف 🎉' : 'من الهدف',
                     style: const TextStyle(
-                        fontSize: AppText.s12, color: AppColors.textSecondary),
+                        fontSize: AppFontSize.s12, color: AppColors.textSecondary),
                   ),
                 ],
               ),
@@ -301,7 +301,7 @@ class _TargetTab extends StatelessWidget {
               const SizedBox(width: 8),
               const Text('الوتيرة المطلوبة',
                   style: TextStyle(
-                      fontSize: AppText.s13,
+                      fontSize: AppFontSize.s13,
                       fontWeight: FontWeight.w800,
                       color: AppColors.primaryDark)),
             ],
@@ -338,11 +338,11 @@ class _TargetTab extends StatelessWidget {
         Expanded(
           child: Text(label,
               style: const TextStyle(
-                  fontSize: AppText.s12, color: AppColors.textSecondary)),
+                  fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
         ),
         Text(value,
             style: TextStyle(
-                fontSize: AppText.s15,
+                fontSize: AppFontSize.s15,
                 fontWeight: FontWeight.w800,
                 color: color)),
       ],
@@ -432,7 +432,7 @@ class _CommissionTab extends StatelessWidget {
                   SizedBox(width: 8),
                   Text('عمولتي هذا الشهر',
                       style: TextStyle(
-                          fontSize: AppText.s14,
+                          fontSize: AppFontSize.s14,
                           fontWeight: FontWeight.w700,
                           color: Colors.white)),
                 ],
@@ -440,7 +440,7 @@ class _CommissionTab extends StatelessWidget {
               const SizedBox(height: 12),
               Text(_fmt(commission),
                   style: const TextStyle(
-                      fontSize: AppText.s34,
+                      fontSize: AppFontSize.s34,
                       fontWeight: FontWeight.w900,
                       color: Colors.white)),
               const SizedBox(height: 4),
@@ -449,7 +449,7 @@ class _CommissionTab extends StatelessWidget {
                     ? 'صافي ${_fmt(data.currentNetSales)} × ${data.commissionRate.toStringAsFixed(2)}%'
                     : 'لم يتم تحديد نسبة عمولة',
                 style: TextStyle(
-                    fontSize: AppText.s12,
+                    fontSize: AppFontSize.s12,
                     color: Colors.white.withOpacity(0.85)),
               ),
             ],
@@ -458,7 +458,7 @@ class _CommissionTab extends StatelessWidget {
         const SizedBox(height: 16),
         const Text('تفصيل الحساب',
             style: TextStyle(
-                fontSize: AppText.s14,
+                fontSize: AppFontSize.s14,
                 fontWeight: FontWeight.w800,
                 color: AppColors.text)),
         const SizedBox(height: 8),
@@ -505,7 +505,7 @@ class _CommissionTab extends StatelessWidget {
                 child: Text(
                   'العمولة تقديرية بناءً على صافي المبيعات. الأرقام النهائية تُعتمد من الإدارة.',
                   style: TextStyle(
-                      fontSize: AppText.s11,
+                      fontSize: AppFontSize.s11,
                       color: AppColors.warning,
                       fontWeight: FontWeight.w600),
                 ),
@@ -528,14 +528,14 @@ class _CommissionTab extends StatelessWidget {
           Expanded(
             child: Text(label,
                 style: TextStyle(
-                    fontSize: AppText.s13,
+                    fontSize: AppFontSize.s13,
                     fontWeight:
                         highlight ? FontWeight.w800 : FontWeight.w500,
                     color: AppColors.text)),
           ),
           Text(value,
               style: TextStyle(
-                  fontSize: AppText.s14,
+                  fontSize: AppFontSize.s14,
                   fontWeight: FontWeight.w800,
                   color: color)),
         ],
@@ -566,7 +566,7 @@ class _PerformanceTab extends StatelessWidget {
       children: [
         const Text('آخر 6 شهور',
             style: TextStyle(
-                fontSize: AppText.s14,
+                fontSize: AppFontSize.s14,
                 fontWeight: FontWeight.w800,
                 color: AppColors.text)),
         const SizedBox(height: 10),
@@ -598,14 +598,14 @@ class _PerformanceTab extends StatelessWidget {
                 ),
                 child: Text(m.monthLabel,
                     style: const TextStyle(
-                        fontSize: AppText.s12,
+                        fontSize: AppFontSize.s12,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primaryDark)),
               ),
               const Spacer(),
               Text('${m.invoices} فاتورة',
                   style: const TextStyle(
-                      fontSize: AppText.s11, color: AppColors.textSecondary)),
+                      fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
             ],
           ),
           const SizedBox(height: 10),
@@ -639,12 +639,12 @@ class _PerformanceTab extends StatelessWidget {
         children: [
           Text(label,
               style: TextStyle(
-                  fontSize: AppText.s10,
+                  fontSize: AppFontSize.s10,
                   color: color.withOpacity(0.8),
                   fontWeight: FontWeight.w600)),
           Text(value,
               style: TextStyle(
-                  fontSize: AppText.s12,
+                  fontSize: AppFontSize.s12,
                   fontWeight: FontWeight.w800,
                   color: color)),
         ],
@@ -672,14 +672,14 @@ Widget _emptyState({
           const SizedBox(height: 12),
           Text(title,
               style: const TextStyle(
-                  fontSize: AppText.s15,
+                  fontSize: AppFontSize.s15,
                   fontWeight: FontWeight.w700,
                   color: AppColors.text)),
           const SizedBox(height: 4),
           Text(subtitle,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  fontSize: AppText.s12, color: AppColors.textSecondary)),
+                  fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
         ],
       ),
     ),

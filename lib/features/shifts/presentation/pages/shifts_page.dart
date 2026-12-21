@@ -5,7 +5,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
 import '../../../../core/network/offline_queue.dart';
@@ -171,7 +172,10 @@ class _ShiftsPageState extends State<ShiftsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('الوردية والخزنة')),
+      appBar: screenHeaderBar(
+        context,
+        title: 'الوردية والخزنة',
+      ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading
@@ -203,7 +207,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
                   const Text(
                     'آخر الورديات',
                     style:
-                        TextStyle(fontSize: AppText.s16, fontWeight: FontWeight.bold),
+                        TextStyle(fontSize: AppFontSize.s16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   if (_historyError != null) ...<Widget>[
@@ -255,7 +259,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
               Text(
                 open ? 'ورديتك مفتوحة' : 'مفيش وردية مفتوحة',
                 style: TextStyle(
-                  fontSize: AppText.s17,
+                  fontSize: AppFontSize.s17,
                   fontWeight: FontWeight.w800,
                   color:
                       open ? AppColors.primary : AppColors.danger,
@@ -268,7 +272,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
             const Text(
               'دي آخر حالة معروفة قبل الخطأ، ومش مؤكدة.',
               style: TextStyle(
-                fontSize: AppText.s125,
+                fontSize: AppFontSize.s125,
                 fontWeight: FontWeight.w600,
                 color: AppColors.warningStrong,
               ),
@@ -279,19 +283,19 @@ class _ShiftsPageState extends State<ShiftsPage> {
             Text(
               'اتفتحت ${_dateLabel(current.businessDate ?? current.openedAt)} '
               'الساعة ${_timeLabel(current.openedAt)}',
-              style: const TextStyle(fontSize: AppText.s135),
+              style: const TextStyle(fontSize: AppFontSize.s135),
             ),
             const SizedBox(height: 4),
             Text(
               'الرصيد الافتتاحي: ${current.openingFloat.toStringAsFixed(2)} ج.م',
-              style: const TextStyle(fontSize: AppText.s135),
+              style: const TextStyle(fontSize: AppFontSize.s135),
             ),
             if (current.isFromPreviousDay) ...<Widget>[
               const SizedBox(height: 8),
               const Text(
                 'الوردية دي من يوم سابق. لازم تتقفل بمعدود وفرق قبل أي حركة كاش النهاردة.',
                 style: TextStyle(
-                  fontSize: AppText.s13,
+                  fontSize: AppFontSize.s13,
                   fontWeight: FontWeight.w600,
                   color: AppColors.warningStrong,
                 ),
@@ -300,7 +304,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
           ] else
             const Text(
               'قبل أي بيع نقدي أو تحصيل كاش، افتح ورديتك وحدد الرصيد الافتتاحي.',
-              style: TextStyle(fontSize: AppText.s135),
+              style: TextStyle(fontSize: AppFontSize.s135),
             ),
           const SizedBox(height: 16),
           SizedBox(
@@ -339,12 +343,12 @@ class _ShiftsPageState extends State<ShiftsPage> {
         title: Text(
           '${_dateLabel(shift.businessDate ?? shift.openedAt)} — '
           '${_timeLabel(shift.openedAt)}',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppText.s14),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppFontSize.s14),
         ),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: AppText.s125)),
+        subtitle: Text(subtitle, style: const TextStyle(fontSize: AppFontSize.s125)),
         trailing: open
             ? const Chip(
-                label: Text('مفتوحة', style: TextStyle(fontSize: AppText.s11)),
+                label: Text('مفتوحة', style: TextStyle(fontSize: AppFontSize.s11)),
               )
             : (variance == null
                 ? null
@@ -391,7 +395,7 @@ class _StatusErrorCard extends StatelessWidget {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontSize: AppText.s15,
+                    fontSize: AppFontSize.s15,
                     fontWeight: FontWeight.w800,
                     color: AppColors.danger,
                   ),
@@ -400,7 +404,7 @@ class _StatusErrorCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(message, style: const TextStyle(fontSize: AppText.s13)),
+          Text(message, style: const TextStyle(fontSize: AppFontSize.s13)),
           const SizedBox(height: 8),
           TextButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
         ],
@@ -445,7 +449,7 @@ class _SnapshotNote extends StatelessWidget {
             child: Text(
               'مفيش اتصال — دي نسخة الجهاز ($when).',
               style: const TextStyle(
-                fontSize: AppText.s12,
+                fontSize: AppFontSize.s12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.warningStrong,
               ),

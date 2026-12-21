@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../domain/pos_models.dart';
 
@@ -40,7 +40,7 @@ class PosUnitSelectorSheet extends StatelessWidget {
                 const Expanded(
                   child: Text('اختر وحدة البيع',
                       style: TextStyle(
-                          fontSize: AppText.s18, fontWeight: FontWeight.w800)),
+                          fontSize: AppFontSize.s18, fontWeight: FontWeight.w800)),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close),
@@ -50,7 +50,7 @@ class PosUnitSelectorSheet extends StatelessWidget {
             ),
             Text('المنتج: ${product.name}',
                 style:
-                    const TextStyle(fontSize: AppText.s12, color: AppColors.textSecondary)),
+                    const TextStyle(fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
             const SizedBox(height: 16),
             for (final unit in product.allUnits)
               Padding(
@@ -125,14 +125,14 @@ class _UnitCard extends StatelessWidget {
                 children: [
                   Text(unit.unitName,
                       style: const TextStyle(
-                          fontSize: AppText.s14, fontWeight: FontWeight.w800)),
+                          fontSize: AppFontSize.s14, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 2),
                   Text(
                     isBase
                         ? 'الوحدة الأساسية'
                         : '${unit.conversionFactor.toInt()} ${product.defaultUnitName}',
                     style: const TextStyle(
-                        fontSize: AppText.s11, color: AppColors.textSecondary),
+                        fontSize: AppFontSize.s11, color: AppColors.textSecondary),
                   ),
                 ],
               ),
@@ -140,7 +140,7 @@ class _UnitCard extends StatelessWidget {
             Text(
               '${price.toStringAsFixed(2)} ج.م',
               style: TextStyle(
-                  fontSize: AppText.s15,
+                  fontSize: AppFontSize.s15,
                   fontWeight: FontWeight.w800,
                   color: isBase ? AppColors.primary : AppColors.text),
             ),

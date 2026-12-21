@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../../core/errors/user_message.dart';
 import '../../../../core/local/snapshot_cache.dart';
@@ -240,7 +240,7 @@ class _Stat extends StatelessWidget {
             const SizedBox(width: 5),
             Text(
               label,
-              style: const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary),
+              style: const TextStyle(fontSize: AppFontSize.s11, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -248,7 +248,7 @@ class _Stat extends StatelessWidget {
         Text(
           value,
           style: const TextStyle(
-            fontSize: AppText.s14,
+            fontSize: AppFontSize.s14,
             fontWeight: FontWeight.w800,
             color: AppColors.text,
           ),
@@ -332,7 +332,7 @@ class _ProductRow extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: AppText.s14,
+                    fontSize: AppFontSize.s14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.text,
                   ),
@@ -343,7 +343,7 @@ class _ProductRow extends StatelessWidget {
                     Text(
                       _money(product.defaultPrice),
                       style: const TextStyle(
-                        fontSize: AppText.s12,
+                        fontSize: AppFontSize.s12,
                         fontWeight: FontWeight.w700,
                         color: AppColors.text,
                       ),
@@ -352,7 +352,7 @@ class _ProductRow extends StatelessWidget {
                       Text(
                         ' · ${arabicCount(product.allUnits.length, ArabicNoun.unit)}',
                         style: const TextStyle(
-                          fontSize: AppText.s11,
+                          fontSize: AppFontSize.s11,
                           color: AppColors.textSecondary,
                         ),
                       ),
@@ -363,7 +363,7 @@ class _ProductRow extends StatelessWidget {
                   Text(
                     _code,
                     style: const TextStyle(
-                      fontSize: AppText.s105,
+                      fontSize: AppFontSize.s105,
                       color: AppColors.textSecondary,
                       letterSpacing: 0.3,
                     ),
@@ -405,7 +405,7 @@ class _QuantityBadge extends StatelessWidget {
           Text(
             _fmt(quantity),
             style: const TextStyle(
-              fontSize: AppText.s15,
+              fontSize: AppFontSize.s15,
               fontWeight: FontWeight.w900,
               color: AppColors.primary,
             ),
@@ -413,7 +413,7 @@ class _QuantityBadge extends StatelessWidget {
           Text(
             unitName,
             style: const TextStyle(
-              fontSize: AppText.s95,
+              fontSize: AppFontSize.s95,
               fontWeight: FontWeight.w600,
               color: AppColors.primary,
             ),
@@ -498,7 +498,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               title,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppText.s15),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppFontSize.s15),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),

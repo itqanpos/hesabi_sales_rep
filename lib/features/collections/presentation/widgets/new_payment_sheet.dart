@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
 import '../../data/collections_repository.dart';
@@ -237,7 +237,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
             child: Text(
               'تسجيل دفعة',
               style: TextStyle(
-                  fontSize: AppText.s18, fontWeight: FontWeight.w800),
+                  fontSize: AppFontSize.s18, fontWeight: FontWeight.w800),
             ),
           ),
           IconButton(
@@ -412,13 +412,13 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                 Text(
                   c.name,
                   style: const TextStyle(
-                      fontSize: AppText.s15, fontWeight: FontWeight.w800),
+                      fontSize: AppFontSize.s15, fontWeight: FontWeight.w800),
                 ),
                 if (c.phone != null)
                   Text(
                     c.phone!,
                     style: const TextStyle(
-                        fontSize: AppText.s12, color: AppColors.textSecondary),
+                        fontSize: AppFontSize.s12, color: AppColors.textSecondary),
                   ),
               ],
             ),
@@ -429,12 +429,12 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
               const Text(
                 'الرصيد المستحق',
                 style: TextStyle(
-                    fontSize: AppText.s11, color: AppColors.textSecondary),
+                    fontSize: AppFontSize.s11, color: AppColors.textSecondary),
               ),
               Text(
                 _fmt(c.balance),
                 style: const TextStyle(
-                    fontSize: AppText.s15,
+                    fontSize: AppFontSize.s15,
                     fontWeight: FontWeight.w800,
                     color: AppColors.danger),
               ),
@@ -468,7 +468,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
         ),
         child: const Text(
           'لا توجد فواتير سابقة',
-          style: TextStyle(fontSize: AppText.s13, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: AppFontSize.s13, color: AppColors.textSecondary),
         ),
       );
     }
@@ -493,13 +493,13 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                       Text(
                         '#${inv.invoiceNumber}',
                         style: const TextStyle(
-                            fontSize: AppText.s13,
+                            fontSize: AppFontSize.s13,
                             fontWeight: FontWeight.w700),
                       ),
                       Text(
                         _fmtDate(inv.saleDate),
                         style: const TextStyle(
-                            fontSize: AppText.s11,
+                            fontSize: AppFontSize.s11,
                             color: AppColors.textSecondary),
                       ),
                     ],
@@ -511,7 +511,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                     Text(
                       _fmt(inv.total),
                       style: const TextStyle(
-                          fontSize: AppText.s14,
+                          fontSize: AppFontSize.s14,
                           fontWeight: FontWeight.w800,
                           color: AppColors.text),
                     ),
@@ -519,7 +519,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                       Text(
                         'مدفوع مقدم: ${_fmt(inv.paidAtSale)}',
                         style: const TextStyle(
-                            fontSize: AppText.s10,
+                            fontSize: AppFontSize.s10,
                             color: AppColors.textSecondary),
                       ),
                   ],
@@ -533,7 +533,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
             child: Text(
               '+ ${_invoices.length - 5} فاتورة أخرى',
               style: const TextStyle(
-                  fontSize: AppText.s12, color: AppColors.textSecondary),
+                  fontSize: AppFontSize.s12, color: AppColors.textSecondary),
             ),
           ),
       ],
@@ -593,7 +593,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                       ? 'اختر عميلاً'
                       : 'حفظ الدفعة',
                   style: const TextStyle(
-                      fontSize: AppText.s15, fontWeight: FontWeight.w800),
+                      fontSize: AppFontSize.s15, fontWeight: FontWeight.w800),
                 ),
         ),
       ),
@@ -603,7 +603,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
   Widget _label(String text) => Text(
         text,
         style: const TextStyle(
-            fontSize: AppText.s13, fontWeight: FontWeight.w700),
+            fontSize: AppFontSize.s13, fontWeight: FontWeight.w700),
       );
 
   InputDecoration _inputDec(String hint) => InputDecoration(

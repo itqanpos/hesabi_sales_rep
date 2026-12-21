@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -40,6 +41,10 @@ import '../widgets/pos_customer_bar.dart';
 import '../widgets/pos_keyboard_dismiss.dart';
 import '../widgets/pos_payment_sheet.dart';
 import '../widgets/pos_results_list.dart';
+import '../widgets/pos_shift_bar.dart';
+import '../../../sales/domain/sales_revision.dart';
+import '../../../shifts/presentation/shift_providers.dart';
+import '../../../shifts/presentation/shift_sheets.dart';
 import '../widgets/pos_search_field.dart';
 import '../widgets/scanner_burst_capture.dart';
 import '../widgets/pos_unit_selector_sheet.dart';
@@ -416,19 +421,29 @@ class _PosPageState extends State<PosPage> {
   }) async {
     // وحدة بيع واحدة: مفيش حاجة نسأل عنها، فبيتضاف على طول. المنتج اللي ليه
     // أكتر من وحدة بيفضل يفتح الشيت زي ما هو.
-    final PosProductUnit? unit =
-        product.singleUnit ?? await PosUnitSelectorSheet.show(context, product);
-    if (unit == null) return;
+    PosUnitSelection? selection;
+    final PosProductUnit? single = product.singleUnit;
+    if (single != null) {
+      selection = PosUnitSelection(
+        unit: single,
+        quantity: 1,
+        price: single.effectivePrice(product.defaultPrice),
+      );
+    } else {
+      selection = await PosUnitSelectorSheet.show(context, product);
+    }
+    if (selection == null) return;
+    final PosProductUnit unit = selection.unit;
 
     final lineKey = '${product.id}::${unit.unitId}';
-    final price = unit.effectivePrice(product.defaultPrice);
+    final price = selection.price;
 
     final bool merged = _cart.addLine(
       productId: product.id,
       productName: product.name,
       unitId: unit.unitId,
       unitName: unit.unitName,
-      quantity: 1,
+      quantity: selection.quantity,
       unitPrice: price,
       minPrice: unit.effectiveMin(product.minPrice),
       maxPrice: unit.effectiveMax(product.maxPrice),
@@ -611,6 +626,12 @@ class _PosPageState extends State<PosPage> {
     }
   }
 
+  /// فتح وردية من شاشة البيع (لما الشريط يقول مفيش وردية).
+  Future<void> _openShift(WidgetRef ref) async {
+    await ensureShiftOpen(context, companyId: widget.companyId);
+    ref.invalidate(currentShiftProvider(widget.companyId));
+  }
+
   // ⬇️ حفظ حالة السلة قبل التفريغ لاستخدامها في الطباعة
   Future<void> _openPayment() async {
     final cartBeforeClear = _cart.state;
@@ -630,6 +651,39 @@ class _PosPageState extends State<PosPage> {
       }
     }
 
+    // صنف بسعر صفر: البيعة كانت بتتم في صمت والكاشير مش واخد باله. هنا
+    // بنوقف قبل شيت الدفع ونطلب تأكيد صريح بالاسم.
+    final List<PosCartLine> zeroPrice = cartBeforeClear.lines
+        .where((PosCartLine l) => l.unitPrice <= 0)
+        .toList();
+    if (zeroPrice.isNotEmpty) {
+      final bool? confirmed = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext ctx) => AlertDialog(
+          title: const Text('صنف بسعر صفر'),
+          content: Text(
+            '${zeroPrice.length == 1 ? 'الصنف ده' : '${zeroPrice.length} أصناف'} '
+            'بسعر صفر:\n'
+            '${zeroPrice.map((PosCartLine l) => '• ${l.productName}').join('\n')}\n\n'
+            'متأكد إنك عايز تكمّل بالبيع؟',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('رجوع أعدّل السعر'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('تأكيد وإتمام'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      if (!mounted) return;
+    }
+
     _modalOpen = true;
     final SaleCreationResult? result = await PosPaymentSheet.show(
       context,
@@ -639,6 +693,13 @@ class _PosPageState extends State<PosPage> {
     ).whenComplete(() => _modalOpen = false);
     if (result != null) {
       _cart.clear();
+      // البيعة بتحرّك النقد في الدرج، فالشريط يعيد قراءة الوردية.
+      if (mounted) {
+        ProviderScope.containerOf(context, listen: false)
+            .invalidate(currentShiftProvider(widget.companyId));
+      }
+      // الرئيسية بتقرا أرقام اليوم مرة واحدة، فبعد البيع لازم تعيد القراءة.
+      bumpSalesRevision();
       if (widget.visitId != null && !result.isPending && result.saleId.isNotEmpty) {
         unawaited(_attachVisit(result.saleId));
       }
@@ -1332,6 +1393,7 @@ class _PosPageState extends State<PosPage> {
                 onClear: () => _cart.setCustomer(null),
               ),
             ),
+            PosShiftBar(companyId: widget.companyId),
             PosSearchField(
               controller: _searchCtrl,
               focusNode: _searchFocus,
@@ -1348,7 +1410,13 @@ class _PosPageState extends State<PosPage> {
               },
             ),
             Expanded(
-              child: Stack(
+              // المحتوى بيقف فوق الكيبورد لما يفتح؛ البلوك السفلي تحته في
+              // آخر الشاشة والكيبورد بيغطيه (نفس سلوك حسابي) — بدل ما البلوك
+              // يتزنق فوق الكيبورد ويتزاحم مع السلة.
+              child: Padding(
+                padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom),
+                child: Stack(
                 children: [
                   ValueListenableBuilder<PosCartState>(
                 valueListenable: _cart,
@@ -1400,37 +1468,47 @@ class _PosPageState extends State<PosPage> {
                           constraints: const BoxConstraints(maxHeight: 320),
                           child: PosResultsList(
                             products: _filteredProducts,
-                            onProductTap: _addProduct,
+                            // سلوك حسابي: اختيار صنف بيقفل النتايج ويفضّي
+                            // البحث، فالسلة هي اللي بتبان (طلب محمد 21/12).
+                            onProductTap: (PosProduct p) => _addProduct(
+                              p,
+                              afterAdd: SearchAfterAdd.clearFocusQuantity,
+                            ),
                             isCustody: _isCustodyCatalogue,
                           ),
                         ),
                       ),
                     ),
                 ],
-              ),
-            ),
-            // الشاشة (`resizeToAvoidBottomInset: false`) مش بتتصغّر لوحدها
-            // مع الكيبور، فآخر صف في السلة وبانل الإجمالي كانوا بيختفوا
-            // تحته. بنحجز ارتفاع الكيبور تحت البانل، فالسلة (Flexible)
-            // بتتصغّر والباقي بيفضل ظاهر فوق الكيبور.
-            Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: MediaQuery.removeViewInsets(
-                context: context,
-                removeBottom: true,
-                child: ValueListenableBuilder<PosCartState>(
-                  valueListenable: _cart,
-                  builder: (_, cart, __) => PosBottomPanel(
-                    cart: cart,
-                    onDiscountChanged: _onDiscountChanged,
-                    onClearTap: _onClearCart,
-                    onPayTap: _openPayment,
-                  ),
                 ),
               ),
             ),
+            // البلوك السفلي ثابت في آخر الشاشة الحقيقية. الشاشة
+            // (`resizeToAvoidBottomInset: false`) مش بتتصغّر، فالكيبورد
+            // بيطلع فوقه ويغطيه — زي حسابي، مش بيتزنق فوق الكيبورد.
+            ValueListenableBuilder<PosCartState>(
+                  valueListenable: _cart,
+                  builder: (_, cart, __) => Consumer(
+                    builder: (BuildContext ctx, WidgetRef ref, _) {
+                      // الوردية بتتقري هنا عشان زرار الدفع يبان مقفول من الأول
+                      // لو مفيش وردية مفتوحة، مش يرفض بعد الفاتورة.
+                      final bool shiftOpen = ref
+                          .watch(currentShiftProvider(widget.companyId))
+                          .maybeWhen(
+                            data: (dynamic r) => r?.data != null,
+                            orElse: () => true,
+                          );
+                      return PosBottomPanel(
+                        cart: cart,
+                        onDiscountChanged: _onDiscountChanged,
+                        onClearTap: _onClearCart,
+                        onPayTap: _openPayment,
+                        shiftOpen: shiftOpen,
+                        onOpenShift: () => _openShift(ref),
+                      );
+                    },
+                  ),
+                ),
           ],
         ),
       ),

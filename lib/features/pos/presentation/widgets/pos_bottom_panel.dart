@@ -11,12 +11,19 @@ class PosBottomPanel extends StatefulWidget {
   final VoidCallback onClearTap;
   final VoidCallback onPayTap;
 
+  /// الوردية مفتوحة؟ لو لأ، زرار الدفع بيتحوّل لـ«افتح وردية» بدل ما يرفض
+  /// الكاشير بعد ما يخلّص الفاتورة.
+  final bool shiftOpen;
+  final VoidCallback? onOpenShift;
+
   const PosBottomPanel({
     super.key,
     required this.cart,
     required this.onDiscountChanged,
     required this.onClearTap,
     required this.onPayTap,
+    this.shiftOpen = true,
+    this.onOpenShift,
   });
 
   @override
@@ -207,10 +214,18 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
                     child: SizedBox(
                       height: 46,
                       child: ElevatedButton.icon(
-                        onPressed: isEmpty ? null : widget.onPayTap,
-                        icon: const Icon(Icons.check_circle_outline, size: 20),
-                        label: const Text('دفع',
-                            style: TextStyle(
+                        onPressed: widget.shiftOpen
+                            ? (isEmpty ? null : widget.onPayTap)
+                            : widget.onOpenShift,
+                        icon: Icon(
+                          widget.shiftOpen
+                              ? Icons.check_circle_outline
+                              : Icons.lock_open,
+                          size: 20,
+                        ),
+                        label: Text(
+                            widget.shiftOpen ? 'دفع' : 'افتح وردية',
+                            style: const TextStyle(
                                 fontSize: AppFontSize.s15,
                                 fontWeight: FontWeight.w800)),
                         style: ElevatedButton.styleFrom(

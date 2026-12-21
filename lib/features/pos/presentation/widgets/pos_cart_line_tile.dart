@@ -48,6 +48,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
   late final FocusNode _qtyFocusNode;
   late final TextEditingController _qtyCtrl;
   late final TextEditingController _priceCtrl;
+  String? _priceError;
 
   @override
   void initState() {
@@ -138,6 +139,30 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
     super.dispose();
   }
 
+  /// سعر برة نطاق الصنف؟ بيرجّع رسالة فيها الحدود، أو null لو مقبول.
+  ///
+  /// القاعدة (2026-12-21): السعر يتعدّل، بس في حدود الصنف — ممنوع تحت أقل
+  /// سعر أو فوق أعلى سعر. نفس قاعدة الكاشير في حسابي.
+  String? _priceIssue(double price) {
+    final double? min = widget.line.minPrice;
+    final double? max = widget.line.maxPrice;
+    if (price <= 0) {
+      return min != null && max != null
+          ? 'السعر لازم يكون بين ${_fmtPrice(min)} و ${_fmtPrice(max)}'
+          : 'السعر لازم يكون أكبر من صفر';
+    }
+    if (min != null && price < min) {
+      return 'السعر لازم يكون بين ${_fmtPrice(min)} و ${max != null ? _fmtPrice(max) : '—'}';
+    }
+    if (max != null && price > max) {
+      return 'السعر لازم يكون بين ${min != null ? _fmtPrice(min) : '—'} و ${_fmtPrice(max)}';
+    }
+    return null;
+  }
+
+  static String _fmtPrice(double v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -147,7 +172,11 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
           bottom: BorderSide(color: AppColors.border, width: 0.5),
         ),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // اسم المنتج
@@ -254,6 +283,17 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                   return;
                 }
                 final n = double.tryParse(v) ?? 0;
+                final String? issue = _priceIssue(n);
+                if (issue != null) {
+                  // سعر برة حدود الصنف: مش بنطبّقه، وبنرجّع الخانة لآخر سعر
+                  // مقبول مع رسالة فيها الحدود.
+                  setState(() => _priceError = issue);
+                  _priceCtrl.text = widget.line.unitPrice.toStringAsFixed(2);
+                  _priceCtrl.selection = TextSelection.collapsed(
+                      offset: _priceCtrl.text.length);
+                  return;
+                }
+                if (_priceError != null) setState(() => _priceError = null);
                 if (n > 0) widget.onPriceChanged(n);
               },
               decoration: _inputDec(),
@@ -285,6 +325,17 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                   size: 16, color: AppColors.textSecondary),
             ),
           ),
+        ],
+          ),
+          if (_priceError != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
+              child: Text(
+                _priceError!,
+                style: const TextStyle(
+                    fontSize: AppFontSize.s10, color: AppColors.danger),
+              ),
+            ),
         ],
       ),
     );

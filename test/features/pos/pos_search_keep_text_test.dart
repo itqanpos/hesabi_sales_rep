@@ -61,9 +61,14 @@ class _HarnessState extends State<_Harness> {
 
   Future<void> _pickProduct() async {
     final PosProduct product = _product(multiUnit: widget.multiUnit);
-    final PosProductUnit? unit =
-        product.singleUnit ?? await PosUnitSelectorSheet.show(context, product);
-    if (unit == null) return;
+    final PosUnitSelection? selection = product.singleUnit != null
+        ? PosUnitSelection(
+            unit: product.singleUnit!,
+            quantity: 1,
+            price: product.singleUnit!.effectivePrice(product.defaultPrice),
+          )
+        : await PosUnitSelectorSheet.show(context, product);
+    if (selection == null) return;
 
     added.add(product.name);
     selectAllSearchText(controller);
@@ -183,8 +188,12 @@ void main() {
     await tester.tap(find.byKey(const Key('result')));
     await tester.pumpAndSettle();
 
-    expect(find.text('اختر وحدة البيع'), findsOneWidget);
-    await tester.tap(find.text('كرتونة'));
+    expect(find.text('الوحدة والكمية'), findsOneWidget);
+    // «كرتونة» = 12 كيس والمتاح 10، فالحد بيرفضها — بنختار الوحدة الأساسية.
+    await tester.tap(find.text('كيس'));
+    await tester.pumpAndSettle();
+    // الشيت بقى فيه كمية وسعر، فالإضافة بتتأكد بزرار «أضف للسلة».
+    await tester.tap(find.text('أضف للسلة'));
     await tester.pumpAndSettle();
 
     final _HarnessState state = _state(tester);

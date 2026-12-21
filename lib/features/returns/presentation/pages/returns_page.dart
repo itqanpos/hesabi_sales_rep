@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -33,6 +35,10 @@ enum _Filter { today, week, month, all }
 class _ReturnsPageState extends State<ReturnsPage> {
   late final ReturnsRepository _repo;
   _Filter _filter = _Filter.today;
+
+  /// رسالة نجاح فوق الشاشة بعد حفظ مرتجع (بتختفي لوحدها).
+  String? _savedBanner;
+  Timer? _savedBannerTimer;
   bool _loading = true;
   String? _error;
   List<ReturnEntry> _entries = const [];
@@ -103,7 +109,20 @@ class _ReturnsPageState extends State<ReturnsPage> {
         repo: _repo,
       ),
     );
-    if (saved == true) _load();
+    if (saved == true) {
+      await _load();
+      // رقم المرتجع بيبان في البانر: «اتحفظ» لوحدها مش بتطمّن إن اللي اتسجل
+      // هو اللي الكاشير قصده.
+      final String? number = _entries.isNotEmpty ? _entries.first.returnNumber : null;
+      if (mounted) {
+        _savedBannerTimer?.cancel();
+        setState(() => _savedBanner =
+            number != null && number != '—' ? 'تم حفظ المرتجع $number' : 'تم حفظ المرتجع');
+        _savedBannerTimer = Timer(const Duration(seconds: 4), () {
+          if (mounted) setState(() => _savedBanner = null);
+        });
+      }
+    }
   }
 
   @override
@@ -114,6 +133,7 @@ class _ReturnsPageState extends State<ReturnsPage> {
         backgroundColor: AppColors.bg,
         body: Column(
           children: [
+            if (_savedBanner != null) _savedBannerView(_savedBanner!),
             ScreenHeader(
               title: 'المرتجعات',
               gradient: const <Color>[AppColors.danger, AppColors.dangerDark],
@@ -143,6 +163,29 @@ class _ReturnsPageState extends State<ReturnsPage> {
       ),
     );
   }
+
+  /// بانر النجاح: أعلى الشاشة، بيزق المحتوى، من غير أزرار.
+  Widget _savedBannerView(String text) => Container(
+        width: double.infinity,
+        color: AppColors.successLight,
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Row(
+          children: <Widget>[
+            const Icon(Icons.check_circle_outline,
+                size: 18, color: AppColors.success),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(
+                    fontSize: AppFontSize.s13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.success),
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _buildBody() {
     if (_loading) {

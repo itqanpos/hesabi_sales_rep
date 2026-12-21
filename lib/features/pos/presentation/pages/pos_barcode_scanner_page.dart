@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
+import '../widgets/pos_camera_error_view.dart';
+
 class PosBarcodeScannerPage extends StatefulWidget {
   const PosBarcodeScannerPage({super.key});
 
@@ -19,6 +21,12 @@ class _PosBarcodeScannerPageState
   );
   bool _hasResult = false;
 
+  /// كود آخر خطأ من الكاميرا — null معناها الكاميرا شغالة.
+  ///
+  /// من غيره الشاشة بتفضل سودا ساكتة على أي جهاز من غير كاميرا أو إذن مرفوض،
+  /// والمندوب مش عارف إذا الجهاز واقف ولا إيه (تقرير طارق على build 567).
+  MobileScannerErrorCode? _errorCode;
+
   @override
   void dispose() {
     _controller.dispose();
@@ -34,6 +42,15 @@ class _PosBarcodeScannerPageState
       Navigator.of(context).pop(raw.trim());
       return;
     }
+  }
+
+  /// بيتنفّذ مرة واحدة بعد ما إطار الخطأ يترسم — الكتابة في setState أثناء
+  /// البناء ممنوعة.
+  void _rememberError(MobileScannerErrorCode code) {
+    if (_errorCode == code) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _errorCode != code) setState(() => _errorCode = code);
+    });
   }
 
   Future<void> _manualEntry() async {
@@ -79,6 +96,7 @@ class _PosBarcodeScannerPageState
         elevation: 0,
         title: const Text('مسح الباركود'),
         actions: [
+          if (_errorCode == null)
           ValueListenableBuilder<MobileScannerState>(
             valueListenable: _controller,
             builder: (context, state, _) {
@@ -97,6 +115,10 @@ class _PosBarcodeScannerPageState
           MobileScanner(
             controller: _controller,
             onDetect: _onDetect,
+            errorBuilder: (context, error, child) {
+              _rememberError(error.errorCode);
+              return PosCameraErrorView(code: error.errorCode);
+            },
           ),
           // إطار المسح
           IgnorePointer(
@@ -117,7 +139,8 @@ class _PosBarcodeScannerPageState
               ),
             ),
           ),
-          // نص تلميحي
+          // نص تلميحي — بيختفي لو الكاميرا مش شغالة، الرسالة بتحل مكانه
+          if (_errorCode == null)
           Positioned(
             left: 0,
             right: 0,

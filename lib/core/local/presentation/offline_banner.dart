@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../time/company_time.dart';
 
 import '../../network/offline_queue.dart';
@@ -105,7 +105,7 @@ class _OfflineBannerState extends State<OfflineBanner> {
                     child: Text(
                       parts.join(' · '),
                       style: TextStyle(
-                        fontSize: AppText.s12,
+                        fontSize: AppFontSize.s12,
                         height: 1.35,
                         color: foreground,
                         fontWeight: FontWeight.w600,

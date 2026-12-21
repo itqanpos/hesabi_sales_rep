@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../state/pos_cart_state.dart';
 
@@ -51,7 +51,7 @@ class PosActionsSheet extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Text('خيارات',
                 style:
-                    TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.w800)),
+                    TextStyle(fontSize: AppFontSize.s18, fontWeight: FontWeight.w800)),
           ),
           _tile(
             icon: Icons.pause_circle_outline,
@@ -104,9 +104,9 @@ class PosActionsSheet extends StatelessWidget {
       leading: Icon(icon,
           color: enabled ? AppColors.primary : AppColors.textSecondary, size: 22),
       title: Text(title,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppText.s14)),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppFontSize.s14)),
       subtitle:
-          Text(subtitle, style: const TextStyle(fontSize: AppText.s11)),
+          Text(subtitle, style: const TextStyle(fontSize: AppFontSize.s11)),
       trailing: enabled
           ? const Icon(Icons.chevron_left, color: AppColors.textSecondary)
           : null,

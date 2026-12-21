@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../../core/local/presentation/offline_note.dart';
 import '../../../../core/local/snapshot_cache.dart';
@@ -141,7 +141,7 @@ class _ReportsPageState extends State<ReportsPage>
                 _periodLabel(_period),
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: AppText.s11,
+                  fontSize: AppFontSize.s11,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -174,7 +174,7 @@ class _ReportsPageState extends State<ReportsPage>
                 labelStyle: TextStyle(
                   color: selected ? AppColors.primaryDark : AppColors.text,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  fontSize: AppText.s12,
+                  fontSize: AppFontSize.s12,
                 ),
                 side: BorderSide(
                     color: selected ? AppColors.primary : AppColors.border),
@@ -200,9 +200,9 @@ class _ReportsPageState extends State<ReportsPage>
         indicatorColor: AppColors.primary,
         indicatorWeight: 3,
         labelStyle: const TextStyle(
-            fontWeight: FontWeight.w800, fontSize: AppText.s13),
+            fontWeight: FontWeight.w800, fontSize: AppFontSize.s13),
         unselectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w500, fontSize: AppText.s13),
+            fontWeight: FontWeight.w500, fontSize: AppFontSize.s13),
         tabs: const [
           Tab(text: 'عام'),
           Tab(text: 'المبيعات'),
@@ -232,7 +232,7 @@ class _ReportsPageState extends State<ReportsPage>
               Text(_error!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: AppText.s13)),
+                      color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
               const SizedBox(height: 12),
               ElevatedButton(
                   onPressed: _load, child: const Text('إعادة المحاولة')),
@@ -356,17 +356,17 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 Text(label,
                     style: const TextStyle(
-                        fontSize: AppText.s12, color: AppColors.textSecondary)),
+                        fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
                 const SizedBox(height: 2),
                 Text(value,
                     style: TextStyle(
-                        fontSize: AppText.s20,
+                        fontSize: AppFontSize.s20,
                         fontWeight: FontWeight.w800,
                         color: color)),
                 const SizedBox(height: 2),
                 Text(sub,
                     style: const TextStyle(
-                        fontSize: AppText.s11, color: AppColors.textSecondary)),
+                        fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -482,7 +482,7 @@ class _DailySalesChart extends StatelessWidget {
                     Text(
                       _fmtShort(d.total),
                       style: const TextStyle(
-                          fontSize: AppText.s9, color: AppColors.textSecondary),
+                          fontSize: AppFontSize.s9, color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 2),
                     Flexible(
@@ -502,7 +502,7 @@ class _DailySalesChart extends StatelessWidget {
                     Text(
                       DateFormat('d/M', 'en').format(d.day),
                       style: const TextStyle(
-                          fontSize: AppText.s9, color: AppColors.textSecondary),
+                          fontSize: AppFontSize.s9, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -538,7 +538,7 @@ class _TopProductRow extends StatelessWidget {
             alignment: Alignment.center,
             child: Text('$index',
                 style: TextStyle(
-                    fontSize: AppText.s11,
+                    fontSize: AppFontSize.s11,
                     fontWeight: FontWeight.w800,
                     color: index <= 3 ? AppColors.primary : AppColors.textSecondary)),
           ),
@@ -551,16 +551,16 @@ class _TopProductRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: AppText.s13, fontWeight: FontWeight.w600)),
+                        fontSize: AppFontSize.s13, fontWeight: FontWeight.w600)),
                 Text('${_fmtNum(product.qty)} وحدة',
                     style: const TextStyle(
-                        fontSize: AppText.s11, color: AppColors.textSecondary)),
+                        fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
               ],
             ),
           ),
           Text(_fmt(product.total),
               style: const TextStyle(
-                  fontSize: AppText.s13,
+                  fontSize: AppFontSize.s13,
                   fontWeight: FontWeight.w800,
                   color: AppColors.success)),
         ],
@@ -592,7 +592,7 @@ class _TopCustomerRow extends StatelessWidget {
             alignment: Alignment.center,
             child: Text('$index',
                 style: TextStyle(
-                    fontSize: AppText.s11,
+                    fontSize: AppFontSize.s11,
                     fontWeight: FontWeight.w800,
                     color: index <= 3 ? AppColors.primary : AppColors.textSecondary)),
           ),
@@ -605,16 +605,16 @@ class _TopCustomerRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: AppText.s13, fontWeight: FontWeight.w600)),
+                        fontSize: AppFontSize.s13, fontWeight: FontWeight.w600)),
                 Text('${customer.invoices} فاتورة',
                     style: const TextStyle(
-                        fontSize: AppText.s11, color: AppColors.textSecondary)),
+                        fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
               ],
             ),
           ),
           Text(_fmt(customer.total),
               style: const TextStyle(
-                  fontSize: AppText.s13,
+                  fontSize: AppFontSize.s13,
                   fontWeight: FontWeight.w800,
                   color: AppColors.primary)),
         ],
@@ -649,16 +649,16 @@ class _CollectionsTab extends StatelessWidget {
             children: [
               const Text('إجمالي التحصيلات',
                   style: TextStyle(
-                      fontSize: AppText.s12, color: AppColors.textSecondary)),
+                      fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
               const SizedBox(height: 4),
               Text(_fmt(total),
                   style: const TextStyle(
-                      fontSize: AppText.s24,
+                      fontSize: AppFontSize.s24,
                       fontWeight: FontWeight.w800,
                       color: AppColors.success)),
               Text('${report.collectionsCount} دفعة',
                   style: const TextStyle(
-                      fontSize: AppText.s11, color: AppColors.textSecondary)),
+                      fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -685,18 +685,18 @@ class _CollectionsTab extends StatelessWidget {
                       Expanded(
                         child: Text(m.label,
                             style: const TextStyle(
-                                fontSize: AppText.s14,
+                                fontSize: AppFontSize.s14,
                                 fontWeight: FontWeight.w700)),
                       ),
                       Text('${(pct * 100).toStringAsFixed(0)}%',
                           style: const TextStyle(
-                              fontSize: AppText.s12,
+                              fontSize: AppFontSize.s12,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textSecondary)),
                       const SizedBox(width: 8),
                       Text(_fmt(m.total),
                           style: const TextStyle(
-                              fontSize: AppText.s14,
+                              fontSize: AppFontSize.s14,
                               fontWeight: FontWeight.w800,
                               color: AppColors.warning)),
                     ],
@@ -746,16 +746,16 @@ class _DebtsTab extends StatelessWidget {
             children: [
               const Text('إجمالي المديونيات',
                   style: TextStyle(
-                      fontSize: AppText.s12, color: AppColors.textSecondary)),
+                      fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
               const SizedBox(height: 4),
               Text(_fmt(report.debtsTotal),
                   style: const TextStyle(
-                      fontSize: AppText.s24,
+                      fontSize: AppFontSize.s24,
                       fontWeight: FontWeight.w800,
                       color: AppColors.danger)),
               Text('${report.debts.length} عميل مدين',
                   style: const TextStyle(
-                      fontSize: AppText.s11, color: AppColors.textSecondary)),
+                      fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -809,7 +809,7 @@ class _DebtRow extends StatelessWidget {
               style: const TextStyle(
                   color: AppColors.danger,
                   fontWeight: FontWeight.w800,
-                  fontSize: AppText.s15),
+                  fontSize: AppFontSize.s15),
             ),
           ),
           const SizedBox(width: 12),
@@ -821,17 +821,17 @@ class _DebtRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: AppText.s13, fontWeight: FontWeight.w700)),
+                        fontSize: AppFontSize.s13, fontWeight: FontWeight.w700)),
                 if (debt.phone != null && debt.phone!.isNotEmpty)
                   Text(debt.phone!,
                       style: const TextStyle(
-                          fontSize: AppText.s11, color: AppColors.textSecondary)),
+                          fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
               ],
             ),
           ),
           Text(_fmt(debt.balance),
               style: const TextStyle(
-                  fontSize: AppText.s14,
+                  fontSize: AppFontSize.s14,
                   fontWeight: FontWeight.w800,
                   color: AppColors.danger)),
         ],
@@ -852,7 +852,7 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(text,
         style: const TextStyle(
-            fontSize: AppText.s14,
+            fontSize: AppFontSize.s14,
             fontWeight: FontWeight.w800,
             color: AppColors.text));
   }
@@ -868,7 +868,7 @@ Widget _emptyNote(String text) {
     child: Center(
       child: Text(text,
           style: const TextStyle(
-              fontSize: AppText.s13, color: AppColors.textSecondary)),
+              fontSize: AppFontSize.s13, color: AppColors.textSecondary)),
     ),
   );
 }

@@ -5,7 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
+import 'package:hesabi_sales_rep/core/ui/app_empty_view.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
 import '../../data/collections_repository.dart';
@@ -158,7 +159,9 @@ class _CollectionsPageState extends State<CollectionsPage> {
                 setState(() => _filter = f);
                 _load();
               },
-              trailing: AddActionButton(
+            ),
+            ActionRow(
+              child: AddActionButton(
                 label: 'تسجيل دفعة',
                 onPressed: _openNewPayment,
               ),
@@ -180,23 +183,9 @@ class _CollectionsPageState extends State<CollectionsPage> {
       return _ErrorView(message: _error!, onRetry: _load);
     }
     if (_entries.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.payments_outlined,
-                  size: 56, color: AppColors.textSecondary),
-              SizedBox(height: 12),
-              Text(
-                'لا توجد تحصيلات في هذه الفترة',
-                style:
-                    TextStyle(color: AppColors.textSecondary, fontSize: AppText.s15),
-              ),
-            ],
-          ),
-        ),
+      return const AppEmptyView(
+        icon: Icons.payments_outlined,
+        title: 'لا توجد تحصيلات في هذه الفترة',
       );
     }
     return RefreshIndicator(
@@ -219,12 +208,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
 class _FilterStrip extends StatelessWidget {
   final _Filter current;
   final ValueChanged<_Filter> onChanged;
-  final Widget? trailing;
-  const _FilterStrip({
-    required this.current,
-    required this.onChanged,
-    this.trailing,
-  });
+  const _FilterStrip({required this.current, required this.onChanged});
 
   static const _labels = {
     _Filter.today: 'اليوم',
@@ -238,13 +222,10 @@ class _FilterStrip extends StatelessWidget {
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _Filter.values.map((f) {
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: _Filter.values.map((f) {
             final selected = f == current;
             return Padding(
               padding: const EdgeInsets.only(left: 8),
@@ -264,14 +245,7 @@ class _FilterStrip extends StatelessWidget {
               ),
             );
           }).toList(),
-              ),
-            ),
-          ),
-          if (trailing != null) ...<Widget>[
-            const SizedBox(width: 8),
-            trailing!,
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -313,13 +287,13 @@ class _CollectionTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: AppText.s15, fontWeight: FontWeight.w700),
+                      fontSize: AppFontSize.s15, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${entry.methodLabel} · ${_fmtDateTime(entry.createdAt)}',
                   style: const TextStyle(
-                      fontSize: AppText.s12, color: AppColors.textSecondary),
+                      fontSize: AppFontSize.s12, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -328,7 +302,7 @@ class _CollectionTile extends StatelessWidget {
           Text(
             _fmtMoney(entry.amount),
             style: const TextStyle(
-                fontSize: AppText.s16,
+                fontSize: AppFontSize.s16,
                 fontWeight: FontWeight.w800,
                 color: AppColors.success),
           ),
@@ -360,7 +334,7 @@ class _ErrorView extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  color: AppColors.textSecondary, fontSize: AppText.s13),
+                  color: AppColors.textSecondary, fontSize: AppFontSize.s13),
             ),
             const SizedBox(height: 12),
             ElevatedButton(
@@ -417,7 +391,7 @@ class _SnapshotNote extends StatelessWidget {
           child: Text(
             'مفيش اتصال — دي نسخة الجهاز ($when).',
             style: const TextStyle(
-              fontSize: AppText.s12,
+              fontSize: AppFontSize.s12,
               fontWeight: FontWeight.w600,
               color: AppColors.warningStrong,
             ),

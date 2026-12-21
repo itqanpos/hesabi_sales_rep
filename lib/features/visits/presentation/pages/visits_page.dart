@@ -7,7 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../../core/errors/user_message.dart';
 import '../../../../core/local/presentation/offline_note.dart';
@@ -300,12 +300,6 @@ class _VisitsPageState extends State<VisitsPage> {
             ),
             _TabStrip(
               showHistory: _showHistory,
-              trailing: AddActionButton(
-                label: 'زيارة بدون خطة',
-                icon: Icons.location_on,
-                color: AppColors.purple,
-                onPressed: () => _openCheckIn(),
-              ),
               onChanged: (bool history) {
                 setState(() => _showHistory = history);
                 if (history && _history.isEmpty) {
@@ -314,6 +308,14 @@ class _VisitsPageState extends State<VisitsPage> {
                   _loadPlan();
                 }
               },
+            ),
+            ActionRow(
+              child: AddActionButton(
+                label: 'زيارة بدون خطة',
+                icon: Icons.location_on,
+                color: AppColors.purple,
+                onPressed: () => _openCheckIn(),
+              ),
             ),
             if (_showHistory)
               _FilterStrip(
@@ -356,7 +358,7 @@ class _VisitsPageState extends State<VisitsPage> {
             child: const Text(
               'الخطة بتتولد لوحدها: أي عميل عليه رصيد وما اتزارش من 7 أيام. '
               'تقدر تشيل أي عميل أو تضيف واحد.',
-              style: TextStyle(fontSize: AppText.s105, color: AppColors.primaryDark, height: 1.6),
+              style: TextStyle(fontSize: AppFontSize.s105, color: AppColors.primaryDark, height: 1.6),
             ),
           ),
           const SizedBox(height: 10),
@@ -383,7 +385,7 @@ class _VisitsPageState extends State<VisitsPage> {
                 child: const Center(
                   child: Text('+ أضف عميل للخطة',
                       style: TextStyle(
-                          fontSize: AppText.s12,
+                          fontSize: AppFontSize.s12,
                           fontWeight: FontWeight.w800,
                           color: AppColors.purple)),
                 ),
@@ -413,7 +415,7 @@ class _VisitsPageState extends State<VisitsPage> {
                   size: 56, color: AppColors.textSecondary),
               SizedBox(height: 12),
               Text('لا توجد زيارات في هذه الفترة',
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: AppText.s15)),
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.s15)),
             ],
           ),
         ),
@@ -445,12 +447,7 @@ class _VisitsPageState extends State<VisitsPage> {
 class _TabStrip extends StatelessWidget {
   final bool showHistory;
   final ValueChanged<bool> onChanged;
-  final Widget? trailing;
-  const _TabStrip({
-    required this.showHistory,
-    required this.onChanged,
-    this.trailing,
-  });
+  const _TabStrip({required this.showHistory, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -462,10 +459,6 @@ class _TabStrip extends StatelessWidget {
           _tab('خطة النهاردة', !showHistory, () => onChanged(false)),
           const SizedBox(width: 8),
           _tab('سجل الزيارات', showHistory, () => onChanged(true)),
-          if (trailing != null) ...<Widget>[
-            const SizedBox(width: 8),
-            trailing!,
-          ],
         ],
       ),
     );
@@ -486,7 +479,7 @@ class _TabStrip extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: AppText.s12,
+                fontSize: AppFontSize.s12,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 color: selected ? AppColors.purple : AppColors.textSecondary,
               ),
@@ -581,7 +574,7 @@ class _PlanTile extends StatelessWidget {
                     ? '؟'
                     : entry.customerName.trim().substring(0, 1),
                 style: const TextStyle(
-                    fontSize: AppText.s135,
+                    fontSize: AppFontSize.s135,
                     fontWeight: FontWeight.w800,
                     color: AppColors.purple),
               ),
@@ -600,7 +593,7 @@ class _PlanTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: AppText.s125, fontWeight: FontWeight.w800),
+                            fontSize: AppFontSize.s125, fontWeight: FontWeight.w800),
                       ),
                     ),
                     if (entry.fromManager) ...<Widget>[
@@ -614,7 +607,7 @@ class _PlanTile extends StatelessWidget {
                         ),
                         child: const Text('الإدارة',
                             style: TextStyle(
-                                fontSize: AppText.s85,
+                                fontSize: AppFontSize.s85,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.primaryDark)),
                       ),
@@ -629,7 +622,7 @@ class _PlanTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: AppText.s10,
+                    fontSize: AppFontSize.s10,
                     color: entry.balance > 0 ? AppColors.danger : AppColors.textSecondary,
                   ),
                 ),
@@ -651,7 +644,7 @@ class _PlanTile extends StatelessWidget {
                   child: Text(
                     '${entry.distanceKm!.toStringAsFixed(1)} كم',
                     style: const TextStyle(
-                        fontSize: AppText.s95,
+                        fontSize: AppFontSize.s95,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark),
                   ),
@@ -670,7 +663,7 @@ class _PlanTile extends StatelessWidget {
                   child: const Text('زيارة',
                       style: TextStyle(
                           color: Colors.white,
-                          fontSize: AppText.s105,
+                          fontSize: AppFontSize.s105,
                           fontWeight: FontWeight.w800)),
                 ),
               ),
@@ -726,7 +719,7 @@ class _VisitTile extends StatelessWidget {
                 child: Text(
                   entry.outcomeLabel,
                   style: TextStyle(
-                      fontSize: AppText.s10,
+                      fontSize: AppFontSize.s10,
                       fontWeight: FontWeight.w800,
                       color: _outcomeColor(entry.outcome)),
                 ),
@@ -738,12 +731,12 @@ class _VisitTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: AppText.s13, fontWeight: FontWeight.w800),
+                      fontSize: AppFontSize.s13, fontWeight: FontWeight.w800),
                 ),
               ),
               Text(
                 _fmtDateTime(entry.visitDate),
-                style: const TextStyle(fontSize: AppText.s10, color: AppColors.textSecondary),
+                style: const TextStyle(fontSize: AppFontSize.s10, color: AppColors.textSecondary),
               ),
             ],
           ),
@@ -763,14 +756,14 @@ class _VisitTile extends StatelessWidget {
                           ? 'فاتورة ${entry.invoiceNumber}'
                           : 'إيصال تحصيل',
                       style: const TextStyle(
-                          fontSize: AppText.s105, color: AppColors.textSecondary),
+                          fontSize: AppFontSize.s105, color: AppColors.textSecondary),
                     ),
                   ),
                   if (entry.paymentAmount != null)
                     Text(
                       '${formatVisitMoney(entry.paymentAmount!)} ج',
                       style: const TextStyle(
-                          fontSize: AppText.s11, fontWeight: FontWeight.w800),
+                          fontSize: AppFontSize.s11, fontWeight: FontWeight.w800),
                     ),
                 ],
               ),
@@ -780,7 +773,7 @@ class _VisitTile extends StatelessWidget {
             const SizedBox(height: 6),
             Text(entry.notes!,
                 style:
-                    const TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary)),
+                    const TextStyle(fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
           ],
           if (entry.hasLocation) ...<Widget>[
             const SizedBox(height: 6),
@@ -790,7 +783,7 @@ class _VisitTile extends StatelessWidget {
                 const SizedBox(width: 4),
                 Text(
                   'الموقع متسجل',
-                  style: const TextStyle(fontSize: AppText.s10, color: AppColors.success),
+                  style: const TextStyle(fontSize: AppFontSize.s10, color: AppColors.success),
                 ),
               ],
             ),
@@ -816,12 +809,12 @@ class _EmptyPlan extends StatelessWidget {
           const Icon(Icons.check_circle_outline, size: 52, color: AppColors.success),
           const SizedBox(height: 10),
           const Text('خلصت خطة النهاردة',
-              style: TextStyle(fontSize: AppText.s14, fontWeight: FontWeight.w800)),
+              style: TextStyle(fontSize: AppFontSize.s14, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           const Text(
             'مفيش عملاء فاضلين في خطة النهاردة. تقدر تضيف عميل أو تسجل زيارة بدون خطة.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: AppText.s11, color: AppColors.textSecondary, height: 1.6),
+            style: TextStyle(fontSize: AppFontSize.s11, color: AppColors.textSecondary, height: 1.6),
           ),
           const SizedBox(height: 12),
           OutlinedButton(
@@ -851,7 +844,7 @@ class _ErrorState extends StatelessWidget {
             const SizedBox(height: 12),
             Text(message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: AppText.s13)),
+                style: const TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
             const SizedBox(height: 12),
             ElevatedButton(
               onPressed: () => onRetry(),

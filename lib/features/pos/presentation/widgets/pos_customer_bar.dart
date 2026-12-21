@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../customers/presentation/widgets/customer_balance_label.dart';
 import '../../domain/pos_models.dart';
@@ -44,7 +44,7 @@ class PosCustomerBar extends StatelessWidget {
                       Text(
                         hasCustomer ? customer!.name : 'عميل نقدي',
                         style: const TextStyle(
-                          fontSize: AppText.s15,
+                          fontSize: AppFontSize.s15,
                           fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
@@ -54,7 +54,7 @@ class PosCustomerBar extends StatelessWidget {
                       if (hasCustomer)
                         CustomerBalanceLabel(
                           balance: customer!.balance,
-                          fontSize: AppText.s12,
+                          fontSize: AppFontSize.s12,
                         ),
                     ],
                   ),
@@ -62,7 +62,7 @@ class PosCustomerBar extends StatelessWidget {
                 Text(
                   'تغيير',
                   style: TextStyle(
-                    fontSize: AppText.s13,
+                    fontSize: AppFontSize.s13,
                     fontWeight: FontWeight.w600,
                     color: AppColors.primaryDark.withOpacity(0.8),
                   ),

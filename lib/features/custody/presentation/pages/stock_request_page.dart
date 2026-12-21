@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
 
 import '../../../../core/local/snapshot_cache.dart';
 import '../../../pos/presentation/pages/pos_barcode_scanner_page.dart';
@@ -168,16 +169,9 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        iconTheme: const IconThemeData(color: AppColors.text),
-        title: const Text(
-          'طلب بضاعة',
-          style: TextStyle(fontSize: AppText.s17, fontWeight: FontWeight.w700),
-        ),
-        centerTitle: true,
+      appBar: screenHeaderBar(
+        context,
+        title: 'طلب بضاعة',
       ),
       body: stock.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -238,7 +232,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                         child: Text(
                           'الأكثر طلبًا عندك',
                           style: TextStyle(
-                            fontSize: AppText.s115,
+                            fontSize: AppFontSize.s115,
                             color: AppColors.textSecondary,
                             fontWeight: FontWeight.w600,
                           ),
@@ -255,7 +249,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                             final WarehouseStockItem item = suggestions[i];
                             return ActionChip(
                               label: Text(item.productName,
-                                  style: const TextStyle(fontSize: AppText.s12)),
+                                  style: const TextStyle(fontSize: AppFontSize.s12)),
                               onPressed: () {
                                 _searchCtrl.text = item.productName;
                                 setState(() => _query = item.productName);
@@ -297,7 +291,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                       child: Text(
                         'الصنف · المتاح بالمخزن',
                         style: TextStyle(
-                          fontSize: AppText.s115,
+                          fontSize: AppFontSize.s115,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textSecondary,
                         ),
@@ -310,7 +304,7 @@ class _StockRequestPageState extends ConsumerState<StockRequestPage> {
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: AppText.s11,
+                          fontSize: AppFontSize.s11,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textSecondary,
                         ),
@@ -391,7 +385,7 @@ class _StockRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: AppText.s14,
+                    fontSize: AppFontSize.s14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.text,
                   ),
@@ -407,7 +401,7 @@ class _StockRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: AppText.s115,
+                    fontSize: AppFontSize.s115,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -453,7 +447,7 @@ class _FilterChip extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: AppText.s125,
+            fontSize: AppFontSize.s125,
             fontWeight: FontWeight.w700,
             color: selected ? AppColors.primary : AppColors.textSecondary,
           ),
@@ -562,7 +556,7 @@ class _StepperState extends State<_Stepper> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textInputAction: TextInputAction.done,
         style: TextStyle(
-          fontSize: AppText.s15,
+          fontSize: AppFontSize.s15,
           fontWeight: FontWeight.w800,
           color: widget.highlighted ? AppColors.primary : AppColors.text,
         ),
@@ -570,7 +564,7 @@ class _StepperState extends State<_Stepper> {
           isDense: true,
           hintText: '0',
           hintStyle: const TextStyle(
-            fontSize: AppText.s15,
+            fontSize: AppFontSize.s15,
             fontWeight: FontWeight.w400,
             color: AppColors.textSecondary,
           ),
@@ -639,7 +633,7 @@ class _BottomBar extends StatelessWidget {
                   child: Text(
                     '${arabicCount(lines, ArabicNoun.product)} في الطلب',
                     style: const TextStyle(
-                      fontSize: AppText.s13,
+                      fontSize: AppFontSize.s13,
                       fontWeight: FontWeight.w800,
                       color: AppColors.text,
                     ),
@@ -648,7 +642,7 @@ class _BottomBar extends StatelessWidget {
                 Text(
                   arabicQuantity(units, ArabicNoun.unit),
                   style: const TextStyle(
-                    fontSize: AppText.s12,
+                    fontSize: AppFontSize.s12,
                     color: AppColors.textSecondary,
                   ),
                 ),

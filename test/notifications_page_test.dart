@@ -147,7 +147,9 @@ void main() {
     await tester.pumpWidget(_page(repo));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('تعليم الكل كمقروء'));
+    await tester.tap(find.byTooltip('إجراءات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تعليم الكل كمقروء').last);
     await tester.pumpAndSettle();
 
     expect(repo.markAllCalls, 1);

@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../../../core/push/push_service.dart';
 
 import '../../core/local/master_data_warmup.dart';
@@ -503,7 +503,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 16),
                 const Text(
                   'الحساب ده مش مربوط بمندوب',
-                  style: TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: AppFontSize.s18, fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
@@ -513,7 +513,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   'لو أنت المدير: عيّن نفسك مندوب من «إدارة المندوبين» ثم اضغط تحديث. '
                   'ولو أنت مندوب: اطلب من مدير الشركة يربط حسابك.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: AppText.s13, height: 1.6),
+                  style: TextStyle(fontSize: AppFontSize.s13, height: 1.6),
                 ),
                 const SizedBox(height: 20),
                 ElevatedButton(
@@ -657,12 +657,12 @@ class _HomeScreenState extends State<HomeScreen> {
             const Text('لا توجد نشاطات بعد',
                 style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: AppText.s13,
+                    fontSize: AppFontSize.s13,
                     fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             const Text('ابدأ بيعاً أو تحصيلاً جديداً',
                 style: TextStyle(
-                    color: AppColors.textSecondary, fontSize: AppText.s11)),
+                    color: AppColors.textSecondary, fontSize: AppFontSize.s11)),
           ],
         ),
       );
@@ -718,14 +718,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   a['title']?.toString() ?? '',
                   style: const TextStyle(
-                      fontSize: AppText.s13, fontWeight: FontWeight.w600),
+                      fontSize: AppFontSize.s13, fontWeight: FontWeight.w600),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(timeStr,
                     style: const TextStyle(
-                        fontSize: AppText.s11, color: AppColors.textSecondary)),
+                        fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -733,7 +733,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Text(
             '${isSale ? '' : '- '}${amount.toStringAsFixed(0)} ج.م',
             style: TextStyle(
-                fontSize: AppText.s14,
+                fontSize: AppFontSize.s14,
                 fontWeight: FontWeight.w800,
                 color: color),
           ),
@@ -840,7 +840,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ? _greeting()
                         : '${_greeting()}، $_shortName',
                     style: const TextStyle(
-                      fontSize: AppText.s22,
+                      fontSize: AppFontSize.s22,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
@@ -858,7 +858,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Text(
                           _selectedCompanyName ?? '',
                           style: TextStyle(
-                            fontSize: AppText.s13,
+                            fontSize: AppFontSize.s13,
                             color: Colors.white.withOpacity(0.9),
                           ),
                           maxLines: 1,
@@ -1003,7 +1003,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(
                   title,
                   style: TextStyle(
-                    fontSize: AppText.s12,
+                    fontSize: AppFontSize.s12,
                     color: Colors.grey.shade700,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1018,7 +1018,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   value,
                   style: TextStyle(
-                    fontSize: AppText.s22,
+                    fontSize: AppFontSize.s22,
                     fontWeight: FontWeight.bold,
                     color: color,
                   ),
@@ -1027,7 +1027,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 Text(suffix,
                     style: TextStyle(
-                        fontSize: AppText.s11, color: Colors.grey.shade500)),
+                        fontSize: AppFontSize.s11, color: Colors.grey.shade500)),
               ],
             ),
           ],
@@ -1097,13 +1097,13 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 8),
               const Text('هدف الشهر',
                   style: TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: AppText.s14)),
+                      fontWeight: FontWeight.bold, fontSize: AppFontSize.s14)),
               const Spacer(),
               Text('${percent.toStringAsFixed(0)}%',
                   style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       color: AppColors.primary,
-                      fontSize: AppText.s16)),
+                      fontSize: AppFontSize.s16)),
               const SizedBox(width: 4),
               const Icon(Icons.chevron_left,
                   color: AppColors.primary, size: 18),
@@ -1124,10 +1124,10 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text('مبيعات: ${_monthlySales.toStringAsFixed(0)} ج.م',
                     style: TextStyle(
-                        fontSize: AppText.s12, color: Colors.grey.shade700)),
+                        fontSize: AppFontSize.s12, color: Colors.grey.shade700)),
                 Text('الهدف: ${_monthlyTarget.toStringAsFixed(0)} ج.م',
                     style: TextStyle(
-                        fontSize: AppText.s12, color: Colors.grey.shade700)),
+                        fontSize: AppFontSize.s12, color: Colors.grey.shade700)),
               ],
             ),
           ],
@@ -1141,7 +1141,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Text(title,
           style: const TextStyle(
-              fontSize: AppText.s16,
+              fontSize: AppFontSize.s16,
               fontWeight: FontWeight.bold,
               color: AppColors.text)),
     );
@@ -1169,10 +1169,10 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Text('متصل بالإنترنت',
                   style: TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: AppText.s14)),
+                      fontWeight: FontWeight.bold, fontSize: AppFontSize.s14)),
               Text('جميع البيانات محدثة',
                   style: TextStyle(
-                      fontSize: AppText.s12, color: AppColors.textSecondary)),
+                      fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -1222,7 +1222,7 @@ class _QuickAction extends StatelessWidget {
             const SizedBox(height: 8),
             Text(label,
                 style: TextStyle(
-                    fontSize: AppText.s12,
+                    fontSize: AppFontSize.s12,
                     fontWeight: FontWeight.w700,
                     color: color),
                 maxLines: 1,
@@ -1270,7 +1270,7 @@ class _NavItem extends StatelessWidget {
             const SizedBox(height: 2),
             Text(label,
                 style: TextStyle(
-                    fontSize: AppText.s105,
+                    fontSize: AppFontSize.s105,
                     fontWeight:
                         active ? FontWeight.bold : FontWeight.w600,
                     color: color)),
@@ -1351,7 +1351,7 @@ class _MoreSheet extends StatelessWidget {
             child: Row(children: [
               const Text('القائمة',
                   style: TextStyle(
-                      fontSize: AppText.s18,
+                      fontSize: AppFontSize.s18,
                       fontWeight: FontWeight.bold,
                       color: AppColors.text)),
               const Spacer(),
@@ -1403,7 +1403,7 @@ class _MoreSheet extends StatelessWidget {
             Expanded(
               child: Text(item.label,
                   style: const TextStyle(
-                      fontSize: AppText.s145,
+                      fontSize: AppFontSize.s145,
                       fontWeight: FontWeight.w600,
                       color: AppColors.text)),
             ),

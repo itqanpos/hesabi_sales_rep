@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../domain/barcode_input.dart';
 import '../../domain/pos_models.dart';
@@ -159,14 +159,14 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                 Text(
                   widget.line.productName,
                   style: const TextStyle(
-                      fontSize: AppText.s125, fontWeight: FontWeight.w700),
+                      fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   widget.line.unitName,
                   style: const TextStyle(
-                      fontSize: AppText.s10, color: AppColors.textSecondary),
+                      fontSize: AppFontSize.s10, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -191,7 +191,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                 FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d{0,2}')),
               ],
               style: const TextStyle(
-                  fontSize: AppText.s13, fontWeight: FontWeight.w800),
+                  fontSize: AppFontSize.s13, fontWeight: FontWeight.w800),
               onChanged: (v) {
                 // مسحة باركود وقعت هنا (أو مسحة شغالة على الشاشة): بنرجّع
                 // الكمية زي ما كانت، والأرقام بتتنقل لخانة البحث.
@@ -243,7 +243,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
               ],
               style: const TextStyle(
-                  fontSize: AppText.s125, fontWeight: FontWeight.w700),
+                  fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
               onChanged: (v) {
                 // نفس الحكاية: مسحة باركود في خانة السعر بتروح للبحث.
                 if (_guardBarcode(
@@ -268,7 +268,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
               '${widget.line.lineTotal.toStringAsFixed(2)} ج.م',
               textAlign: TextAlign.left,
               style: const TextStyle(
-                  fontSize: AppText.s125,
+                  fontSize: AppFontSize.s125,
                   fontWeight: FontWeight.w800,
                   color: AppColors.primary),
             ),

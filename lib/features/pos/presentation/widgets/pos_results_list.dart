@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../domain/pos_models.dart';
 import 'pos_result_tile.dart';
@@ -30,7 +30,7 @@ class PosResultsList extends StatelessWidget {
     if (products.isEmpty) {
       return const Center(
         child: Text('لا توجد نتائج',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: AppText.s13)),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
       );
     }
     return ListView.separated(

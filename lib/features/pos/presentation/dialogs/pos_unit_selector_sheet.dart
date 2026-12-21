@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 class PosUnitSelectorSheet extends StatefulWidget {
   final Map<String, dynamic> product; 
@@ -63,7 +63,7 @@ class _PosUnitSelectorSheetState extends State<PosUnitSelectorSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 16, right: 16, top: 16),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(widget.product['name'], style: const TextStyle(fontSize: AppText.s18, fontWeight: FontWeight.bold)),
+        Text(widget.product['name'], style: const TextStyle(fontSize: AppFontSize.s18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           value: _selectedUnitId, 

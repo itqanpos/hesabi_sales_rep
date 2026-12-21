@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 /// «دي نسخة الجهاز» — المندوب لازم يعرف إن الأرقام دي من آخر تحديث، مش
 /// لحظة القراءة.
@@ -42,7 +42,7 @@ class CustodySnapshotNote extends StatelessWidget {
           child: Text(
             'مفيش اتصال — $subjectدي نسخة الجهاز ($when).',
             style: const TextStyle(
-              fontSize: AppText.s12,
+              fontSize: AppFontSize.s12,
               fontWeight: FontWeight.w600,
               color: AppColors.warningStrong,
             ),

@@ -3,7 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../pos/domain/pos_models.dart' show PaymentEntry;
 import '../../domain/sales_models.dart';
@@ -127,7 +127,7 @@ class InvoiceTotalsCard extends StatelessWidget {
               const Text(
                 'أرقام الرصيد مش محفوظة للفاتورة دي، فالمعروض أرقام الفاتورة لوحدها.',
                 style: TextStyle(
-                  fontSize: AppText.s105,
+                  fontSize: AppFontSize.s105,
                   color: AppColors.warning,
                   fontWeight: FontWeight.w600,
                   height: 1.3,

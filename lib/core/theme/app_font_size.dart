@@ -1,4 +1,4 @@
-// lib/core/theme/app_text.dart
+// lib/core/theme/app_font_size.dart
 
 /// أحجام الخطوط في التطبيق — مصدر واحد بدل أرقام مكتوبة صريح في 40 ملف.
 ///
@@ -7,7 +7,7 @@
 ///
 /// الخطوة الجاية (باتش لوحده) هي تقليص الـ25 مقاس دول لمقياس من 8 درجات؛
 /// ساعتها الأسماء دي تتحوّل لـ`display` / `title` / `body` / `label`.
-abstract final class AppText {
+abstract final class AppFontSize {
   static const double s85 = 8.5;
   static const double s9 = 9;
   static const double s95 = 9.5;

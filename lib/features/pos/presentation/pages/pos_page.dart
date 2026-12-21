@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../../../core/network/offline_queue.dart';
 import '../../../../core/network/operation_processor.dart';
 import '../../../../core/time/company_time.dart';
@@ -85,6 +85,11 @@ class _PosPageState extends State<PosPage> {
   late final SalesHistoryRepository _salesRepo;
   final _cart = PosCartController();
   final _searchCtrl = TextEditingController();
+
+  /// رسالة الشاشة: بانر مدمج فوق المحتوى (بيزق اللي تحته)، مش SnackBar طاير
+  /// فوق الكنترولات. الأخطاء بتختفي لوحدها بعد 3 ثواني.
+  String? _banner;
+  Timer? _bannerTimer;
 
   /// كيبورد خانة البحث. بعد اختيار صنف النص بيفضل محدّد والتركيز بيرجع
   /// هنا، فأول حرف جديد بيمسح النص القديم ويكتب مكانه.
@@ -227,6 +232,7 @@ class _PosPageState extends State<PosPage> {
 
   @override
   void dispose() {
+    _bannerTimer?.cancel();
     _balanceRefreshTimer?.cancel();
     _customersChannel?.unsubscribe();
     _cart.dispose();
@@ -737,7 +743,7 @@ class _PosPageState extends State<PosPage> {
                           '$pendingError',
                   style: const TextStyle(
                     color: AppColors.danger,
-                    fontSize: AppText.s12,
+                    fontSize: AppFontSize.s12,
                     height: 1.5,
                   ),
                 ),
@@ -1208,8 +1214,33 @@ class _PosPageState extends State<PosPage> {
   }
 
   void _snack(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    _bannerTimer?.cancel();
+    setState(() => _banner = msg);
+    _bannerTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _banner = null);
+    });
   }
+
+  /// بانر الرسالة: صف واحد، أيقونة + نص، من غير أزرار.
+  Widget _bannerView(String text) => Container(
+        width: double.infinity,
+        color: AppColors.warningSurface,
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Row(
+          children: <Widget>[
+            const Icon(Icons.info_outline,
+                size: 18, color: AppColors.warningStrong),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(
+                    fontSize: AppFontSize.s13, color: AppColors.warningStrong),
+              ),
+            ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1261,7 +1292,7 @@ class _PosPageState extends State<PosPage> {
             const Text(
               'نقطة البيع',
               style: TextStyle(
-                  fontSize: AppText.s17,
+                  fontSize: AppFontSize.s17,
                   fontWeight: FontWeight.w700,
                   color: AppColors.text),
             ),
@@ -1269,7 +1300,7 @@ class _PosPageState extends State<PosPage> {
               Text(
                 widget.branchName!,
                 style: const TextStyle(
-                    fontSize: AppText.s11, color: AppColors.textSecondary),
+                    fontSize: AppFontSize.s11, color: AppColors.textSecondary),
               ),
           ],
         ),
@@ -1288,6 +1319,7 @@ class _PosPageState extends State<PosPage> {
       body: PosKeyboardDismissArea(
         child: Column(
           children: [
+            if (_banner != null) _bannerView(_banner!),
             OfflineBanner(
               dataSavedAt: _dataSavedAt,
               onTap: () => context.push('/pending-operations'),
@@ -1316,31 +1348,18 @@ class _PosPageState extends State<PosPage> {
               },
             ),
             Expanded(
-              child: ValueListenableBuilder<PosCartState>(
+              child: Stack(
+                children: [
+                  ValueListenableBuilder<PosCartState>(
                 valueListenable: _cart,
                 builder: (_, cart, __) {
-                  final List<PosProduct> visible = _filteredProducts;
                   final String? notice = _catalogueNoticeText;
                   return Column(
                     children: [
                       if (notice != null) _catalogueNotice(notice),
-                      // الأصناف بتظهر بس بعد إدخال: بحث أو باركود. قبل كده
-                      // السطر التلميحي، والسلة بتاخد باقي الشاشة.
-                      if (isSearching) ...[
-                        _sectionLabel(
-                            text: _catalogueTitle,
-                            icon: Icons.search,
-                            accent: true),
-                        Flexible(
-                          flex: 2,
-                          child: PosResultsList(
-                            products: visible,
-                            onProductTap: _addProduct,
-                            isCustody: _isCustodyCatalogue,
-                          ),
-                        ),
-                        _thinDivider(),
-                      ] else if (!isSearching && _hasSearchableCatalogue)
+                      // نتائج البحث بقت قايمة منسدلة تحت الخانة (بره الـColumn
+                      // ده، في Stack فوق السلة) فالسلة بتاخد المساحة كلها.
+                      if (!isSearching && _hasSearchableCatalogue)
                         _searchHint(),
                       _sectionLabel(
                           text: 'السلة',
@@ -1365,6 +1384,29 @@ class _PosPageState extends State<PosPage> {
                     ],
                   );
                 },
+              ),
+                  // القايمة المنسدلة: بتقعد تحت خانة البحث بالظبط، وبتغطي
+                  // أعلى السلة بدل ما تاخد ارتفاع ثابت منها.
+                  if (isSearching)
+                    Positioned(
+                      top: 0,
+                      left: 8,
+                      right: 8,
+                      child: Material(
+                        elevation: 8,
+                        borderRadius: BorderRadius.circular(14),
+                        clipBehavior: Clip.antiAlias,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 320),
+                          child: PosResultsList(
+                            products: _filteredProducts,
+                            onProductTap: _addProduct,
+                            isCustody: _isCustodyCatalogue,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             // الشاشة (`resizeToAvoidBottomInset: false`) مش بتتصغّر لوحدها
@@ -1432,7 +1474,7 @@ class _PosPageState extends State<PosPage> {
             const SizedBox(width: 8),
             Text(
               '$_catalogueTitle هتظهر هنا لما تبحث',
-              style: const TextStyle(fontSize: AppText.s125, color: AppColors.textSecondary),
+              style: const TextStyle(fontSize: AppFontSize.s125, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -1445,11 +1487,6 @@ class _PosPageState extends State<PosPage> {
   }) =>
       PosSectionLabel(text: text, icon: icon, accent: accent);
 
-  Widget _thinDivider() => Container(
-        height: 1,
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        color: AppColors.border.withOpacity(0.5),
-      );
 }
 
 class CustomerPickerSheet extends StatefulWidget {
@@ -1513,7 +1550,7 @@ class CustomerPickerSheetState extends State<CustomerPickerSheet> {
               padding: EdgeInsets.all(16),
               child: Text('اختيار عميل',
                   style: TextStyle(
-                      fontSize: AppText.s17, fontWeight: FontWeight.w800)),
+                      fontSize: AppFontSize.s17, fontWeight: FontWeight.w800)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -1546,7 +1583,7 @@ class CustomerPickerSheetState extends State<CustomerPickerSheet> {
                               c.phone != null ? Text(c.phone!) : null,
                           trailing: CustomerBalanceLabel(
                             balance: c.balance,
-                            fontSize: AppText.s14,
+                            fontSize: AppFontSize.s14,
                           ),
                           onTap: () => Navigator.pop(context, c),
                         );

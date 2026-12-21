@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 class PosSearchField extends StatelessWidget {
   final TextEditingController controller;
@@ -64,11 +64,11 @@ class PosSearchField extends StatelessWidget {
         // فالاتصال بيفضل مفتوح والمسح اللي بعده بيشتغل. Enter لسه بينادي
         // onSubmitted زي ما هو.
         textInputAction: TextInputAction.none,
-        style: const TextStyle(fontSize: AppText.s14, color: AppColors.text),
+        style: const TextStyle(fontSize: AppFontSize.s14, color: AppColors.text),
         decoration: InputDecoration(
           hintText: 'ابحث بالاسم أو الكود أو امسح الباركود',
           hintStyle: const TextStyle(
-              fontSize: AppText.s13, color: AppColors.textSecondary),
+              fontSize: AppFontSize.s13, color: AppColors.textSecondary),
           filled: true,
           fillColor: Colors.white,
           prefixIcon: const Icon(Icons.search,

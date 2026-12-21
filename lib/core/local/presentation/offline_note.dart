@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../time/company_time.dart';
 
 /// «مفيش اتصال — دي نسخة الجهاز (آخر تحديث …)».
@@ -43,7 +43,7 @@ class OfflineSnapshotNote extends StatelessWidget {
           child: Text(
             'مفيش اتصال — دي نسخة الجهاز (${label(savedAt)}).',
             style: const TextStyle(
-              fontSize: AppText.s12,
+              fontSize: AppFontSize.s12,
               fontWeight: FontWeight.w600,
               color: AppColors.warningStrong,
             ),

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../core/errors/user_message.dart';
 import '../../core/security/login_failure_log.dart';
 
@@ -116,7 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       // The build this phone is running, read from the platform.
                       AppVersionText(
                         style: TextStyle(
-                          fontSize: AppText.s12,
+                          fontSize: AppFontSize.s12,
                           color: Colors.white.withOpacity(0.7),
                         ),
                       ),
@@ -172,7 +172,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const Text(
           'حسابي - المندوب',
           style: TextStyle(
-            fontSize: AppText.s26,
+            fontSize: AppFontSize.s26,
             fontWeight: FontWeight.w800,
             color: Colors.white,
             letterSpacing: 1.2,
@@ -182,7 +182,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Text(
           'تطبيق إدارة المبيعات والتحصيلات',
           style: TextStyle(
-            fontSize: AppText.s13,
+            fontSize: AppFontSize.s13,
             color: Colors.white.withOpacity(0.85),
           ),
         ),
@@ -214,7 +214,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const Text(
             'تسجيل الدخول',
             style: TextStyle(
-              fontSize: AppText.s20,
+              fontSize: AppFontSize.s20,
               fontWeight: FontWeight.w800,
               color: AppColors.text,
             ),
@@ -222,7 +222,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 6),
           const Text(
             'سجّل بالإيميل أو كود الموظف للمتابعة',
-            style: TextStyle(fontSize: AppText.s13, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: AppFontSize.s13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 24),
 
@@ -273,7 +273,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   : const Text(
                       'تسجيل الدخول',
                       style: TextStyle(
-                        fontSize: AppText.s16,
+                        fontSize: AppFontSize.s16,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -297,16 +297,16 @@ class _LoginScreenState extends State<LoginScreen> {
       controller: controller,
       keyboardType: keyboardType,
       textDirection: textDirection,
-      style: const TextStyle(fontSize: AppText.s14, color: AppColors.text),
+      style: const TextStyle(fontSize: AppFontSize.s14, color: AppColors.text),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
         hintStyle: TextStyle(
-          fontSize: AppText.s12,
+          fontSize: AppFontSize.s12,
           color: Colors.grey.shade400,
         ),
         labelStyle: const TextStyle(
-          fontSize: AppText.s13,
+          fontSize: AppFontSize.s13,
           color: AppColors.textSecondary,
         ),
         prefixIcon: Icon(icon, color: AppColors.primary, size: 22),
@@ -338,11 +338,11 @@ class _LoginScreenState extends State<LoginScreen> {
       controller: _passCtrl,
       obscureText: _obscurePassword,
       onSubmitted: (_) => _loading ? null : _login(),
-      style: const TextStyle(fontSize: AppText.s14, color: AppColors.text),
+      style: const TextStyle(fontSize: AppFontSize.s14, color: AppColors.text),
       decoration: InputDecoration(
         labelText: 'كلمة المرور',
         labelStyle: const TextStyle(
-          fontSize: AppText.s13,
+          fontSize: AppFontSize.s13,
           color: AppColors.textSecondary,
         ),
         prefixIcon: const Icon(Icons.lock_outline, color: AppColors.primary, size: 22),
@@ -394,7 +394,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Text(
               message,
               style: const TextStyle(
-                fontSize: AppText.s125,
+                fontSize: AppFontSize.s125,
                 color: AppColors.danger,
                 fontWeight: FontWeight.w600,
               ),

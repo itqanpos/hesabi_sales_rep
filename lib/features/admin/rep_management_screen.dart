@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:hesabi_sales_rep/core/theme/app_text.dart';
+import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
 import '../../core/errors/user_message.dart';
 
 class RepManagementScreen extends StatefulWidget {
@@ -84,7 +85,10 @@ class _RepManagementScreenState extends State<RepManagementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('إدارة المندوبين')),
+      appBar: screenHeaderBar(
+        context,
+        title: 'إدارة المندوبين',
+      ),
       body: _buildBody(),
     );
   }
@@ -148,7 +152,7 @@ class _RepManagementScreenState extends State<RepManagementScreen> {
                         style: TextStyle(
                           color: isRep ? Colors.green.shade800 : Colors.grey.shade700,
                           fontWeight: FontWeight.bold,
-                          fontSize: AppText.s12,
+                          fontSize: AppFontSize.s12,
                         ),
                       ),
                     ],
@@ -158,19 +162,19 @@ class _RepManagementScreenState extends State<RepManagementScreen> {
                     name,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: AppText.s18,
+                      fontSize: AppFontSize.s18,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'الصلاحية: $role',
-                    style: const TextStyle(fontSize: AppText.s14, color: Colors.grey),
+                    style: const TextStyle(fontSize: AppFontSize.s14, color: Colors.grey),
                   ),
                   if (email.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
                       email,
-                      style: const TextStyle(fontSize: AppText.s14, color: Colors.blue),
+                      style: const TextStyle(fontSize: AppFontSize.s14, color: Colors.blue),
                       textDirection: TextDirection.ltr,
                     ),
                   ],
@@ -304,7 +308,7 @@ class _RepFormSheetState extends State<_RepFormSheet> {
             const SizedBox(height: 16),
             Text('تعيين مندوب: ${widget.userName}',
                 style: const TextStyle(
-                    fontSize: AppText.s18, fontWeight: FontWeight.bold)),
+                    fontSize: AppFontSize.s18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 20),
             SegmentedButton<String>(
               segments: const [

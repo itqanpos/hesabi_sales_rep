@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
 import '../../time/company_time.dart';
 
 import '../offline_queue.dart';
@@ -128,22 +129,15 @@ class _PendingOperationsPageState extends State<PendingOperationsPage> {
     return Directionality(
       textDirection: ui.TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('عمليات معلّقة'),
-          actions: <Widget>[
-            IconButton(
-              tooltip: 'إعادة المحاولة',
-              onPressed: _busy ? null : _flush,
-              icon: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.sync),
-            ),
-          ],
-        ),
+        appBar: screenHeaderBar(
+        context,
+        title: 'عمليات معلّقة',
+        actions: <ScreenAction>[
+          ScreenAction('إعادة المحاولة', () {
+            if (!_busy) _flush();
+          }),
+        ],
+      ),
         body: (_operations.isEmpty && _balancePayments.isEmpty)
             ? const Center(
                 child: Padding(

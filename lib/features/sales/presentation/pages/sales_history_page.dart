@@ -77,12 +77,14 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     switch (_filter) {
+      // يوم/شهر، مش لحظة: السيرفر بيحوّلها لتوقيت الشركة. «آخر أسبوع» =
+      // 7 أيام شاملة النهارده.
       case _DateFilter.today:
-        return (today, today.add(const Duration(days: 1)));
+        return (today, today);
       case _DateFilter.week:
-        return (today.subtract(const Duration(days: 7)), now);
+        return (today.subtract(const Duration(days: 6)), today);
       case _DateFilter.month:
-        return (DateTime(now.year, now.month, 1), now);
+        return (DateTime(now.year, now.month, 1), today);
       case _DateFilter.all:
         return (null, null);
     }

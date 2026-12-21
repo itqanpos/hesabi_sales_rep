@@ -28,6 +28,13 @@ class SalesHistoryRepository {
         '${stamp(fromDate)}.${stamp(toDate)}.$limit.${q.isEmpty ? 'all' : q}';
   }
 
+  /// تاريخ اليوم بشكل `yyyy-MM-dd` — التوقيت بيتحدد على السيرفر.
+  static String? _dayStr(DateTime? d) => d == null
+      ? null
+      : '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';
+
   static String detailKey(String companyId, String saleId) =>
       'sales.detail.$companyId.$saleId';
 
@@ -52,11 +59,14 @@ class SalesHistoryRepository {
         limit: limit,
       ),
       what: 'سجل الفواتير',
+      // بنبعت **تاريخ يوم** مش لحظة: النافذة بتتحسب على السيرفر بتوقيت
+      // الشركة (company_day_window). قبل كده كانت بتتحسب بساعة جهاز
+      // المندوب، فأول ما توقيت الجهاز يختلف عن توقيت الشركة الأرقام تختلف.
       fetch: () => _client.rpc('get_rep_sales', params: {
         'p_company_id': companyId,
         'p_sales_rep_id': salesRepId,
-        'p_from_date': fromDate?.toUtc().toIso8601String(),
-        'p_to_date': toDate?.toUtc().toIso8601String(),
+        'p_from_day': _dayStr(fromDate),
+        'p_to_day': _dayStr(toDate),
         'p_search': (search?.trim().isEmpty ?? true) ? null : search!.trim(),
         'p_limit': limit,
       }),

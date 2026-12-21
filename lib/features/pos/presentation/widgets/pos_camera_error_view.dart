@@ -30,7 +30,9 @@ class PosCameraErrorView extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
-        child: Column(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
@@ -71,6 +73,7 @@ class PosCameraErrorView extends StatelessWidget {
               ),
             ],
           ],
+          ),
         ),
       ),
     );

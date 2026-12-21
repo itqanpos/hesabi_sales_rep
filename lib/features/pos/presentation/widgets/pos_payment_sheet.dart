@@ -76,6 +76,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   bool _isCredit = false;
   bool _saving = false;
 
+  /// بانر خطأ جوّه الشيت — بيفضل ظاهر لحد المحاولة الجاية.
+  String? _errorBanner;
+
   /// آخر مرة اتحذّر إن مسحة وقعت في خانة المبلغ — المسحة الواحدة بتضرب
   /// onChanged كذا مرة، ومش عايزين رسالة لكل حرف.
   DateTime? _barcodeWarnedAt;
@@ -237,7 +240,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       if (!mounted) return;
     }
 
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      // بانر الخطأ بيتشال مع كل محاولة، فالرسالة بتطلع تاني لو الفشل اتكرر.
+      _errorBanner = null;
+    });
     try {
       // المبلغ اللي بيتحسب على الفاتورة نفسها (مش أكتر من الإجمالي) — نفس
       // اللي الـrepository بيحسبه، ومحتاجينه هنا عشان نبني إيصال محلي لو
@@ -317,12 +324,18 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     );
   }
 
+  /// رسالة الخطأ بقت بانر جوّه الشيت فوق، مش SnackBar تحت.
+  ///
+  /// السنيك بار كان بيطلع تحت يمين، طرفه بيتقطع، وبيختفي في ثواني — والمندوب
+  /// بيقعد يدوس «إتمام» من غير ما يعرف السبب (تقرير طارق على 576). البانر
+  /// بيفضل ظاهر لحد المحاولة الجاية أو قفل الشيت.
   void _snack(String msg, {bool isError = false}) {
+    if (isError) {
+      setState(() => _errorBanner = msg);
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: isError ? AppColors.danger : AppColors.success,
-      ),
+      SnackBar(content: Text(msg), backgroundColor: AppColors.success),
     );
   }
 
@@ -355,6 +368,37 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                         borderRadius: BorderRadius.circular(2)),
                   ),
                 ),
+                if (_errorBanner != null) ...<Widget>[
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerLight,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: AppColors.danger.withOpacity(0.35)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const Icon(Icons.error_outline,
+                            size: 18, color: AppColors.danger),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _errorBanner!,
+                            style: const TextStyle(
+                                color: AppColors.danger,
+                                fontSize: AppFontSize.s12,
+                                fontWeight: FontWeight.w700,
+                                height: 1.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 // Title
                 Row(
                   children: [

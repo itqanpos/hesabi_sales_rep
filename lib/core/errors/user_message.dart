@@ -206,12 +206,40 @@ bool isArabicStockMessage(String raw) {
       raw.contains('الكمية');
 }
 
+/// رفض السعر من السيرفر.
+///
+/// السيرفر بيرفض بالصيغة `PRICE_BELOW_FLOOR: السعر 10.00 أقل من الحد المسموح
+/// 26.00 (التكلفة)`، وكانت بتوصل للمندوب بالتوكن الإنجليزي زي ما هي (تقرير
+/// طارق على 576). هنا بنحوّلها لجملة عربية فيها الرقم، من غير التوكن.
+String? _priceLimitMessage(String raw) {
+  final String lower = raw.toLowerCase();
+  final bool below = lower.contains('price_below_floor');
+  final bool above = lower.contains('price_above_ceiling');
+  if (!below && !above) return null;
+
+  final RegExpMatch? match =
+      RegExp(r'الحد المسموح\s*([0-9]+(?:\.[0-9]+)?)').firstMatch(raw);
+  final String? limit = match?.group(1);
+  if (limit == null) {
+    return above
+        ? 'السعر أعلى من الحد المسموح للصنف. عدّل السعر وجرّب تاني.'
+        : 'السعر أقل من الحد المسموح للصنف. عدّل السعر وجرّب تاني.';
+  }
+  return above
+      ? 'السعر أعلى من الحد المسموح $limit — عدّل السعر وجرّب تاني.'
+      : 'السعر أقل من الحد المسموح $limit — عدّل السعر وجرّب تاني.';
+}
+
 /// رسائل السيرفر التجارية اللي الداتابيز بتطلعها عربي ومقصودة للمستخدم
 /// (مثل «الوردية مطلوبة»)، بنمررها بس لو فعلاً عربي وقصيرة ومفهومة. أي حاجة
 /// تانية بتبقى رسالة عامة، عشان ما يتسرّبش نص تقني للشاشة.
 String? _businessMessage(PostgrestException error) {
   final String message = error.message.trim();
   if (message.isEmpty) return null;
+
+  // رفض السعر من السيرفر (أرضية التكلفة / سقف الصنف) قبل أي حاجة.
+  final String? price = _priceLimitMessage(message);
+  if (price != null) return price;
 
   // كود معروف: رسالته العربية قبل أي فلترة تانية.
   final String? known = knownErrorMessage(message);

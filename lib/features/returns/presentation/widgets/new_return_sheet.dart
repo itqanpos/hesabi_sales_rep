@@ -267,8 +267,20 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
     });
     try {
       // الفرع من سياق المندوب — كتالوج نقطة البيع بياخده بارامتر.
-      final String branchId =
-          ref.read(repContextProvider).valueOrNull?.branchId ?? '';
+      //
+      // وقت فتح الشيت البروفايدر ممكن يكون لسه بيحمّل، فـ`valueOrNull` بيرجع
+      // null والفرع بيبقى فاضي، والنداء بيرمي «الفرع مش محدد» والقايمة تفضل
+      // فاضية — مع إن البحث اليدوي بعد كده بيشتغل (تقرير طارق على 576).
+      // بنستنى الـfuture بدل ما نفترض إن القيمة جاهزة.
+      var ctx = ref.read(repContextProvider).valueOrNull;
+      if (ctx?.branchId == null) {
+        try {
+          ctx = await ref.read(repContextProvider.future);
+        } catch (_) {
+          // الفشل بيوصل من النداء اللي تحت برسالته.
+        }
+      }
+      final String branchId = ctx?.branchId ?? '';
       final list = await widget.repo.searchFreeReturnProducts(
         companyId: widget.companyId,
         branchId: branchId,

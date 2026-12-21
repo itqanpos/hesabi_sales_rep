@@ -28,9 +28,39 @@ class PosResultsList extends StatelessWidget {
           child: CircularProgressIndicator(color: AppColors.primary));
     }
     if (products.isEmpty) {
-      return const Center(
-        child: Text('لا توجد نتائج',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
+      // «مفيش نتائج» لوحدها مش بتفرّق بين صنف مش موجود أصلاً وصنف موجود في
+      // المخزن بس مش في عهدة المندوب — والاتنين ليهم تصرّف مختلف.
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Icon(Icons.search_off,
+                  size: 28, color: AppColors.textSecondary),
+              const SizedBox(height: 8),
+              Text(
+                isCustody
+                    ? 'الصنف ده مش في عهدتك'
+                    : 'الصنف ده مش موجود في مخزن الفرع',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: AppColors.text,
+                    fontSize: AppFontSize.s13,
+                    fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                isCustody
+                    ? 'لو الصنف موجود في المخزن، لازم يتحوّل لعهدتك الأول — كلّم الإدارة.'
+                    : 'راجع الاسم أو امسح الباركود، أو كلّم الإدارة لو الصنف جديد.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: AppColors.textSecondary, fontSize: AppFontSize.s12),
+              ),
+            ],
+          ),
+        ),
       );
     }
     return ListView.separated(

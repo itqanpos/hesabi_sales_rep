@@ -42,6 +42,7 @@ import '../widgets/pos_keyboard_dismiss.dart';
 import '../widgets/pos_payment_sheet.dart';
 import '../widgets/pos_results_list.dart';
 import '../widgets/pos_shift_bar.dart';
+import '../../../sales/domain/sales_revision.dart';
 import '../../../shifts/presentation/shift_providers.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
 import '../widgets/pos_search_field.dart';
@@ -650,6 +651,39 @@ class _PosPageState extends State<PosPage> {
       }
     }
 
+    // صنف بسعر صفر: البيعة كانت بتتم في صمت والكاشير مش واخد باله. هنا
+    // بنوقف قبل شيت الدفع ونطلب تأكيد صريح بالاسم.
+    final List<PosCartLine> zeroPrice = cartBeforeClear.lines
+        .where((PosCartLine l) => l.unitPrice <= 0)
+        .toList();
+    if (zeroPrice.isNotEmpty) {
+      final bool? confirmed = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext ctx) => AlertDialog(
+          title: const Text('صنف بسعر صفر'),
+          content: Text(
+            '${zeroPrice.length == 1 ? 'الصنف ده' : '${zeroPrice.length} أصناف'} '
+            'بسعر صفر:\n'
+            '${zeroPrice.map((PosCartLine l) => '• ${l.productName}').join('\n')}\n\n'
+            'متأكد إنك عايز تكمّل بالبيع؟',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('رجوع أعدّل السعر'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('تأكيد وإتمام'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      if (!mounted) return;
+    }
+
     _modalOpen = true;
     final SaleCreationResult? result = await PosPaymentSheet.show(
       context,
@@ -664,6 +698,8 @@ class _PosPageState extends State<PosPage> {
         ProviderScope.containerOf(context, listen: false)
             .invalidate(currentShiftProvider(widget.companyId));
       }
+      // الرئيسية بتقرا أرقام اليوم مرة واحدة، فبعد البيع لازم تعيد القراءة.
+      bumpSalesRevision();
       if (widget.visitId != null && !result.isPending && result.saleId.isNotEmpty) {
         unawaited(_attachVisit(result.saleId));
       }

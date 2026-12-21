@@ -10,6 +10,7 @@ import '../../../../core/push/push_service.dart';
 
 import '../../core/local/master_data_warmup.dart';
 import '../../core/time/company_time.dart';
+import '../sales/domain/sales_revision.dart';
 import 'domain/activity_time_label.dart';
 import '../notifications/presentation/widgets/notifications_bell.dart';
 
@@ -55,6 +56,19 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _bootstrap();
+    // أي بيعة أو مرتجع بيزيد العدّاد ده، فالرئيسية بتعيد قراءة أرقامها
+    // بدل ما تفضل على أرقام ما قبل البيع.
+    salesRevision.addListener(_onSalesChanged);
+  }
+
+  void _onSalesChanged() {
+    if (mounted) _refresh();
+  }
+
+  @override
+  void dispose() {
+    salesRevision.removeListener(_onSalesChanged);
+    super.dispose();
   }
 
   Future<void> _bootstrap() async {

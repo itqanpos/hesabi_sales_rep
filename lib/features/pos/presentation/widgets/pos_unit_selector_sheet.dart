@@ -99,8 +99,9 @@ class _PosUnitSelectorSheetState extends State<PosUnitSelectorSheet> {
           'المتاح ${_fmt(maxQty)} ${_unit.unitName} بس في عهدتك.');
       return;
     }
-    if (price == null || price < 0) {
-      setState(() => _error = 'اكتب سعر صحيح.');
+    if (price == null || price <= 0) {
+      // سعر صفر ممنوع من الشيت كمان، مش من السلة بس.
+      setState(() => _error = 'السعر لازم يكون أكبر من صفر.');
       return;
     }
     if (price < _minPrice) {

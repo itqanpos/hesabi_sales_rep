@@ -764,9 +764,12 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
       return _emptyProductState();
     }
 
-    final displayList = _hasSearchText
-        ? _searchResults
-        : _cart.map((l) => l.product).toList();
+    // الخانة فاضية = «عرض الكل» زي ما النص اللي تحت الخانة بيقول. قبل كده
+    // كانت بتعرض السلة بس، فلو السلة فاضية كانت تطلع «لا توجد منتجات»
+    // وتناقض النص (تقرير طارق على 573). القائمة المحمّلة أصلاً هي نتيجة
+    // بحث فاضي = كل أصناف الفرع القابلة للارتجاع.
+    final List<FreeReturnProduct> displayList =
+        hasResults ? _searchResults : _cart.map((l) => l.product).toList();
 
     final showCartBelow = _hasSearchText && hasCart;
 
@@ -1112,15 +1115,23 @@ class _NewReturnSheetState extends ConsumerState<NewReturnSheet> {
                   size: 40, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
-            const Text('لا توجد منتجات',
-                style: TextStyle(
+            Text(
+                _hasSearchText
+                    ? 'مفيش نتائج للبحث'
+                    : 'مفيش منتجات متاحة للارتجاع',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
                     fontSize: AppFontSize.s15,
                     fontWeight: FontWeight.w700,
                     color: AppColors.text)),
             const SizedBox(height: 6),
-            const Text('جرّب البحث بكلمة أخرى',
-                style:
-                    TextStyle(fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
+            Text(
+                _hasSearchText
+                    ? 'جرّب كلمة تانية، أو امسح البحث لعرض كل الأصناف.'
+                    : 'كتالوج فرعك مش راجع أصناف قابلة للارتجاع دلوقتي.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
           ],
         ),
       ),

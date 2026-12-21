@@ -12,6 +12,37 @@ class PosBarcodeScannerPage extends StatefulWidget {
       _PosBarcodeScannerPageState();
 }
 
+/// رسالة فورية وقت ما الكاميرا بتفتح — قبلها كان المندوب بيشوف شاشة سودا
+/// ساكتة لثواني وهو مش عارف التطبيق شغال ولا واقف.
+class _CameraStartingNotice extends StatelessWidget {
+  const _CameraStartingNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.black.withOpacity(0.55),
+      alignment: Alignment.center,
+      child: const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            width: 22,
+            height: 22,
+            child:
+                CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white70),
+          ),
+          SizedBox(height: 12),
+          Text('بنجرّب الكاميرا…',
+              style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: AppFontSize.s13,
+                  fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
 class _PosBarcodeScannerPageState
     extends State<PosBarcodeScannerPage> {
   final MobileScannerController _controller = MobileScannerController(
@@ -119,8 +150,17 @@ class _PosBarcodeScannerPageState
               _rememberError(error.errorCode);
               return PosCameraErrorView(code: error.errorCode);
             },
+            // قبل كده الشاشة كانت تفضل سودا ساكتة لحد ما الكاميرا تفشل (٧
+            // ثواني عند طارق). دلوقتي في رسالة فورية إننا بنجرّب.
+            placeholderBuilder: (context, child) => child != null
+                ? Stack(children: <Widget>[
+                    child,
+                    const _CameraStartingNotice(),
+                  ])
+                : const _CameraStartingNotice(),
           ),
-          // إطار المسح
+          // إطار المسح — بيختفي مع الخطأ، وإلا بيترسم فوق الرسالة ويقصّها
+          if (_errorCode == null)
           IgnorePointer(
             child: Container(
               decoration: BoxDecoration(

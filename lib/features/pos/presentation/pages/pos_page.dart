@@ -35,18 +35,16 @@ import '../state/pos_cart_state.dart';
 import '../widgets/catalogue_issues_dialog.dart';
 import '../widgets/pos_actions_sheet.dart';
 import '../widgets/pos_bottom_panel.dart';
-import '../widgets/pos_cart_list.dart';
 import '../widgets/pos_customer_bar.dart';
+import '../widgets/pos_middle_area.dart';
 import '../widgets/pos_keyboard_dismiss.dart';
 import '../widgets/pos_payment_sheet.dart';
-import '../widgets/pos_results_list.dart';
 import '../widgets/pos_search_field.dart';
 import '../widgets/scanner_burst_capture.dart';
 import '../widgets/pos_unit_selector_sheet.dart';
 import 'pos_barcode_scanner_page.dart';
 import '../../../../core/errors/user_message.dart';
 import '../widgets/catalogue_notice_card.dart';
-import '../widgets/pos_section_label.dart';
 
 enum _PostSaleAction { later, print, share }
 
@@ -1321,48 +1319,31 @@ class _PosPageState extends State<PosPage> {
                 builder: (_, cart, __) {
                   final List<PosProduct> visible = _filteredProducts;
                   final String? notice = _catalogueNoticeText;
-                  return Column(
-                    children: [
-                      if (notice != null) _catalogueNotice(notice),
-                      // الأصناف بتظهر بس بعد إدخال: بحث أو باركود. قبل كده
-                      // السطر التلميحي، والسلة بتاخد باقي الشاشة.
-                      if (isSearching) ...[
-                        _sectionLabel(
-                            text: _catalogueTitle,
-                            icon: Icons.search,
-                            accent: true),
-                        Flexible(
-                          flex: 2,
-                          child: PosResultsList(
-                            products: visible,
-                            onProductTap: _addProduct,
-                            isCustody: _isCustodyCatalogue,
-                          ),
-                        ),
-                        _thinDivider(),
-                      ] else if (!isSearching && _hasSearchableCatalogue)
-                        _searchHint(),
-                      _sectionLabel(
-                          text: 'السلة',
-                          icon: Icons.shopping_cart_outlined),
-                      Flexible(
-                        flex: 3,
-                        child: PosCartList(
-                          lines: cart.lines,
-                          onBarcodeScanned: _onFieldBarcode,
-                          scannerMode: _scannerMode,
-                          focusLineKey: _focusLineKey,
-                          onFocusConsumed: () {
-                            if (_focusLineKey != null) {
-                              setState(() => _focusLineKey = null);
-                            }
-                          },
-                          onQuantityChanged: _onQuantityChanged,
-                          onPriceChanged: _onPriceChanged,
-                          onRemove: _onRemoveLine,
-                        ),
-                      ),
-                    ],
+                  return PosMiddleArea(
+                    isSearching: isSearching,
+                    products: visible,
+                    cartLines: cart.lines,
+                    catalogueTitle: _catalogueTitle,
+                    isCustodyCatalogue: _isCustodyCatalogue,
+                    onProductTap: _addProduct,
+                    onQuantityChanged: _onQuantityChanged,
+                    onPriceChanged: _onPriceChanged,
+                    onRemove: _onRemoveLine,
+                    onBarcodeScanned: _onFieldBarcode,
+                    scannerMode: _scannerMode,
+                    focusLineKey: _focusLineKey,
+                    onFocusConsumed: () {
+                      if (_focusLineKey != null) {
+                        setState(() {
+                          _focusLineKey = null;
+                        });
+                      }
+                    },
+                    header: notice != null
+                        ? _catalogueNotice(notice)
+                        : (!isSearching && _hasSearchableCatalogue
+                            ? _searchHint()
+                            : null),
                   );
                 },
               ),
@@ -1438,18 +1419,6 @@ class _PosPageState extends State<PosPage> {
         ),
       );
 
-  Widget _sectionLabel({
-    required String text,
-    required IconData icon,
-    bool accent = false,
-  }) =>
-      PosSectionLabel(text: text, icon: icon, accent: accent);
-
-  Widget _thinDivider() => Container(
-        height: 1,
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        color: AppColors.border.withOpacity(0.5),
-      );
 }
 
 class CustomerPickerSheet extends StatefulWidget {

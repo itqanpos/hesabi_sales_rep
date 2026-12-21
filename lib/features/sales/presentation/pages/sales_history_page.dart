@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
+import 'package:hesabi_sales_rep/core/theme/app_theme.dart';
+import 'package:hesabi_sales_rep/core/ui/app_empty_view.dart';
+import 'package:hesabi_sales_rep/core/ui/app_filter_chip.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
+import 'package:hesabi_sales_rep/core/ui/app_search_field.dart';
 import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
 import '../../../../core/time/company_time.dart';
 
@@ -148,8 +152,16 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: screenHeaderBar(context, title: 'سجل الفواتير'),
       body: Column(children: [
+        ScreenHeader(
+          title: 'سجل الفواتير',
+          flat: true,
+          onBell: () => context.push('/notifications',
+              extra: <String, dynamic>{'companyId': widget.companyId}),
+          actions: <ScreenAction>[
+            ScreenAction('تحديث', _load),
+          ],
+        ),
         _buildSearch(),
         _buildFilter(),
         _buildKpiStrip(),
@@ -163,130 +175,99 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
   Widget _buildSearch() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-      child: TextField(
+      child: AppSearchField(
         controller: _searchCtrl,
         focusNode: _searchFocus,
-        style: const TextStyle(fontSize: AppFontSize.s14, color: AppColors.text),
-        decoration: InputDecoration(
-          hintText: 'ابحث برقم الفاتورة أو اسم العميل',
-          hintStyle: TextStyle(fontSize: AppFontSize.s13, color: Colors.grey.shade500),
-          filled: true, fillColor: AppColors.surface,
-          prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
-          suffixIcon: _searchQuery.isEmpty ? null : IconButton(
-            icon: const Icon(Icons.close, color: AppColors.textSecondary),
-            onPressed: () {
-              _searchCtrl.clear();
-              setState(() => _searchQuery = '');
-              _load();
-            },
-          ),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.primary, width: 1.5)),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        ),
+        hint: 'ابحث برقم الفاتورة أو العميل',
+        showClear: true,
+        onClear: () {
+          _searchCtrl.clear();
+          setState(() => _searchQuery = '');
+          _load();
+        },
         onChanged: (v) => setState(() => _searchQuery = v),
         onSubmitted: (_) => _load(),
-        textInputAction: TextInputAction.search,
       ),
     );
   }
 
   Widget _buildFilter() {
-    const labels = {
+    const labels = <_DateFilter, String>{
       _DateFilter.today: 'اليوم',
       _DateFilter.week: 'الأسبوع',
       _DateFilter.month: 'الشهر',
       _DateFilter.all: 'الكل',
     };
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Row(
-        children: _DateFilter.values.map((f) {
-          final selected = _filter == f;
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () {
-                  if (_filter == f) return;
-                  setState(() => _filter = f);
-                  _load();
-                },
-                child: Container(
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: selected ? AppColors.primary : AppColors.surface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                        color: selected ? AppColors.primary : AppColors.border),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    labels[f]!,
-                    style: TextStyle(
-                      fontSize: AppFontSize.s13,
-                      fontWeight: FontWeight.w700,
-                      color: selected ? Colors.white : AppColors.textSecondary,
-                    ),
-                  ),
+    return Container(
+      color: AppColors.bg,
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: <Widget>[
+            for (final _DateFilter f in _DateFilter.values)
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: AppFilterChip(
+                  label: labels[f]!,
+                  selected: _filter == f,
+                  onTap: () {
+                    if (_filter == f) return;
+                    setState(() => _filter = f);
+                    _load();
+                  },
                 ),
               ),
-            ),
-          );
-        }).toList(),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildKpiStrip() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.primaryLight,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border, width: 0.5),
       ),
-      child: Row(children: [
-        Expanded(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('الإجمالي',
-                style: TextStyle(fontSize: AppFontSize.s11, color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text(_loading ? '—' : '${_totalAmount.toStringAsFixed(2)} ج.م',
-                style: const TextStyle(fontSize: AppFontSize.s18, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
-          ],
-        )),
-        Container(width: 1, height: 30, color: AppColors.primary.withOpacity(0.2)),
-        const SizedBox(width: 16),
+      child: Row(children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('الإجمالي',
+                  style: AppType.label.copyWith(color: AppColors.textSecondary)),
+              const SizedBox(height: AppSpace.s),
+              Text(_loading ? '—' : '${_totalAmount.toStringAsFixed(2)} ج.م',
+                  style: AppType.kpi),
+            ],
+          ),
+        ),
+        Container(width: 0.5, height: 34, color: AppColors.border),
+        const SizedBox(width: AppSpace.xl),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            const Text('عدد الفواتير',
-                style: TextStyle(fontSize: AppFontSize.s11, color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text(_loading ? '—' : '$_validCount',
-                style: const TextStyle(fontSize: AppFontSize.s18, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
+          children: <Widget>[
+            Text('عدد الفواتير',
+                style: AppType.label.copyWith(color: AppColors.textSecondary)),
+            const SizedBox(height: AppSpace.s),
+            Text(_loading ? '—' : '$_validCount', style: AppType.kpi),
           ],
         ),
       ]),
     );
   }
 
-  /// باب الفواتير اللي على الجهاز — دي اللي بتتعاد طباعتها والنت قاطع.
   Widget _buildDeviceBar() {
     if (_deviceCount == 0) return const SizedBox.shrink();
     final bool hasPending = _devicePending > 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Material(
-        color: AppColors.surface,
+        color: hasPending ? AppColors.warningLight : AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -296,7 +277,8 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                  color: hasPending ? AppColors.warning : AppColors.border),
+                  color: hasPending ? AppColors.warning : AppColors.border,
+                  width: 0.5),
             ),
             child: Row(children: [
               Icon(hasPending ? Icons.cloud_off : Icons.smartphone,
@@ -308,14 +290,15 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('فواتير الجهاز ($_deviceCount)',
-                        style: const TextStyle(
-                            fontSize: AppFontSize.s13, fontWeight: FontWeight.w800)),
+                        style: AppType.metaS.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: hasPending
+                                ? AppColors.warning
+                                : AppColors.textSecondary)),
                     if (hasPending)
                       Text('$_devicePending فاتورة لسه في الطابور',
-                          style: const TextStyle(
-                              fontSize: AppFontSize.s11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.warning)),
+                          style: AppType.metaS
+                              .copyWith(fontWeight: FontWeight.w600, color: AppColors.warning)),
                   ],
                 ),
               ),
@@ -345,15 +328,24 @@ class _SalesHistoryPageState extends State<SalesHistoryPage> {
       ));
     }
     if (_sales.isEmpty) {
-      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey.shade400),
-        const SizedBox(height: 12),
-        Text('لا توجد فواتير',
-            style: TextStyle(fontSize: AppFontSize.s16, fontWeight: FontWeight.bold, color: Colors.grey.shade600)),
-        const SizedBox(height: 4),
-        Text(_searchQuery.isEmpty ? 'ابدأ ببيع جديد من نقطة البيع' : 'جرّب تعديل البحث أو الفلتر',
-            style: TextStyle(fontSize: AppFontSize.s12, color: Colors.grey.shade500)),
-      ]));
+      return AppEmptyView(
+        icon: Icons.receipt_long,
+        title: 'مفيش فواتير في الفترة دي',
+        message: _searchQuery.isEmpty
+            ? 'ابدأ ببيع جديد من نقطة البيع.'
+            : 'جرّب تعديل البحث أو الفترة.',
+        action: TextButton(
+          onPressed: () {
+            setState(() {
+              _filter = _DateFilter.all;
+              _searchCtrl.clear();
+              _searchQuery = '';
+            });
+            _load();
+          },
+          child: const Text('تغيير الفترة', style: AppType.label),
+        ),
+      );
     }
     return RefreshIndicator(
       color: AppColors.primary,
@@ -422,8 +414,7 @@ class _SaleCard extends StatelessWidget {
                   Row(children: [
                     Expanded(child: Text(
                       sale.invoiceNumber ?? 'بدون رقم',
-                      style: const TextStyle(fontWeight: FontWeight.bold,
-                          fontSize: AppFontSize.s14, color: AppColors.text),
+                      style: AppType.body.copyWith(fontWeight: FontWeight.bold, color: AppColors.text),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                     )),
                     Container(
@@ -433,17 +424,16 @@ class _SaleCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(statusLabel,
-                          style: TextStyle(fontSize: AppFontSize.s105,
-                              fontWeight: FontWeight.bold, color: statusFg)),
+                          style: AppType.metaS.copyWith(fontWeight: FontWeight.bold, color: statusFg)),
                     ),
                   ]),
                   const SizedBox(height: 3),
                   Text(sale.customerName,
-                      style: const TextStyle(fontSize: AppFontSize.s125, color: AppColors.textSecondary),
+                      style: AppType.label.copyWith(color: AppColors.textSecondary),
                       maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
                   Text(dateFmt(sale.saleDate),
-                      style: const TextStyle(fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
+                      style: AppType.metaS.copyWith(color: AppColors.textSecondary)),
                 ],
               )),
               const SizedBox(width: 8),
@@ -451,11 +441,10 @@ class _SaleCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text('${sale.total.toStringAsFixed(2)} ج.م',
-                      style: const TextStyle(fontWeight: FontWeight.bold,
-                          fontSize: AppFontSize.s15, color: AppColors.primary)),
+                      style: AppType.card.copyWith(fontWeight: FontWeight.bold, color: AppColors.primary)),
                   const SizedBox(height: 3),
                   Text('${sale.itemCount} صنف',
-                      style: const TextStyle(fontSize: AppFontSize.s105, color: AppColors.textSecondary)),
+                      style: AppType.metaS.copyWith(color: AppColors.textSecondary)),
                 ],
               ),
             ]),
@@ -473,9 +462,7 @@ class _SaleCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(child: Text(
                     'متبقي: ${sale.remaining.toStringAsFixed(2)} ج.م',
-                    style: TextStyle(fontSize: AppFontSize.s11,
-                        fontWeight: FontWeight.bold,
-                        color: sale.isPartial ? AppColors.warning : AppColors.danger),
+                    style: AppType.metaS.copyWith(fontWeight: FontWeight.bold, color: sale.isPartial ? AppColors.warning : AppColors.danger),
                   )),
                 ]),
               ),
@@ -727,17 +714,16 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(sale.invoiceNumber ?? 'بدون رقم',
-                    style: const TextStyle(fontWeight: FontWeight.bold,
-                        fontSize: AppFontSize.s16, color: AppColors.text)),
+                    style: AppType.card.copyWith(fontWeight: FontWeight.bold, color: AppColors.text)),
                 const SizedBox(height: 3),
                 Text(dateFmt(sale.saleDate),
-                    style: const TextStyle(fontSize: AppFontSize.s115, color: AppColors.textSecondary)),
+                    style: AppType.metaS.copyWith(color: AppColors.textSecondary)),
               ],
             )),
             OutlinedButton.icon(
               onPressed: () => _openReturn(sale),
               icon: const Icon(Icons.assignment_return_outlined, size: 16),
-              label: const Text('مرتجع', style: TextStyle(fontSize: AppFontSize.s11, fontWeight: FontWeight.bold)),
+              label: Text('مرتجع', style: AppType.metaS.copyWith(fontWeight: FontWeight.bold)),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.danger,
                 side: const BorderSide(color: AppColors.danger),
@@ -767,9 +753,8 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
               const Icon(Icons.inventory_2_outlined,
                   size: 18, color: AppColors.primary),
               const SizedBox(width: 6),
-              const Text('المنتجات',
-                  style: TextStyle(fontWeight: FontWeight.bold,
-                      fontSize: AppFontSize.s14, color: AppColors.text)),
+              Text('المنتجات',
+                  style: AppType.body.copyWith(fontWeight: FontWeight.bold, color: AppColors.text)),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -778,9 +763,7 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text('${sale.items.length} صنف',
-                    style: const TextStyle(fontSize: AppFontSize.s105,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primaryDark)),
+                    style: AppType.metaS.copyWith(fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
               ),
             ]),
             const SizedBox(height: 10),
@@ -800,12 +783,11 @@ class _SaleDetailPageState extends State<_SaleDetailPage> {
           _Card(child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('ملاحظات',
-                  style: TextStyle(fontWeight: FontWeight.bold,
-                      fontSize: AppFontSize.s13, color: AppColors.text)),
+              Text('ملاحظات',
+                  style: AppType.label.copyWith(fontWeight: FontWeight.bold, color: AppColors.text)),
               const SizedBox(height: 6),
               Text(sale.notes!,
-                  style: const TextStyle(fontSize: AppFontSize.s125, color: AppColors.textSecondary)),
+                  style: AppType.label.copyWith(color: AppColors.textSecondary)),
             ],
           )),
         ],
@@ -987,9 +969,8 @@ class _InfoRow extends StatelessWidget {
     return Row(children: [
       Icon(icon, size: 18, color: AppColors.textSecondary),
       const SizedBox(width: 8),
-      Text('$label: ', style: const TextStyle(fontSize: AppFontSize.s125, color: AppColors.textSecondary)),
-      Expanded(child: Text(value, style: const TextStyle(
-          fontSize: AppFontSize.s125, fontWeight: FontWeight.w600, color: AppColors.text),
+      Text('$label: ', style: AppType.label.copyWith(color: AppColors.textSecondary)),
+      Expanded(child: Text(value, style: AppType.label.copyWith(fontWeight: FontWeight.w600, color: AppColors.text),
           maxLines: 1, overflow: TextOverflow.ellipsis)),
     ]);
   }

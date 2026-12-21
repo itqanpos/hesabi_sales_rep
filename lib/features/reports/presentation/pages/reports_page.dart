@@ -1,11 +1,14 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/ui/app_empty_view.dart';
+import 'package:hesabi_sales_rep/core/ui/app_filter_chip.dart';
 import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
-import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
+import 'package:hesabi_sales_rep/core/theme/app_theme.dart';
 
 import '../../../../core/local/presentation/offline_note.dart';
 import '../../../../core/local/snapshot_cache.dart';
@@ -117,6 +120,7 @@ class _ReportsPageState extends State<ReportsPage>
             if (_fromCache) OfflineSnapshotNote(savedAt: _savedAt),
             _buildHeader(),
             _buildPeriodChips(),
+            _buildActionRow(),
             _buildTabBar(),
             Expanded(child: _buildBody()),
           ],
@@ -130,23 +134,34 @@ class _ReportsPageState extends State<ReportsPage>
   Widget _buildHeader() {
     return ScreenHeader(
       title: 'التقارير',
-      badge: !_loading && _report != null
-          ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                _periodLabel(_period),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: AppFontSize.s11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            )
-          : null,
+      flat: true,
+      onBell: () => context.push('/notifications',
+          extra: <String, dynamic>{'companyId': widget.companyId}),
+      actions: <ScreenAction>[
+        ScreenAction('تحديث', _load),
+      ],
+    );
+  }
+
+  /// صف الإجراء الأساسي — عرض كامل فوق التابات مباشرة.
+  Widget _buildActionRow() {
+    return Container(
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: FilledButton.icon(
+          onPressed: _loading ? null : _load,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.card)),
+          ),
+          icon: const Icon(Icons.refresh, size: 18),
+          label: Text('تحديث', style: AppType.body.copyWith(fontWeight: FontWeight.w700)),
+        ),
+      ),
     );
   }
 
@@ -154,56 +169,73 @@ class _ReportsPageState extends State<ReportsPage>
 
   Widget _buildPeriodChips() {
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          children: _Period.values.map((p) {
-            final selected = p == _period;
-            return Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: ChoiceChip(
-                label: Text(_periodLabel(p)),
-                selected: selected,
-                onSelected: (_) {
-                  setState(() => _period = p);
-                  _load();
-                },
-                selectedColor: AppColors.primaryLight,
-                labelStyle: TextStyle(
-                  color: selected ? AppColors.primaryDark : AppColors.text,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  fontSize: AppFontSize.s12,
+          children: <Widget>[
+            for (final _Period p in _Period.values)
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: AppFilterChip(
+                  label: _periodLabel(p),
+                  selected: p == _period,
+                  onTap: () {
+                    setState(() => _period = p);
+                    _load();
+                  },
                 ),
-                side: BorderSide(
-                    color: selected ? AppColors.primary : AppColors.border),
-                backgroundColor: Colors.white,
-                visualDensity: VisualDensity.compact,
               ),
-            );
-          }).toList(),
+          ],
         ),
       ),
     );
+  }
+
+  /// اختيار الفترة من شيت — إجراء الحالة الفاضية.
+  Future<void> _pickPeriod() async {
+    final _Period? picked = await showModalBottomSheet<_Period>(
+      context: context,
+      builder: (BuildContext ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const SizedBox(height: AppSpace.m),
+            for (final _Period p in _Period.values)
+              ListTile(
+                title: Text(_periodLabel(p), style: AppType.body),
+                trailing: p == _period
+                    ? const Icon(Icons.check, color: AppColors.primary)
+                    : null,
+                onTap: () => Navigator.of(ctx).pop(p),
+              ),
+            const SizedBox(height: AppSpace.m),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _period = picked);
+    _load();
   }
 
   // ── Tab bar ────────────────────────────────────────────────────────────
 
   Widget _buildTabBar() {
     return Container(
-      color: Colors.white,
+      color: AppColors.surface,
       child: TabBar(
         controller: _tab,
         labelColor: AppColors.primary,
         unselectedLabelColor: AppColors.textSecondary,
         indicatorColor: AppColors.primary,
-        indicatorWeight: 3,
-        labelStyle: const TextStyle(
-            fontWeight: FontWeight.w800, fontSize: AppFontSize.s13),
-        unselectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w500, fontSize: AppFontSize.s13),
-        tabs: const [
+        indicatorWeight: 2.5,
+        indicatorSize: TabBarIndicatorSize.tab,
+        labelStyle: AppType.label,
+        unselectedLabelStyle:
+            AppType.label.copyWith(color: AppColors.textSecondary),
+        tabs: const <Widget>[
           Tab(text: 'عام'),
           Tab(text: 'المبيعات'),
           Tab(text: 'التحصيلات'),
@@ -231,8 +263,7 @@ class _ReportsPageState extends State<ReportsPage>
               const SizedBox(height: 12),
               Text(_error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
+                  style: AppType.label.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 12),
               ElevatedButton(
                   onPressed: _load, child: const Text('إعادة المحاولة')),
@@ -242,6 +273,18 @@ class _ReportsPageState extends State<ReportsPage>
       );
     }
     final r = _report!;
+    // مفيش أي حركة في الفترة دي: حالة فاضية واحدة بدل أربع تابات فاضية.
+    if (r.salesCount == 0 && r.collectionsCount == 0 && r.returnsCount == 0) {
+      return AppEmptyView(
+        icon: Icons.bar_chart_outlined,
+        title: 'مفيش تقارير للفترة دي',
+        message: 'جرّب فترة أوسع.',
+        action: TextButton(
+          onPressed: _pickPeriod,
+          child: const Text('تغيير الفترة', style: AppType.label),
+        ),
+      );
+    }
     return TabBarView(
       controller: _tab,
       children: [
@@ -268,7 +311,7 @@ class _OverviewTab extends StatelessWidget {
       color: AppColors.primary,
       onRefresh: () async {},
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpace.l),
         children: [
           _SummaryCard(
             icon: Icons.trending_up,
@@ -331,42 +374,38 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: highlighted ? color.withOpacity(0.06) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(
-            color: highlighted ? color.withOpacity(0.35) : AppColors.border),
+            color: highlighted ? color : AppColors.border, width: 0.5),
       ),
       child: Row(
-        children: [
+        children: <Widget>[
           Container(
-            width: 48,
-            height: 48,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
+              // لون الحالة رجع: بيفرّق بين مبيعات/تحصيلات/مرتجعات — تمييز
+              // وظيفي مش زينة. الرقم نفسه بيفضل ink.
               color: color.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: color, size: 24),
+            child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: <Widget>[
                 Text(label,
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
+                    style: AppType.label
+                        .copyWith(color: AppColors.textSecondary)),
                 const SizedBox(height: 2),
-                Text(value,
-                    style: TextStyle(
-                        fontSize: AppFontSize.s20,
-                        fontWeight: FontWeight.w800,
-                        color: color)),
+                Text(value, style: AppType.kpi),
                 const SizedBox(height: 2),
-                Text(sub,
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
+                Text(sub, style: AppType.metaS),
               ],
             ),
           ),
@@ -387,7 +426,7 @@ class _SalesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.l),
       children: [
         const _SectionTitle('المبيعات اليومية'),
         const SizedBox(height: 8),
@@ -481,8 +520,7 @@ class _DailySalesChart extends StatelessWidget {
                   children: [
                     Text(
                       _fmtShort(d.total),
-                      style: const TextStyle(
-                          fontSize: AppFontSize.s9, color: AppColors.textSecondary),
+                      style: AppType.metaS.copyWith(color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 2),
                     Flexible(
@@ -501,8 +539,7 @@ class _DailySalesChart extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       DateFormat('d/M', 'en').format(d.day),
-                      style: const TextStyle(
-                          fontSize: AppFontSize.s9, color: AppColors.textSecondary),
+                      style: AppType.metaS.copyWith(color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -537,10 +574,7 @@ class _TopProductRow extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: Text('$index',
-                style: TextStyle(
-                    fontSize: AppFontSize.s11,
-                    fontWeight: FontWeight.w800,
-                    color: index <= 3 ? AppColors.primary : AppColors.textSecondary)),
+                style: AppType.metaS.copyWith(fontWeight: FontWeight.w800, color: index <= 3 ? AppColors.primary : AppColors.textSecondary)),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -550,19 +584,14 @@ class _TopProductRow extends StatelessWidget {
                 Text(product.productName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s13, fontWeight: FontWeight.w600)),
+                    style: AppType.label.copyWith(fontWeight: FontWeight.w600)),
                 Text('${_fmtNum(product.qty)} وحدة',
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
+                    style: AppType.metaS.copyWith(color: AppColors.textSecondary)),
               ],
             ),
           ),
           Text(_fmt(product.total),
-              style: const TextStyle(
-                  fontSize: AppFontSize.s13,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.success)),
+              style: AppType.label.copyWith(fontWeight: FontWeight.w800, color: AppColors.success)),
         ],
       ),
     );
@@ -591,10 +620,7 @@ class _TopCustomerRow extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: Text('$index',
-                style: TextStyle(
-                    fontSize: AppFontSize.s11,
-                    fontWeight: FontWeight.w800,
-                    color: index <= 3 ? AppColors.primary : AppColors.textSecondary)),
+                style: AppType.metaS.copyWith(fontWeight: FontWeight.w800, color: index <= 3 ? AppColors.primary : AppColors.textSecondary)),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -604,19 +630,14 @@ class _TopCustomerRow extends StatelessWidget {
                 Text(customer.customerName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s13, fontWeight: FontWeight.w600)),
+                    style: AppType.label.copyWith(fontWeight: FontWeight.w600)),
                 Text('${customer.invoices} فاتورة',
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
+                    style: AppType.metaS.copyWith(color: AppColors.textSecondary)),
               ],
             ),
           ),
           Text(_fmt(customer.total),
-              style: const TextStyle(
-                  fontSize: AppFontSize.s13,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary)),
+              style: AppType.label.copyWith(fontWeight: FontWeight.w800, color: AppColors.primary)),
         ],
       ),
     );
@@ -635,30 +656,25 @@ class _CollectionsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = report.collectionsTotal;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.l),
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpace.l),
           decoration: BoxDecoration(
-            color: AppColors.success.withOpacity(0.08),
+            color: AppColors.successLight,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.success.withOpacity(0.3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('إجمالي التحصيلات',
-                  style: TextStyle(
-                      fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
+              Text('إجمالي التحصيلات',
+                  style: AppType.metaS.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 4),
               Text(_fmt(total),
-                  style: const TextStyle(
-                      fontSize: AppFontSize.s24,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.success)),
+                  style: AppType.kpi.copyWith(fontWeight: FontWeight.w800, color: AppColors.success)),
               Text('${report.collectionsCount} دفعة',
-                  style: const TextStyle(
-                      fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
+                  style: AppType.metaS.copyWith(color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -684,21 +700,13 @@ class _CollectionsTab extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(m.label,
-                            style: const TextStyle(
-                                fontSize: AppFontSize.s14,
-                                fontWeight: FontWeight.w700)),
+                            style: AppType.body.copyWith(fontWeight: FontWeight.w700)),
                       ),
                       Text('${(pct * 100).toStringAsFixed(0)}%',
-                          style: const TextStyle(
-                              fontSize: AppFontSize.s12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textSecondary)),
+                          style: AppType.metaS.copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
                       const SizedBox(width: 8),
                       Text(_fmt(m.total),
-                          style: const TextStyle(
-                              fontSize: AppFontSize.s14,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.warning)),
+                          style: AppType.body.copyWith(fontWeight: FontWeight.w800, color: AppColors.warning)),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -732,30 +740,25 @@ class _DebtsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.l),
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpace.l),
           decoration: BoxDecoration(
-            color: AppColors.danger.withOpacity(0.08),
+            color: AppColors.dangerLight,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.danger.withOpacity(0.3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('إجمالي المديونيات',
-                  style: TextStyle(
-                      fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
+              Text('إجمالي المديونيات',
+                  style: AppType.metaS.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 4),
               Text(_fmt(report.debtsTotal),
-                  style: const TextStyle(
-                      fontSize: AppFontSize.s24,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.danger)),
+                  style: AppType.kpi.copyWith(fontWeight: FontWeight.w800, color: AppColors.danger)),
               Text('${report.debts.length} عميل مدين',
-                  style: const TextStyle(
-                      fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
+                  style: AppType.metaS.copyWith(color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -806,10 +809,7 @@ class _DebtRow extends StatelessWidget {
               debt.customerName.isNotEmpty
                   ? debt.customerName.substring(0, 1)
                   : '؟',
-              style: const TextStyle(
-                  color: AppColors.danger,
-                  fontWeight: FontWeight.w800,
-                  fontSize: AppFontSize.s15),
+              style: AppType.card.copyWith(color: AppColors.danger, fontWeight: FontWeight.w800),
             ),
           ),
           const SizedBox(width: 12),
@@ -820,20 +820,15 @@ class _DebtRow extends StatelessWidget {
                 Text(debt.customerName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s13, fontWeight: FontWeight.w700)),
+                    style: AppType.label.copyWith(fontWeight: FontWeight.w700)),
                 if (debt.phone != null && debt.phone!.isNotEmpty)
                   Text(debt.phone!,
-                      style: const TextStyle(
-                          fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
+                      style: AppType.metaS.copyWith(color: AppColors.textSecondary)),
               ],
             ),
           ),
           Text(_fmt(debt.balance),
-              style: const TextStyle(
-                  fontSize: AppFontSize.s14,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.danger)),
+              style: AppType.body.copyWith(fontWeight: FontWeight.w800, color: AppColors.danger)),
         ],
       ),
     );
@@ -851,10 +846,7 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(text,
-        style: const TextStyle(
-            fontSize: AppFontSize.s14,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text));
+        style: AppType.body.copyWith(fontWeight: FontWeight.w800, color: AppColors.text));
   }
 }
 
@@ -867,8 +859,7 @@ Widget _emptyNote(String text) {
     ),
     child: Center(
       child: Text(text,
-          style: const TextStyle(
-              fontSize: AppFontSize.s13, color: AppColors.textSecondary)),
+          style: AppType.label.copyWith(color: AppColors.textSecondary)),
     ),
   );
 }

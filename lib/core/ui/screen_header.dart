@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// إحصائية واحدة في الهيدر (تسمية + قيمة).
 class ScreenStat {
@@ -32,6 +33,8 @@ class ScreenHeader extends StatelessWidget {
     this.actions = const <ScreenAction>[],
     this.badge,
     this.gradient = const <Color>[AppColors.primary, AppColors.primaryDark],
+    this.flat = false,
+    this.onBell,
   });
 
   final String title;
@@ -42,18 +45,35 @@ class ScreenHeader extends StatelessWidget {
   final Widget? badge;
   final List<Color> gradient;
 
+  /// الهيدر الأبيض المسطّح (56 بكسل، من غير تدرّج) — ستايل شاشات
+  /// التقارير/الزيارات/سجل الفواتير. فيه جرس إشعارات و⋮ بس.
+  final bool flat;
+
+  /// زر الجرس في الهيدر المسطّح. لو null الزر مش بيظهر.
+  final VoidCallback? onBell;
+
   @override
   Widget build(BuildContext context) {
     final double top = MediaQuery.of(context).padding.top;
+    final Color fg = flat ? AppColors.text : Colors.white;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(6, top + 6, 6, stats.isEmpty ? 8 : 12),
+      padding: flat
+          ? EdgeInsets.only(top: top)
+          : EdgeInsets.fromLTRB(6, top + 6, 6, stats.isEmpty ? 8 : 12),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: gradient,
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
+        color: flat ? AppColors.surface : null,
+        gradient: flat
+            ? null
+            : LinearGradient(
+                colors: gradient,
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+        border: flat
+            ? const Border(
+                bottom: BorderSide(color: AppColors.border, width: 0.5))
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,7 +82,7 @@ class ScreenHeader extends StatelessWidget {
             children: <Widget>[
               IconButton(
                 onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                icon: Icon(Icons.arrow_back, color: fg),
                 tooltip: 'رجوع',
               ),
               Expanded(
@@ -70,17 +90,25 @@ class ScreenHeader extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: AppFontSize.s19,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: flat
+                      ? AppType.screen
+                      : const TextStyle(
+                          color: Colors.white,
+                          fontSize: AppFontSize.s19,
+                          fontWeight: FontWeight.w700,
+                        ),
                 ),
               ),
               if (badge != null) badge!,
+              if (flat && onBell != null)
+                IconButton(
+                  onPressed: onBell,
+                  icon: Icon(Icons.notifications_none, color: fg),
+                  tooltip: 'الإشعارات',
+                ),
               if (actions.isNotEmpty)
                 PopupMenuButton<int>(
-                  icon: const Icon(Icons.more_vert, color: Colors.white),
+                  icon: Icon(Icons.more_vert, color: fg),
                   tooltip: 'إجراءات',
                   onSelected: (int i) => actions[i].onTap(),
                   itemBuilder: (BuildContext context) => <PopupMenuEntry<int>>[

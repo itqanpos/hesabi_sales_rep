@@ -1,6 +1,75 @@
 // lib/features/pos/domain/pos_product_filter.dart
 
+import '../../../core/text/arabic_search.dart';
 import 'pos_models.dart';
+
+/// فهرس بحث جاهز لكتالوج واحد: التطبيع والهيكل بيتحسبوا **مرة واحدة** عند
+/// تحميل الأصناف، مش مع كل حرف بيكتبه المندوب.
+class ProductSearchIndex {
+  ProductSearchIndex(List<PosProduct> products)
+      : _names = <String, String>{},
+        _skeletons = <String, String>{},
+        _codes = <String, String>{},
+        _list = products {
+    for (final PosProduct p in products) {
+      final String n = normalizeArabicForSearch(p.name);
+      _names[p.id] = n;
+      _skeletons[p.id] = arabicSearchSkeleton(n);
+      _codes[p.id] = normalizeArabicForSearch(
+        '${p.barcode ?? ''} ${p.sku ?? ''}',
+      );
+    }
+  }
+
+  final List<PosProduct> _list;
+  final Map<String, String> _names;
+  final Map<String, String> _skeletons;
+  final Map<String, String> _codes;
+
+  /// نتيجة بحث واحدة: الصنف وترتيبه (أقل = أول).
+  List<PosProduct> search(String query) {
+    final String q = normalizeArabicForSearch(query);
+    if (q.isEmpty) return _list;
+    final String qSkeleton = arabicSearchSkeleton(q);
+    final List<(int, int, PosProduct)> scored = <(int, int, PosProduct)>[];
+    for (int i = 0; i < _list.length; i++) {
+      final PosProduct p = _list[i];
+      final String name = _names[p.id] ?? '';
+      final String code = _codes[p.id] ?? '';
+      int? rank;
+      // كود/باركود: تطابق تام — «6221» مش باركود، وبادئة باركود مش باركود.
+      if (code.split(' ').contains(q)) {
+        rank = 4;
+      } else if (name.startsWith(q)) {
+        rank = 0;
+      } else if (name.split(' ').any((String w) => w.startsWith(q))) {
+        rank = 1;
+      } else if (name.contains(q)) {
+        rank = 2;
+      } else if (qSkeleton.isNotEmpty &&
+          (_skeletons[p.id] ?? '').contains(qSkeleton)) {
+        rank = 3;
+      }
+      if (rank != null) scored.add((rank, i, p));
+    }
+    scored.sort(((int, int, PosProduct) a, (int, int, PosProduct) b) {
+      final int byRank = a.$1.compareTo(b.$1);
+      return byRank != 0 ? byRank : a.$2.compareTo(b.$2);
+    });
+    return <PosProduct>[for (final (int, int, PosProduct) e in scored) e.$3];
+  }
+}
+
+/// آخر فهرس اتبني — بيتبني مرة لكل كتالوج، وبيتعاد استخدامه مع كل حرف.
+ProductSearchIndex? _cachedIndex;
+List<PosProduct>? _cachedFor;
+
+ProductSearchIndex _indexFor(List<PosProduct> all) {
+  if (identical(_cachedFor, all) && _cachedIndex != null) return _cachedIndex!;
+  _cachedIndex = ProductSearchIndex(all);
+  _cachedFor = all;
+  return _cachedIndex!;
+}
 
 /// الأصناف اللي تتعرض في شاشة البيع لخانة بحث معيّنة.
 ///
@@ -8,51 +77,10 @@ import 'pos_models.dart';
 /// على سلة فاضية ومفيش كتالوج قدامه، ويحتاج يكتب حرف عشان يشوف حاجة. دلوقتي
 /// الفاضي معناه كل أصناف عهدته (الكتالوج اللي جاي من get_rep_pos_catalogue).
 ///
-/// المطابقة بالاسم أو الباركود أو الكود، وبتتجاهل حالة الحروف.
+/// الترتيب: الاسم من أوله ← أي كلمة من أولها ← الاسم في أي مكان ← الهيكل
+/// (بسكوت/بسكويت) ← كود/باركود تام.
 List<PosProduct> visibleProducts(String query, List<PosProduct> all) {
-  final String q = _normalizeQuery(query);
-  if (q.isEmpty) return all;
-  return all.where((PosProduct p) {
-    // الباركود والكود تطابق تام: «6221» مش باركود، وبادئة باركود مش باركود.
-    // الاسم احتواء، لأن الاسم هو اللي بيتكتب بالكلمة.
-    return _normalizeQuery(p.name).contains(q) ||
-        _normalizeQuery(p.barcode ?? '') == q ||
-        _normalizeQuery(p.sku ?? '') == q;
-  }).toList();
-}
-
-/// تطبيع نص البحث **ونص الصنف** قبل المقارنة.
-///
-/// مشكلة QA 515: خالد عنده 10 أصناف في عهدته، بحث بـ«1» ورجع «لا توجد
-/// نتائج» — لأن الأصناف مكتوبة «أرز مصري 1 كجم» (أرقام لاتينية) والكيبورد
-/// العربي بيكتب «١». المقارنة الحرفية كانت بتفشل.
-///
-/// بنحوّل الأرقام العربية-الهندية (٠-٩) والفارسية (۰-۹) للاتينية، وبنوحّد
-/// المسافات، وبنشيل التشكيل والتطويل، وبنوحّد الحروف اللي بتتكتب بشكلين
-/// (أ إ آ → ا، ة → ه، ى → ي) — كلها اختلافات كتابة مش اختلافات صنف.
-///
-/// من غير توحيد الحروف، المندوب اللي بيكتب «ارز» مكان «أرز» مابيلاقيش
-/// صنفه — وده أسوأ حاجة في نقطة بيع عربي: الصنف موجود والبحث بيقول مفيش.
-String _normalizeQuery(String value) {
-  final StringBuffer out = StringBuffer();
-  for (final int rune in value.runes) {
-    int c = rune;
-    if (c >= 0x0660 && c <= 0x0669) {
-      c = 0x30 + (c - 0x0660); // ٠..٩
-    } else if (c >= 0x06F0 && c <= 0x06F9) {
-      c = 0x30 + (c - 0x06F0); // ۰..۹
-    } else if ((c >= 0x064B && c <= 0x0652) || c == 0x0640) {
-      continue; // تشكيل وتطويل
-    } else if (c == 0x0623 || c == 0x0625 || c == 0x0622) {
-      c = 0x0627; // أ إ آ → ا
-    } else if (c == 0x0629) {
-      c = 0x0647; // ة → ه
-    } else if (c == 0x0649) {
-      c = 0x064A; // ى → ي
-    }
-    out.writeCharCode(c);
-  }
-  return out.toString().trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  return _indexFor(all).search(query);
 }
 
 /// الكتالوج اللي السيرفر رجّعه مش عهدة المندوب.

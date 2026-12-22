@@ -157,6 +157,17 @@ class _CustomersPageState extends State<CustomersPage> {
     });
   }
 
+  /// بطاقة العميل: العنوان وزرار الخرائط. كشف الحساب فاضل على الضغطة نفسها.
+  void _openProfile(CustomerSummary c) {
+    context.push('/customer-profile', extra: <String, dynamic>{
+      'companyId': widget.companyId,
+      'customerId': c.id,
+      'customerName': c.name,
+      'customerPhone': c.phone,
+      'customerBalance': c.balance,
+    });
+  }
+
   double get _totalDebt =>
       _all.where((c) => c.hasDebt).fold(0.0, (s, c) => s + c.balance);
 
@@ -232,6 +243,7 @@ class _CustomersPageState extends State<CustomersPage> {
         itemBuilder: (_, i) => CustomerTile(
           customer: _filtered[i],
           onTap: () => _openStatement(_filtered[i]),
+          onProfile: () => _openProfile(_filtered[i]),
         ),
       ),
     );
@@ -272,7 +284,16 @@ class _SearchBox extends StatelessWidget {
 class CustomerTile extends StatelessWidget {
   final CustomerSummary customer;
   final VoidCallback onTap;
-  const CustomerTile({required this.customer, required this.onTap, super.key});
+
+  /// فتح بطاقة العميل (العنوان والموقع). اختياري عشان الشاشات اللي بتعرض
+  /// نفس البلاطة من غير بطاقة تفضل زي ما هي.
+  final VoidCallback? onProfile;
+  const CustomerTile({
+    required this.customer,
+    required this.onTap,
+    this.onProfile,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +351,15 @@ class CustomerTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              if (onProfile != null)
+                IconButton(
+                  onPressed: onProfile,
+                  tooltip: 'بطاقة العميل',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.place_outlined,
+                      size: 20, color: AppColors.textSecondary),
+                ),
+              const SizedBox(width: 4),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [

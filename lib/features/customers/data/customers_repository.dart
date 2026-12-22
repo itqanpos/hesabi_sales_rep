@@ -41,6 +41,24 @@ class CustomersRepository {
         .toList();
   }
 
+  /// عنوان العميل وإحداثياته.
+  ///
+  /// قراءة مباشرة من `customers` زي ما شاشة نقطة البيع بتقرا منها — نفس
+  /// سياسات الصفوف، ومفيش دالة سيرفر زيادة على القاعدة.
+  Future<CustomerLocation> getCustomerLocation({
+    required String companyId,
+    required String customerId,
+  }) async {
+    final Map<String, dynamic>? row = await _sb
+        .from('customers')
+        .select('address, latitude, longitude')
+        .eq('company_id', companyId)
+        .eq('id', customerId)
+        .maybeSingle();
+    if (row == null) return const CustomerLocation();
+    return CustomerLocation.fromJson(row);
+  }
+
   Future<String> createCustomer({
     required String companyId,
     required String name,

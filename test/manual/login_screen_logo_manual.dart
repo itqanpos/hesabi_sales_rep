@@ -28,7 +28,7 @@ Future<void> _loadFonts() async {
   await cairo.load();
 
   final File icons = File(
-    '${Platform.environment['HOME']}/flutter-sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    '${Platform.environment['HOME']}/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
   );
   if (icons.existsSync()) {
     final FontLoader materialIcons = FontLoader('MaterialIcons');

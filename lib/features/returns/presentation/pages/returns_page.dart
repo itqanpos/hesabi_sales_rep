@@ -3,12 +3,14 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
-import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
+import 'package:hesabi_sales_rep/core/theme/app_theme.dart';
 import 'package:hesabi_sales_rep/core/ui/app_empty_view.dart';
+import 'package:hesabi_sales_rep/core/ui/app_filter_chip.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
 
 import '../../../../core/local/presentation/offline_note.dart';
 import '../../../../core/local/snapshot_cache.dart';
@@ -20,10 +22,15 @@ import '../../../../core/errors/user_message.dart';
 class ReturnsPage extends StatefulWidget {
   final String companyId;
   final String salesRepId;
+
+  /// اختبارات/معاينات بس: مستودع بيرد بدل العميل الحي.
+  final ReturnsRepository? repository;
+
   const ReturnsPage({
     super.key,
     required this.companyId,
     required this.salesRepId,
+    this.repository,
   });
 
   @override
@@ -50,7 +57,7 @@ class _ReturnsPageState extends State<ReturnsPage> {
   @override
   void initState() {
     super.initState();
-    _repo = ReturnsRepository(Supabase.instance.client);
+    _repo = widget.repository ?? ReturnsRepository(Supabase.instance.client);
     _load();
   }
 
@@ -136,11 +143,16 @@ class _ReturnsPageState extends State<ReturnsPage> {
             if (_savedBanner != null) _savedBannerView(_savedBanner!),
             ScreenHeader(
               title: 'المرتجعات',
-              gradient: const <Color>[AppColors.danger, AppColors.dangerDark],
-              stats: <ScreenStat>[
-                ScreenStat('إجمالي', _fmtMoney(_total)),
-                ScreenStat('عدد المرتجعات', '${_entries.length}'),
+              flat: true,
+              onBell: () => context.push('/notifications',
+                  extra: <String, dynamic>{'companyId': widget.companyId}),
+              actions: <ScreenAction>[
+                ScreenAction('تحديث', _load),
               ],
+            ),
+            _TotalsStrip(
+              total: _fmtMoney(_total),
+              count: '${_entries.length}',
             ),
             _FilterStrip(
               current: _filter,
@@ -168,19 +180,17 @@ class _ReturnsPageState extends State<ReturnsPage> {
   Widget _savedBannerView(String text) => Container(
         width: double.infinity,
         color: AppColors.successLight,
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpace.l, AppSpace.m, AppSpace.l, AppSpace.m),
         child: Row(
           children: <Widget>[
             const Icon(Icons.check_circle_outline,
                 size: 18, color: AppColors.success),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.m),
             Expanded(
               child: Text(
                 text,
-                style: const TextStyle(
-                    fontSize: AppFontSize.s13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.success),
+                style: AppType.label.copyWith(color: AppColors.success),
               ),
             ),
           ],
@@ -204,7 +214,8 @@ class _ReturnsPageState extends State<ReturnsPage> {
       color: AppColors.primary,
       onRefresh: _load,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl, AppSpace.m, AppSpace.xl, 24),
         itemCount: _entries.length,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (_, i) => _ReturnTile(entry: _entries[i]),
@@ -214,6 +225,46 @@ class _ReturnsPageState extends State<ReturnsPage> {
 }
 
 // ─── Header ─────────────────────────────────────────────────────────────────
+
+/// شريط الإجمالي — نفس كارت الإحصاء الموحّد.
+class _TotalsStrip extends StatelessWidget {
+  const _TotalsStrip({required this.total, required this.count});
+
+  final String total;
+  final String count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+          AppSpace.l, AppSpace.m, AppSpace.l, 0),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.l, vertical: AppSpace.m),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border, width: 0.5),
+      ),
+      child: Row(
+        children: <Widget>[
+          _cell('إجمالي المرتجعات', total),
+          Container(width: 0.5, height: 28, color: AppColors.border),
+          _cell('عدد المرتجعات', count),
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(String label, String value) => Expanded(
+        child: Column(
+          children: <Widget>[
+            Text(label, style: AppType.metaS, textAlign: TextAlign.center),
+            const SizedBox(height: 2),
+            Text(value, style: AppType.kpi, textAlign: TextAlign.center),
+          ],
+        ),
+      );
+}
 
 // ─── Filter strip ───────────────────────────────────────────────────────────
 
@@ -232,29 +283,23 @@ class _FilterStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(
+          AppSpace.l, AppSpace.s, AppSpace.l, AppSpace.m),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          children: _Filter.values.map((f) {
-            final selected = f == current;
-            return Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: ChoiceChip(
-                label: Text(_labels[f]!),
-                selected: selected,
-                onSelected: (_) => onChanged(f),
-                selectedColor: AppColors.dangerLight,
-                labelStyle: TextStyle(
-                  color: selected ? AppColors.danger : AppColors.text,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          children: <Widget>[
+            for (final _Filter f in _Filter.values)
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: AppFilterChip(
+                  label: _labels[f]!,
+                  selected: f == current,
+                  onTap: () => onChanged(f),
                 ),
-                side: BorderSide(color: selected ? AppColors.danger : AppColors.border),
-                backgroundColor: Colors.white,
               ),
-            );
-          }).toList(),
+          ],
         ),
       ),
     );
@@ -270,65 +315,62 @@ class _ReturnTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpace.l),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border, width: 0.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        children: <Widget>[
           Row(
-            children: [
+            children: <Widget>[
               Container(
-                width: 44,
-                height: 44,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: AppColors.dangerLight,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.assignment_return, color: AppColors.danger),
+                child: const Icon(Icons.assignment_return,
+                    color: AppColors.danger, size: 20),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpace.l),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                  children: <Widget>[
                     Text(
-                      '#${entry.returnNumber}',
-                      style: const TextStyle(
-                          fontSize: AppFontSize.s15, fontWeight: FontWeight.w700),
+                      // عزل LTR لرقم المرتجع: من غيره الـ# بيطلع في آخر الرقم.
+                      '\u202A#${entry.returnNumber}\u202C',
+                      style: AppType.card,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       entry.customerName ?? 'بدون عميل',
-                      style: const TextStyle(
-                          fontSize: AppFontSize.s13, color: AppColors.textSecondary),
+                      style: AppType.metaS,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.m),
               Text(
                 _fmtMoney(entry.total),
-                style: const TextStyle(
-                    fontSize: AppFontSize.s16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.danger),
+                style: AppType.card.copyWith(color: AppColors.danger),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.m),
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: [
+            children: <Widget>[
               _chip(
                 entry.isLinked
-                    ? 'من فاتورة #${entry.invoiceNumber ?? ''}'
+                    ? 'من فاتورة \u202A#${entry.invoiceNumber ?? ''}\u202C'
                     : 'مرتجع حر',
                 entry.isLinked ? AppColors.primary : AppColors.info,
               ),
@@ -345,14 +387,12 @@ class _ReturnTile extends StatelessWidget {
 
   Widget _chip(String label, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.m, vertical: 4),
       decoration: BoxDecoration(
         color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppSpace.m),
       ),
-      child: Text(label,
-          style: TextStyle(
-              color: color, fontSize: AppFontSize.s11, fontWeight: FontWeight.w600)),
+      child: Text(label, style: AppType.metaS.copyWith(color: color)),
     );
   }
 }
@@ -368,19 +408,20 @@ class _ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
-            const SizedBox(height: 12),
+          children: <Widget>[
+            const Icon(Icons.error_outline, size: 56, color: AppColors.danger),
+            const SizedBox(height: AppSpace.l),
             Text(message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
-            const SizedBox(height: 12),
-            ElevatedButton(
-                onPressed: onRetry, child: const Text('إعادة المحاولة')),
+                style: AppType.body.copyWith(color: AppColors.textSecondary)),
+            const SizedBox(height: AppSpace.l),
+            TextButton(
+              onPressed: onRetry,
+              child: const Text('إعادة المحاولة', style: AppType.label),
+            ),
           ],
         ),
       ),

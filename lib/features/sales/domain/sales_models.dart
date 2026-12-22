@@ -12,6 +12,12 @@ class SaleSummary {
   final double total;
   final double paidAmount;
   final String paymentStatus; // 'unpaid' | 'partial' | 'paid'
+
+  /// المطلوب بعد تطبيق أي رصيد سابق على العميل (`sales.total_required`).
+  ///
+  /// null لما يكون الرد جاي من نسخة قديمة من `get_rep_sales` مش بترجّع العمود
+  /// — ساعتها بنرجع لسلوك الإجمالي زي الأول بدل ما نخمّن.
+  final double? totalRequired;
   final String status;        // 'confirmed' | 'cancelled'
   final int itemCount;
 
@@ -21,6 +27,7 @@ class SaleSummary {
     required this.subtotal, required this.discount, required this.total,
     required this.paidAmount, required this.paymentStatus,
     required this.status, required this.itemCount,
+    this.totalRequired,
   });
 
   factory SaleSummary.fromJson(Map<String, dynamic> j) => SaleSummary(
@@ -33,13 +40,29 @@ class SaleSummary {
     discount: (j['discount'] as num?)?.toDouble() ?? 0,
     total: (j['total'] as num?)?.toDouble() ?? 0,
     paidAmount: (j['paid_amount'] as num?)?.toDouble() ?? 0,
+    totalRequired: (j['total_required'] as num?)?.toDouble(),
     paymentStatus: j['payment_status'] as String? ?? 'unpaid',
     status: j['status'] as String? ?? 'confirmed',
     itemCount: (j['item_count'] as num?)?.toInt() ?? 0,
   );
 
-  double get remaining => total - paidAmount;
-  bool get isPaid => paymentStatus == 'paid';
+  /// المتبقي الحقيقي على الفاتورة.
+  ///
+  /// قبل كده كان `total - paidAmount`، وده كان بيوري «متبقي 32.00» على فاتورة
+  /// اتغطت بالكامل من رصيد سابق (مدفوع 0.00 والمطلوب 0.00) — لأن المبلغ اللي
+  /// غطّاه الرصيد مش موجود في `paid_amount` (تقرير تيست على INV-2026-5375).
+  /// دلوقتي الأساس هو `total_required` (نفس اللي شاشة الفاتورة بتحسب منه
+  /// «المطلوب»)، ومن غير عمود نرجع للإجمالي.
+  double get remaining {
+    final double due = totalRequired ?? total;
+    final double left = due - paidAmount;
+    return left > 0 ? left : 0;
+  }
+
+  /// الفاتورة اتغطّت بالكامل — سواء بمدفوع أو برصيد سابق مطبّق.
+  bool get isSettled => remaining <= 0.004;
+
+  bool get isPaid => paymentStatus == 'paid' || isSettled;
   bool get isPartial => paymentStatus == 'partial';
   bool get isUnpaid => paymentStatus == 'unpaid';
   bool get isCancelled => status == 'cancelled';

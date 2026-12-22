@@ -381,8 +381,8 @@ class _SaleCard extends StatelessWidget {
     String dateFmt(DateTime at) => CompanyTime.dateTimeLatin(at);
     final (Color statusBg, Color statusFg, String statusLabel) = sale.isCancelled
         ? (AppColors.dangerLight, AppColors.danger, 'ملغاة')
-        : sale.isPaid
-            ? (AppColors.successLight, AppColors.success, 'مدفوعة')
+        : sale.isSettled
+            ? (AppColors.successLight, AppColors.success, 'مسدد')
             : sale.isPartial
                 ? (AppColors.warningLight, AppColors.warning, 'مدفوعة جزئياً')
                 : (AppColors.dangerLight, AppColors.danger, 'آجلة');
@@ -450,7 +450,9 @@ class _SaleCard extends StatelessWidget {
                 ],
               ),
             ]),
-            if (sale.isPartial || (sale.isUnpaid && !sale.isCancelled)) ...[
+            // شريط «متبقي» بيظهر بس لو فعلاً فيه متبقي — الفاتورة اللي
+            // اتغطت برصيد سابق متبقيها صفر، فالشريط مش بيظهر خالص.
+            if (!sale.isCancelled && !sale.isSettled) ...[
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

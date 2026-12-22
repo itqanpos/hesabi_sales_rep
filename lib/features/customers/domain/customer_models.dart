@@ -26,6 +26,32 @@ class CustomerSummary {
   bool get hasCredit => balance < -0.001;
 }
 
+/// عنوان العميل وإحداثياته — بتتقري من صف العميل في جدول `customers`.
+///
+/// الإحداثيات اختيارية: العميل ممكن يكون مسجّل بعنوان نصي بس. ولو واحدة من
+/// الاتنين ناقصة، مفيش موقع — مش بنكمّل الناقص بتخمين.
+class CustomerLocation {
+  final String? address;
+  final double? latitude;
+  final double? longitude;
+
+  const CustomerLocation({this.address, this.latitude, this.longitude});
+
+  factory CustomerLocation.fromJson(Map<String, dynamic> j) {
+    final String? addr = (j['address'] as String?)?.trim();
+    return CustomerLocation(
+      address: (addr == null || addr.isEmpty) ? null : addr,
+      latitude: (j['latitude'] as num?)?.toDouble(),
+      longitude: (j['longitude'] as num?)?.toDouble(),
+    );
+  }
+
+  /// الإحداثيات لازم تكون الاتنين موجودين — خط عرض لوحده مش موقع.
+  bool get hasCoordinates => latitude != null && longitude != null;
+
+  bool get hasAddress => address != null && address!.isNotEmpty;
+}
+
 class StatementEntry {
   final String type; // 'sale' | 'payment'
   final String id;

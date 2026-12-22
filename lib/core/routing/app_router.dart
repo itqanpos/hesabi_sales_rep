@@ -12,6 +12,7 @@ import '../../features/admin/rep_management_screen.dart';
 import '../../features/collections/presentation/pages/collections_page.dart';
 import '../../features/custody/presentation/pages/my_custody_page.dart'; // ⬅️ جديد
 import '../../features/customers/presentation/pages/customers_page.dart';
+import '../../features/customers/presentation/pages/customer_profile_page.dart';
 import '../../features/customers/presentation/pages/customer_statement_page.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/notifications/presentation/pages/notifications_page.dart';
@@ -114,6 +115,33 @@ final appRouter = GoRouter(
         extra: state.extra as Map<String, dynamic>?,
         builder: (ctx, _) => CustomersPage(companyId: ctx.companyId),
       ),
+    ),
+    GoRoute(
+      path: '/customer-profile',
+      builder: (context, state) {
+        final data = state.extra as Map<String, dynamic>?;
+        if (data == null || data['customerId'] == null) {
+          return const Scaffold(
+            body: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'افتح بطاقة العميل من شاشة العملاء.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          );
+        }
+        return CustomerProfilePage(
+          companyId: data['companyId'] as String,
+          customerId: data['customerId'] as String,
+          customerName: data['customerName'] as String? ?? 'عميل',
+          customerPhone: data['customerPhone'] as String?,
+          customerBalance:
+              (data['customerBalance'] as num?)?.toDouble() ?? 0.0,
+        );
+      },
     ),
     GoRoute(
       path: '/customer-statement',

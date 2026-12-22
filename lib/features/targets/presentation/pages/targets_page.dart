@@ -2,11 +2,13 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_theme.dart';
+import 'package:hesabi_sales_rep/core/ui/app_empty_view.dart';
 import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
-import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
 import '../../../../core/local/presentation/offline_note.dart';
 import '../../../../core/local/snapshot_cache.dart';
@@ -17,10 +19,15 @@ import '../../../../core/errors/user_message.dart';
 class TargetsPage extends StatefulWidget {
   final String companyId;
   final String salesRepId;
+
+  /// اختبارات/معاينات بس: مستودع بيرد بدل العميل الحي.
+  final TargetsRepository? repository;
+
   const TargetsPage({
     super.key,
     required this.companyId,
     required this.salesRepId,
+    this.repository,
   });
 
   @override
@@ -42,7 +49,7 @@ class _TargetsPageState extends State<TargetsPage>
   @override
   void initState() {
     super.initState();
-    _repo = TargetsRepository(Supabase.instance.client);
+    _repo = widget.repository ?? TargetsRepository(Supabase.instance.client);
     _tab = TabController(length: 3, vsync: this);
     _load();
   }
@@ -99,23 +106,31 @@ class _TargetsPageState extends State<TargetsPage>
   }
 
   Widget _buildHeader() {
-    return const ScreenHeader(title: 'الأهداف والعمولات');
+    return ScreenHeader(
+      title: 'الأهداف والعمولات',
+      flat: true,
+      onBell: () => context.push('/notifications',
+          extra: <String, dynamic>{'companyId': widget.companyId}),
+      actions: <ScreenAction>[
+        ScreenAction('تحديث', _load),
+      ],
+    );
   }
 
   Widget _buildTabBar() {
     return Container(
-      color: Colors.white,
+      color: AppColors.surface,
       child: TabBar(
         controller: _tab,
         labelColor: AppColors.primary,
         unselectedLabelColor: AppColors.textSecondary,
         indicatorColor: AppColors.primary,
-        indicatorWeight: 3,
-        labelStyle:
-            const TextStyle(fontWeight: FontWeight.w800, fontSize: AppFontSize.s13),
+        indicatorWeight: 2.5,
+        indicatorSize: TabBarIndicatorSize.tab,
+        labelStyle: AppType.label,
         unselectedLabelStyle:
-            const TextStyle(fontWeight: FontWeight.w500, fontSize: AppFontSize.s13),
-        tabs: const [
+            AppType.label.copyWith(color: AppColors.textSecondary),
+        tabs: const <Widget>[
           Tab(text: 'الهدف'),
           Tab(text: 'العمولة'),
           Tab(text: 'الأداء'),
@@ -132,20 +147,21 @@ class _TargetsPageState extends State<TargetsPage>
     if (_error != null) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
+            children: <Widget>[
               const Icon(Icons.error_outline,
-                  size: 48, color: AppColors.danger),
-              const SizedBox(height: 12),
+                  size: 56, color: AppColors.danger),
+              const SizedBox(height: AppSpace.l),
               Text(_error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                  onPressed: _load, child: const Text('إعادة المحاولة')),
+                  style: AppType.body.copyWith(color: AppColors.textSecondary)),
+              const SizedBox(height: AppSpace.l),
+              TextButton(
+                onPressed: _load,
+                child: const Text('إعادة المحاولة', style: AppType.label),
+              ),
             ],
           ),
         ),
@@ -174,28 +190,28 @@ class _TargetTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!data.hasTarget) {
-      return _emptyState(
+      return const AppEmptyView(
         icon: Icons.flag_outlined,
         title: 'لا يوجد هدف محدد',
-        subtitle: 'تواصل مع المدير لتعيين هدف شهري',
+        message: 'تواصل مع المدير لتعيين هدف شهري',
       );
     }
 
     return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+      padding: const EdgeInsets.all(AppSpace.l),
+      children: <Widget>[
         _circularProgress(),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpace.xl),
         _targetSummary(),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpace.l),
         _dailyPace(),
       ],
     );
   }
 
   Widget _circularProgress() {
-    final pct = data.progressPercent;
-    final color = data.achieved
+    final double pct = data.progressPercent;
+    final Color color = data.achieved
         ? AppColors.success
         : pct >= 75
             ? AppColors.primary
@@ -206,9 +222,9 @@ class _TargetTab extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 24),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.sheet),
+        border: Border.all(color: AppColors.border, width: 0.5),
       ),
       child: Center(
         child: SizedBox(
@@ -216,7 +232,7 @@ class _TargetTab extends StatelessWidget {
           height: 200,
           child: Stack(
             alignment: Alignment.center,
-            children: [
+            children: <Widget>[
               CustomPaint(
                 size: const Size(200, 200),
                 painter: _CircleProgressPainter(
@@ -228,17 +244,13 @@ class _TargetTab extends StatelessWidget {
               ),
               Column(
                 mainAxisSize: MainAxisSize.min,
-                children: [
+                children: <Widget>[
                   Text('${pct.toStringAsFixed(0)}%',
-                      style: TextStyle(
-                          fontSize: AppFontSize.s40,
-                          fontWeight: FontWeight.w800,
-                          color: color)),
-                  const SizedBox(height: 4),
+                      style: AppType.kpiBig.copyWith(color: color)),
+                  const SizedBox(height: AppSpace.s),
                   Text(
                     data.achieved ? 'تم تحقيق الهدف 🎉' : 'من الهدف',
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s12, color: AppColors.textSecondary),
+                    style: AppType.metaS,
                   ),
                 ],
               ),
@@ -251,14 +263,14 @@ class _TargetTab extends StatelessWidget {
 
   Widget _targetSummary() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.xl),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border, width: 0.5),
       ),
       child: Column(
-        children: [
+        children: <Widget>[
           _row(
             icon: Icons.flag,
             label: 'الهدف الشهري',
@@ -286,34 +298,31 @@ class _TargetTab extends StatelessWidget {
 
   Widget _dailyPace() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.xl),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primary.withOpacity(0.25)),
+        color: AppColors.brandSurface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.primary, width: 0.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        children: <Widget>[
           Row(
-            children: [
+            children: <Widget>[
               const Icon(Icons.speed, color: AppColors.primary, size: 20),
-              const SizedBox(width: 8),
-              const Text('الوتيرة المطلوبة',
-                  style: TextStyle(
-                      fontSize: AppFontSize.s13,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primaryDark)),
+              const SizedBox(width: AppSpace.m),
+              Text('الوتيرة المطلوبة',
+                  style: AppType.label.copyWith(color: AppColors.primaryDark)),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.m),
           _row(
             icon: Icons.calendar_today,
             label: 'أيام متبقية',
             value: '${data.daysRemaining} يوم',
             color: AppColors.text,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.m),
           _row(
             icon: Icons.trending_flat,
             label: 'معدل يومي مطلوب',
@@ -332,19 +341,13 @@ class _TargetTab extends StatelessWidget {
     required Color color,
   }) {
     return Row(
-      children: [
+      children: <Widget>[
         Icon(icon, size: 16, color: AppColors.textSecondary),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpace.m),
         Expanded(
-          child: Text(label,
-              style: const TextStyle(
-                  fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
+          child: Text(label, style: AppType.metaS),
         ),
-        Text(value,
-            style: TextStyle(
-                fontSize: AppFontSize.s15,
-                fontWeight: FontWeight.w800,
-                color: color)),
+        Text(value, style: AppType.card.copyWith(color: color)),
       ],
     );
   }
@@ -407,74 +410,65 @@ class _CommissionTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasCommission = data.commissionRate > 0;
-    final commission = data.commissionAmount;
+    final bool hasCommission = data.commissionRate > 0;
+    final double commission = data.commissionAmount;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+      padding: const EdgeInsets.all(AppSpace.l),
+      children: <Widget>[
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(AppSpace.xl),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [AppColors.success, AppColors.successDark],
+              colors: <Color>[AppColors.success, AppColors.successDark],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.sheet),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.payments, color: Colors.white, size: 22),
-                  SizedBox(width: 8),
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  const Icon(Icons.payments, color: Colors.white, size: 22),
+                  const SizedBox(width: AppSpace.m),
                   Text('عمولتي هذا الشهر',
-                      style: TextStyle(
-                          fontSize: AppFontSize.s14,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white)),
+                      style: AppType.label.copyWith(color: Colors.white)),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.l),
               Text(_fmt(commission),
-                  style: const TextStyle(
-                      fontSize: AppFontSize.s34,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white)),
-              const SizedBox(height: 4),
+                  style: AppType.kpiBig.copyWith(color: Colors.white)),
+              const SizedBox(height: AppSpace.s),
               Text(
                 hasCommission
-                    ? 'صافي ${_fmt(data.currentNetSales)} × ${data.commissionRate.toStringAsFixed(2)}%'
+                    ? 'صافي ${_fmt(data.currentNetSales)} × '
+                        '\u202A${data.commissionRate.toStringAsFixed(2)}%\u202C'
                     : 'لم يتم تحديد نسبة عمولة',
-                style: TextStyle(
-                    fontSize: AppFontSize.s12,
+                style: AppType.metaS.copyWith(
                     color: Colors.white.withOpacity(0.85)),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        const Text('تفصيل الحساب',
-            style: TextStyle(
-                fontSize: AppFontSize.s14,
-                fontWeight: FontWeight.w800,
-                color: AppColors.text)),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.xl),
+        const Text('تفصيل الحساب', style: AppType.card),
+        const SizedBox(height: AppSpace.m),
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.border, width: 0.5),
           ),
           child: Column(
-            children: [
+            children: <Widget>[
               _row(Icons.receipt_long, 'إجمالي المبيعات',
                   _fmt(data.currentGrossSales), AppColors.success),
               const Divider(height: 1, color: AppColors.border),
+              // عزل LTR للسالب: من غيره الإشارة بتطلع في آخر الرقم.
               _row(Icons.assignment_return, 'المرتجعات',
-                  '- ${_fmt(data.currentReturns)}', AppColors.danger),
+                  '\u202A- ${_fmt(data.currentReturns)}\u202C', AppColors.danger),
               const Divider(height: 1, color: AppColors.border),
               _row(Icons.trending_flat, 'صافي المبيعات',
                   _fmt(data.currentNetSales), AppColors.primary,
@@ -488,26 +482,23 @@ class _CommissionTab extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpace.xl),
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpace.l),
           decoration: BoxDecoration(
-            color: AppColors.warning.withOpacity(0.06),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.warning.withOpacity(0.25)),
+            color: AppColors.warningLight,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.warningBorder, width: 0.5),
           ),
           child: Row(
-            children: [
+            children: <Widget>[
               const Icon(Icons.info_outline,
                   color: AppColors.warning, size: 20),
-              const SizedBox(width: 10),
-              const Expanded(
+              const SizedBox(width: AppSpace.m),
+              Expanded(
                 child: Text(
                   'العمولة تقديرية بناءً على صافي المبيعات. الأرقام النهائية تُعتمد من الإدارة.',
-                  style: TextStyle(
-                      fontSize: AppFontSize.s11,
-                      color: AppColors.warning,
-                      fontWeight: FontWeight.w600),
+                  style: AppType.metaS.copyWith(color: AppColors.warningDeep),
                 ),
               ),
             ],
@@ -520,24 +511,21 @@ class _CommissionTab extends StatelessWidget {
   Widget _row(IconData icon, String label, String value, Color color,
       {bool highlight = false}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.l, vertical: AppSpace.l),
       child: Row(
-        children: [
+        children: <Widget>[
           Icon(icon, size: 18, color: color),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpace.m),
           Expanded(
-            child: Text(label,
-                style: TextStyle(
-                    fontSize: AppFontSize.s13,
-                    fontWeight:
-                        highlight ? FontWeight.w800 : FontWeight.w500,
-                    color: AppColors.text)),
+            child: Text(
+              label,
+              style: highlight
+                  ? AppType.body.copyWith(fontWeight: FontWeight.w800)
+                  : AppType.body,
+            ),
           ),
-          Text(value,
-              style: TextStyle(
-                  fontSize: AppFontSize.s14,
-                  fontWeight: FontWeight.w800,
-                  color: color)),
+          Text(value, style: AppType.card.copyWith(color: color)),
         ],
       ),
     );
@@ -555,21 +543,17 @@ class _PerformanceTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (data.monthlyHistory.isEmpty) {
-      return _emptyState(
+      return const AppEmptyView(
         icon: Icons.bar_chart_outlined,
         title: 'لا توجد بيانات',
-        subtitle: 'لم تُسجَّل أي مبيعات بعد',
+        message: 'لم تُسجَّل أي مبيعات بعد',
       );
     }
     return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text('آخر 6 شهور',
-            style: TextStyle(
-                fontSize: AppFontSize.s14,
-                fontWeight: FontWeight.w800,
-                color: AppColors.text)),
-        const SizedBox(height: 10),
+      padding: const EdgeInsets.all(AppSpace.l),
+      children: <Widget>[
+        const Text('آخر 6 شهور', style: AppType.card),
+        const SizedBox(height: AppSpace.m),
         ...data.monthlyHistory.map(_monthlyCard),
       ],
     );
@@ -577,48 +561,43 @@ class _PerformanceTab extends StatelessWidget {
 
   Widget _monthlyCard(MonthlyPerformance m) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: AppSpace.m),
+      padding: const EdgeInsets.all(AppSpace.l),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border, width: 0.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        children: <Widget>[
           Row(
-            children: [
+            children: <Widget>[
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 4),
+                    horizontal: AppSpace.m, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.brandSurface,
+                  borderRadius: BorderRadius.circular(AppSpace.m),
                 ),
                 child: Text(m.monthLabel,
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s12,
+                    style: AppType.metaS.copyWith(
                         fontWeight: FontWeight.w800,
                         color: AppColors.primaryDark)),
               ),
               const Spacer(),
-              Text('${m.invoices} فاتورة',
-                  style: const TextStyle(
-                      fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
+              Text('${m.invoices} فاتورة', style: AppType.metaS),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.m),
           Row(
-            children: [
+            children: <Widget>[
               Expanded(
-                child: _miniStat('صافي',
-                    _fmt(m.netSales), AppColors.primary),
+                child: _miniStat('صافي', _fmt(m.netSales), AppColors.primary),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.m),
               Expanded(
-                child: _miniStat('مرتجعات',
-                    _fmt(m.returns), AppColors.danger),
+                child: _miniStat('مرتجعات', _fmt(m.returns), AppColors.danger),
               ),
             ],
           ),
@@ -629,24 +608,17 @@ class _PerformanceTab extends StatelessWidget {
 
   Widget _miniStat(String label, String value, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.m, vertical: AppSpace.m),
       decoration: BoxDecoration(
         color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppSpace.m),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: AppFontSize.s10,
-                  color: color.withOpacity(0.8),
-                  fontWeight: FontWeight.w600)),
-          Text(value,
-              style: TextStyle(
-                  fontSize: AppFontSize.s12,
-                  fontWeight: FontWeight.w800,
-                  color: color)),
+        children: <Widget>[
+          Text(label, style: AppType.metaS.copyWith(color: color)),
+          Text(value, style: AppType.label.copyWith(color: color)),
         ],
       ),
     );
@@ -657,37 +629,7 @@ class _PerformanceTab extends StatelessWidget {
 // Shared
 // ═══════════════════════════════════════════════════════════════════════════
 
-Widget _emptyState({
-  required IconData icon,
-  required String title,
-  required String subtitle,
-}) {
-  return Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 56, color: AppColors.textSecondary),
-          const SizedBox(height: 12),
-          Text(title,
-              style: const TextStyle(
-                  fontSize: AppFontSize.s15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text)),
-          const SizedBox(height: 4),
-          Text(subtitle,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
-        ],
-      ),
-    ),
-  );
-}
-
 String _fmt(double v) {
   final f = NumberFormat('#,##0.00', 'en');
   return '${f.format(v)} ج.م';
 }
-

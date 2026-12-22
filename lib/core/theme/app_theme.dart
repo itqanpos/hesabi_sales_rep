@@ -30,6 +30,10 @@ abstract final class AppType {
   /// رقم إحصائي كبير.
   static const TextStyle kpi = TextStyle(
       fontSize: 21, fontWeight: FontWeight.w900, color: AppColors.text);
+
+  /// رقم البطل — جوّه حلقة الهدف وبطاقة العمولة.
+  static const TextStyle kpiBig = TextStyle(
+      fontSize: 34, fontWeight: FontWeight.w900, color: AppColors.text);
 }
 
 /// مسافات موحّدة (مضاعفات 4).

@@ -26,6 +26,11 @@ class CustodyDashboard {
   bool get isCustody => repType == 'custody';
   bool get isProvisioned => treasuryId != null;
 
+  /// هل فيه عهدة حقيقية تتقرا؟ المندوب اللي نوعه مش `custody` أو اللي
+  /// مفيش له مخزن عهدة **مالوش** عهدة — والدالة على السيرفر بترجّع كتالوج
+  /// الفرع، فالشاشة كانت بتعرض مخزون الشركة كأنه عهدة المندوب.
+  bool get hasUsableCustody => isCustody && isProvisioned && warehouseId != null;
+
   factory CustodyDashboard.fromMap(Map<String, dynamic> m) => CustodyDashboard(
     salesRepId: m['sales_rep_id'] as String,
     companyId: m['company_id'] as String,

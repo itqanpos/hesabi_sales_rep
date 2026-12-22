@@ -1,10 +1,13 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
+import 'package:hesabi_sales_rep/core/theme/app_theme.dart';
+import 'package:hesabi_sales_rep/core/ui/app_empty_view.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
 
 import '../../../../core/errors/user_message.dart';
 import '../../../../core/local/presentation/offline_note.dart';
@@ -125,9 +128,8 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final List<VisitFollowup> due = _items
-        .where((VisitFollowup f) => !f.isMissed)
-        .toList();
+    final List<VisitFollowup> due =
+        _items.where((VisitFollowup f) => !f.isMissed).toList();
     final List<VisitFollowup> missed =
         _items.where((VisitFollowup f) => f.isMissed).toList();
     final double dueMoney =
@@ -139,64 +141,42 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
         backgroundColor: AppColors.bg,
         body: Column(
           children: <Widget>[
+            ScreenHeader(
+              title: 'المتابعة',
+              flat: true,
+              onBell: () => context.push('/notifications',
+                  extra: <String, dynamic>{'companyId': widget.companyId}),
+              actions: <ScreenAction>[
+                ScreenAction('تحديث', _load),
+              ],
+            ),
+            _FollowupStats(
+              due: '${due.length}',
+              missed: '${missed.length}',
+              money: '${formatVisitMoney(dueMoney)} ج',
+            ),
             Container(
-              width: double.infinity,
-              padding: EdgeInsets.fromLTRB(
-                  16, MediaQuery.of(context).padding.top + 12, 16, 18),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: <Color>[AppColors.purple, AppColors.purpleDark],
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                ),
+              margin: const EdgeInsets.fromLTRB(
+                  AppSpace.l, AppSpace.m, AppSpace.l, 0),
+              padding: const EdgeInsets.all(AppSpace.l),
+              decoration: BoxDecoration(
+                color: AppColors.brandSurface,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(color: AppColors.primary, width: 0.5),
               ),
-              child: Column(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      IconButton(
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      ),
-                      const Text('المتابعة',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: AppFontSize.s19,
-                              fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: <Widget>[
-                      _Stat(label: 'محتاجين زيارة', value: '${due.length}'),
-                      const SizedBox(width: 7),
-                      _Stat(label: 'ما تمتش', value: '${missed.length}'),
-                      const SizedBox(width: 7),
-                      _Stat(
-                        label: 'فلوس متأخرة',
-                        value: '${formatVisitMoney(dueMoney)} ج',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const Icon(Icons.info_outline,
-                          size: 13, color: Colors.white70),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          'عملاء «خطة النهاردة» مش محسوبين هنا — تابعهم من تاب '
-                          'الخطة. الصفحة دي للحاجات اللي برة الخطة أو اللي فايتة.',
-                          style: TextStyle(
-                              fontSize: AppFontSize.s105,
-                              color: Colors.white.withOpacity(0.85),
-                              height: 1.6),
-                        ),
-                      ),
-                    ],
+                  const Icon(Icons.info_outline,
+                      size: 16, color: AppColors.primary),
+                  const SizedBox(width: AppSpace.m),
+                  Expanded(
+                    child: Text(
+                      'عملاء «خطة النهاردة» مش محسوبين هنا — تابعهم من تاب '
+                      'الخطة. الصفحة دي للحاجات اللي برة الخطة أو اللي فايتة.',
+                      style: AppType.metaS.copyWith(
+                          color: AppColors.primaryDark, height: 1.6),
+                    ),
                   ),
                 ],
               ),
@@ -213,49 +193,38 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
     required List<VisitFollowup> missed,
   }) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+      return const Center(
+          child: CircularProgressIndicator(color: AppColors.primary));
     }
     if (_error != null) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
-              const SizedBox(height: 12),
+              const Icon(Icons.error_outline,
+                  size: 56, color: AppColors.danger),
+              const SizedBox(height: AppSpace.l),
               Text(_error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
-              const SizedBox(height: 12),
-              ElevatedButton(onPressed: _load, child: const Text('إعادة المحاولة')),
+                  style: AppType.body.copyWith(color: AppColors.textSecondary)),
+              const SizedBox(height: AppSpace.l),
+              TextButton(
+                onPressed: _load,
+                child: const Text('إعادة المحاولة', style: AppType.label),
+              ),
             ],
           ),
         ),
       );
     }
     if (due.isEmpty && missed.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(Icons.check_circle_outline, size: 56, color: AppColors.success),
-              SizedBox(height: 12),
-              Text('مفيش حاجة محتاجة متابعة',
-                  style: TextStyle(
-                      color: AppColors.text, fontSize: AppFontSize.s14, fontWeight: FontWeight.w800)),
-              SizedBox(height: 6),
-              Text(
-                  'مفيش حاجة برة خطة النهاردة محتاجة متابعة. لو فيه عملاء على '
-                  'خطة النهاردة لسه ما اتزاروش، هتلاقيهم في تاب «خطة النهاردة».',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.s11)),
-            ],
-          ),
-        ),
+      return const AppEmptyView(
+        icon: Icons.check_circle_outline,
+        title: 'مفيش حاجة محتاجة متابعة',
+        message: 'مفيش حاجة برة خطة النهاردة محتاجة متابعة. لو فيه عملاء على '
+            'خطة النهاردة لسه ما اتزاروش، هتلاقيهم في تاب «خطة النهاردة».',
       );
     }
 
@@ -263,7 +232,8 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
       color: AppColors.primary,
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpace.l, AppSpace.m, AppSpace.l, 20),
         children: <Widget>[
           if (_fromCache) OfflineSnapshotNote(savedAt: _savedAt),
           if (due.isNotEmpty) ...<Widget>[
@@ -272,7 +242,7 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
               _DueTile(item: f, onAdd: () => _addToPlan(f)),
           ],
           if (missed.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.m),
             _SectionTitle('زيارات مخططة ما تمتش', trailing: '${missed.length}'),
             for (final VisitFollowup f in missed)
               _MissedTile(
@@ -281,16 +251,63 @@ class _VisitFollowupsPageState extends State<VisitFollowupsPage> {
                 onCancel: () => _cancelPlan(f),
               ),
           ],
-          const SizedBox(height: 10),
-          const Text(
+          const SizedBox(height: AppSpace.m),
+          Text(
             'القاعدة: أي عميل عليه رصيد وما اتزارش من 7 أيام، أو زيارة خطتها '
             'وعدّت، بيظهر هنا لوحده.',
-            style: TextStyle(fontSize: AppFontSize.s10, color: AppColors.textSecondary, height: 1.6),
+            style: AppType.metaS.copyWith(height: 1.6),
           ),
         ],
       ),
     );
   }
+}
+
+/// شريط أرقام المتابعة — نفس كارت الإحصاء الموحّد.
+class _FollowupStats extends StatelessWidget {
+  const _FollowupStats({
+    required this.due,
+    required this.missed,
+    required this.money,
+  });
+
+  final String due;
+  final String missed;
+  final String money;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+          AppSpace.l, AppSpace.m, AppSpace.l, 0),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.l, vertical: AppSpace.m),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border, width: 0.5),
+      ),
+      child: Row(
+        children: <Widget>[
+          _cell('محتاجين زيارة', due),
+          Container(width: 0.5, height: 28, color: AppColors.border),
+          _cell('ما تمتش', missed),
+          Container(width: 0.5, height: 28, color: AppColors.border),
+          _cell('فلوس متأخرة', money),
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(String label, String value) => Expanded(
+        child: Column(
+          children: <Widget>[
+            Text(label, style: AppType.metaS, textAlign: TextAlign.center),
+            const SizedBox(height: 2),
+            Text(value, style: AppType.kpi, textAlign: TextAlign.center),
+          ],
+        ),
+      );
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -301,22 +318,16 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
+      padding: const EdgeInsets.fromLTRB(2, AppSpace.s, 2, AppSpace.m),
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Text(text,
-                style: const TextStyle(
-                    fontSize: AppFontSize.s115,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.grey)),
+            child: Text(text, style: AppType.label),
           ),
           if (trailing != null)
             Text(trailing!,
-                style: const TextStyle(
-                    fontSize: AppFontSize.s105,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.purple)),
+                style: AppType.metaS.copyWith(
+                    fontWeight: FontWeight.w800, color: AppColors.primary)),
         ],
       ),
     );
@@ -331,35 +342,21 @@ class _DueTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+      margin: const EdgeInsets.only(bottom: AppSpace.m),
+      padding: const EdgeInsets.all(AppSpace.l),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: AppColors.border),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border, width: 0.5),
       ),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 33,
-            height: 33,
-            decoration: BoxDecoration(
-              color: AppColors.danger.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-              child: Text(
-                item.customerName.trim().isEmpty
-                    ? '؟'
-                    : item.customerName.trim().substring(0, 1),
-                style: const TextStyle(
-                    fontSize: AppFontSize.s13,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.danger),
-              ),
-            ),
+          _Avatar(
+            name: item.customerName,
+            color: AppColors.danger,
+            background: AppColors.dangerLight,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.m),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -367,8 +364,7 @@ class _DueTile extends StatelessWidget {
                 Text(item.customerName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s125, fontWeight: FontWeight.w800)),
+                    style: AppType.card),
                 const SizedBox(height: 2),
                 Text(
                   item.balance > 0
@@ -376,28 +372,26 @@ class _DueTile extends StatelessWidget {
                       : item.lastVisitLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppFontSize.s10,
-                    color: item.balance > 0 ? AppColors.danger : AppColors.textSecondary,
-                  ),
+                  style: item.balance > 0
+                      ? AppType.metaS.copyWith(color: AppColors.danger)
+                      : AppType.metaS,
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.m),
           GestureDetector(
             onTap: onAdd,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.m, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.purple,
-                borderRadius: BorderRadius.circular(8),
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(AppSpace.m),
               ),
-              child: const Text('ضيف للخطة',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: AppFontSize.s105,
-                      fontWeight: FontWeight.w800)),
+              child: Text('ضيف للخطة',
+                  style: AppType.metaS.copyWith(
+                      color: Colors.white, fontWeight: FontWeight.w800)),
             ),
           ),
         ],
@@ -422,38 +416,24 @@ class _MissedTile extends StatelessWidget {
         ? 'خطة سابقة'
         : 'كانت خطة ${DateFormat('d/M', 'en').format(item.planDate!)}';
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+      margin: const EdgeInsets.only(bottom: AppSpace.m),
+      padding: const EdgeInsets.all(AppSpace.l),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: AppColors.border),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border, width: 0.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Container(
-                width: 33,
-                height: 33,
-                decoration: BoxDecoration(
-                  color: AppColors.warning.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Center(
-                  child: Text(
-                    item.customerName.trim().isEmpty
-                        ? '؟'
-                        : item.customerName.trim().substring(0, 1),
-                    style: const TextStyle(
-                        fontSize: AppFontSize.s13,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.warning),
-                  ),
-                ),
+              _Avatar(
+                name: item.customerName,
+                color: AppColors.warning,
+                background: AppColors.warningLight,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.m),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -461,71 +441,46 @@ class _MissedTile extends StatelessWidget {
                     Text(item.customerName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: AppFontSize.s125, fontWeight: FontWeight.w800)),
+                        style: AppType.card),
                     const SizedBox(height: 2),
-                    Text(date,
-                        style: const TextStyle(
-                            fontSize: AppFontSize.s10, color: AppColors.textSecondary)),
+                    Text(date, style: AppType.metaS),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.m, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppColors.warningLight,
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(AppSpace.m),
                 ),
-                child: const Text('فاتت',
-                    style: TextStyle(
-                        fontSize: AppFontSize.s10,
+                child: Text('فاتت',
+                    style: AppType.metaS.copyWith(
                         fontWeight: FontWeight.w800,
                         color: AppColors.warningTextStrong)),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.m),
           Row(
             children: <Widget>[
               Expanded(
-                child: GestureDetector(
+                child: _MiniAction(
+                  label: 'انقلها للنهاردة',
+                  color: AppColors.primary,
+                  background: AppColors.brandSurface,
+                  labelColor: AppColors.primaryDark,
                   onTap: onMove,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.primary),
-                    ),
-                    child: const Center(
-                      child: Text('انقلها للنهاردة',
-                          style: TextStyle(
-                              fontSize: AppFontSize.s11,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primaryDark)),
-                    ),
-                  ),
                 ),
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: AppSpace.m),
               Expanded(
-                child: GestureDetector(
+                child: _MiniAction(
+                  label: 'إلغاء',
+                  color: AppColors.border,
+                  background: AppColors.surfaceGray,
+                  labelColor: AppColors.textSecondary,
                   onTap: onCancel,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceGray,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: const Center(
-                      child: Text('إلغاء',
-                          style: TextStyle(
-                              fontSize: AppFontSize.s11,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textSecondary)),
-                    ),
-                  ),
                 ),
               ),
             ],
@@ -536,36 +491,70 @@ class _MissedTile extends StatelessWidget {
   }
 }
 
-class _Stat extends StatelessWidget {
-  final String label;
-  final String value;
-  const _Stat({required this.label, required this.value});
+/// أول حرف من اسم العميل في مربع ملوّن.
+class _Avatar extends StatelessWidget {
+  const _Avatar({
+    required this.name,
+    required this.color,
+    required this.background,
+  });
+
+  final String name;
+  final Color color;
+  final Color background;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.17),
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(label,
-                style: TextStyle(
-                    fontSize: AppFontSize.s95, color: Colors.white.withOpacity(0.78))),
-            const SizedBox(height: 1),
-            Text(value,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: AppFontSize.s15,
-                    fontWeight: FontWeight.w800)),
-          ],
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Center(
+        child: Text(
+          name.trim().isEmpty ? '؟' : name.trim().substring(0, 1),
+          style: AppType.card.copyWith(color: color),
         ),
       ),
     );
   }
 }
 
+/// زر صغير في آخر الكارت (نقل/إلغاء).
+class _MiniAction extends StatelessWidget {
+  const _MiniAction({
+    required this.label,
+    required this.color,
+    required this.background,
+    required this.labelColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final Color background;
+  final Color labelColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.m),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(AppSpace.m),
+          border: Border.all(color: color, width: 0.5),
+        ),
+        child: Center(
+          child: Text(label,
+              style: AppType.metaS.copyWith(
+                  fontWeight: FontWeight.w800, color: labelColor)),
+        ),
+      ),
+    );
+  }
+}

@@ -1,27 +1,44 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../../../core/push/push_service.dart';
 
+import '../../core/local/connection_status.dart';
 import '../../core/local/master_data_warmup.dart';
-import '../../core/time/company_time.dart';
+import '../../core/network/offline_queue.dart';
 import '../sales/domain/sales_revision.dart';
 import 'domain/activity_time_label.dart';
 import '../notifications/presentation/widgets/notifications_bell.dart';
+import 'widgets/quick_actions_grid.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.client, this.currentUser});
+
+  /// حقن للاختبارات والمعاينات بس: الشاشة في الإنتاج بتقرا الـsingleton
+  /// والجلسة الحالية. المعاينات محتاجة بيانات ثابتة من غير تسجيل دخول.
+  @visibleForTesting
+  final SupabaseClient? client;
+
+  /// المستخدم اللي الشاشة تبنى عليه بدل `client.auth.currentUser`.
+  @visibleForTesting
+  final User? currentUser;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+/// فلوس الرئيسية بفاصل آلاف زي التصميم: «12,450» مش «12450».
+final NumberFormat _homeMoney = NumberFormat('#,##0', 'en');
+
 class _HomeScreenState extends State<HomeScreen> {
+  SupabaseClient get _sb => widget.client ?? Supabase.instance.client;
+  User? get _user => widget.currentUser ?? _sb.auth.currentUser;
+
   // ─── الهوية ───
   String? _userName;
   List<Map<String, dynamic>> _memberships = [];
@@ -30,22 +47,298 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedRole;
   String? _repId;
   String? _repBranchId;
-  String? _repType;
-  bool _isManager = false;
   bool _isRep = false;
+  bool _isManager = false;
 
   /// الحساب عضو في الشركة بس مش مربوط بمندوب نشط، ومش مدير. الشاشة كانت
   /// بتعرض أصفار كأنها بيانات (مبيعات 0، عملاء 0) وتخفي الأزرار، فالمستخدم
   /// مايعرفش إن المشكلة في ربط الحساب مش في الشغل نفسه.
   bool _notLinkedToRep = false;
 
+  /// عدد العمليات المستنية في الطابور — بيظهر في سطر «حالة النظام».
+  Future<void> _loadPendingOps() async {
+    try {
+      final queue = await OfflineQueue.instance();
+      final int count = queue.all().length;
+      if (mounted && count != _pendingOps) {
+        setState(() => _pendingOps = count);
+      }
+    } on Object {
+      // الطابور مش متاح (أول تشغيل مثلًا) — السطر بيفضل على «متصل».
+    }
+  }
+
+  /// شريطين رفيعين تحت الكروت: الهدف وحالة النظام. جنب بعض لو المساحة
+  /// تسمح، وتحت بعض على ٣٦٠. مبيزحموش الكروت التلاتة — دي أهم حاجة.
+  Widget _buildStatusStrips() {
+    final Widget? target = _monthlyTarget > 0 ? _buildTargetStrip() : null;
+    final Widget system = _buildSystemStrip();
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (target == null) return system;
+        if (constraints.maxWidth < 350) {
+          return Column(
+            children: <Widget>[target, const SizedBox(height: 8), system],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // ٢:١ — الهدف تلتين العرض وحالة النظام تلته، عشان سطر
+              // «متصل» ما ياخدش نص الشاشة ويبان ناقص.
+              Expanded(flex: 2, child: target),
+              const SizedBox(width: 8),
+              Expanded(flex: 1, child: system),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// بطاقة الهدف: شريط تقدّم رفيع + «اتحقق / الهدف» + النسبة.
+  /// لو مفيش هدف متعرّف البطاقة مش بتظهر خالص — مش فاضية.
+  Widget _buildTargetStrip() {
+    final double percent =
+        (_monthlySales / _monthlyTarget * 100).clamp(0, 100).toDouble();
+    return InkWell(
+      onTap: _openTargets,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(Icons.flag, size: 14, color: AppColors.success),
+                const SizedBox(width: 4),
+                const Text(
+                  'الهدف',
+                  style: TextStyle(
+                    fontSize: AppFontSize.s11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '${percent.toStringAsFixed(0)}٪',
+                  style: const TextStyle(
+                    fontSize: AppFontSize.s11,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.success,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: percent / 100,
+                minHeight: 5,
+                backgroundColor: AppColors.border,
+                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.success),
+              ),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${_homeMoney.format(_monthlySales)} / ${_homeMoney.format(_monthlyTarget)}',
+                style: const TextStyle(
+                  fontSize: AppFontSize.s10,
+                  color: AppColors.textSecondary,
+                ),
+                maxLines: 1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// حالة النظام: سطر واحد رفيع — أونلاين/أوفلاين + عدد العمليات المستنية.
+  Widget _buildSystemStrip() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: ConnectionStatus.instance.offline,
+      builder: (BuildContext context, bool offline, Widget? _) {
+        final Color color = offline ? AppColors.warning : AppColors.success;
+        final String label = offline ? 'غير متصل' : 'متصل';
+        final String pending = _pendingOps > 0
+            ? ' · $_pendingOps في الانتظار'
+            : '';
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    '$label$pending',
+                    style: TextStyle(
+                      fontSize: AppFontSize.s11,
+                      fontWeight: FontWeight.w600,
+                      color: color,
+                    ),
+                    maxLines: 1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   // ─── KPIs ───
+  Widget _buildQuickStats() {
+    if (_kpisLoading) return _buildSkeletonStats();
+
+    // تلات كروت بارتفاع واحد: `IntrinsicHeight` بيخلي أقصر كارت ياخد طول
+    // أطول واحد، فالوصف اللي بيلف على سطرين مش بيكسر الصف.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: _buildStatCard(
+              title: 'مبيعات اليوم',
+              value: _homeMoney.format(_todaySales),
+              suffix: 'ج.م',
+              icon: Icons.trending_up,
+              color: AppColors.success,
+              onTap: _openSalesHistory,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _buildStatCard(
+              // دفعات العملاء (تحصيل ديون) مش نقدية البيع — التسمية كانت
+              // مضلّلة جنب «مبيعات اليوم» (QA 515).
+              title: 'تحصيل ديون اليوم',
+              value: _homeMoney.format(_todayCollections),
+              suffix: 'ج.م',
+              icon: Icons.payments,
+              color: AppColors.warning,
+              onTap: _openCollections,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _buildStatCard(
+              title: 'فواتير اليوم',
+              value: _todayInvoices.toString(),
+              suffix: 'فاتورة',
+              icon: Icons.receipt_long,
+              color: AppColors.primary,
+              onTap: _openSalesHistory,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatCard({
+    required String title,
+    required String value,
+    required String suffix,
+    required IconData icon,
+    required Color color,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, color: color, size: 16),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: AppFontSize.s11,
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            // لحد ٦ خانات: الرقم بيصغر بدل ما يتقصّ بـ«…».
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontSize: AppFontSize.s18,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+                maxLines: 1,
+              ),
+            ),
+            Text(
+              suffix,
+              style: const TextStyle(
+                fontSize: AppFontSize.s10,
+                color: AppColors.textSecondary,
+              ),
+              maxLines: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   double _todaySales = 0;
   double _todayCollections = 0;
   int _todayInvoices = 0;
-  int _customersCount = 0;
   double _monthlyTarget = 0;
   double _monthlySales = 0;
+  int _pendingOps = 0;
   List<Map<String, dynamic>> _recentActivity = [];
 
   bool _loading = true;
@@ -73,8 +366,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _bootstrap() async {
     try {
-      final client = Supabase.instance.client;
-      final user = client.auth.currentUser;
+      final client = _sb;
+      final user = _user;
       if (user == null) return;
 
       _userName =
@@ -143,8 +436,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_selectedCompanyId == null) return;
     setState(() => _loading = true);
 
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
+    final client = _sb;
+    final user = _user;
     if (user == null) return;
 
     try {
@@ -163,10 +456,10 @@ class _HomeScreenState extends State<HomeScreen> {
         _notLinkedToRep = false;
         _repId = reps.first['id'] as String;
         _repBranchId = reps.first['branch_id'] as String?;
-        _repType = reps.first['rep_type'] as String?;
 
         if (mounted) setState(() => _loading = false);
         _loadKpis();
+        _loadPendingOps();
         _warmOfflineData();
       } else {
         _isRep = false;
@@ -175,11 +468,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _notLinkedToRep = true;
         _repId = null;
         _repBranchId = null;
-        _repType = null;
         _todaySales = 0;
         _todayCollections = 0;
         _todayInvoices = 0;
-        _customersCount = 0;
         _monthlyTarget = 0;
         _monthlySales = 0;
         _recentActivity = [];
@@ -200,7 +491,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() => _kpisLoading = true);
     try {
-      final res = await Supabase.instance.client.rpc(
+      final res = await _sb.rpc(
         'get_rep_dashboard',
         params: {
           'p_company_id': _selectedCompanyId,
@@ -216,9 +507,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _todaySales       = _n(data['today_sales']);
       _todayInvoices    = _i(data['today_invoices']);
       _todayCollections = _n(data['today_collections']);
-      _monthlySales     = _n(data['month_sales']);
-      _customersCount   = _i(data['customers_count']);
-      _monthlyTarget    = _n(data['monthly_target']);
+      _monthlyTarget     = _n(data['monthly_target']);
+      _monthlySales      = _n(data['month_sales']);
 
       final sales = (data['recent_sales'] as List?) ?? const [];
       final payments = (data['recent_payments'] as List?) ?? const [];
@@ -280,8 +570,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _logout() async {
     // مسح التوكن قبل الخروج (الحذف محتاج الجلسة).
-    await PushService(Supabase.instance.client).unregisterToken();
-    await Supabase.instance.client.auth.signOut();
+    await PushService(_sb).unregisterToken();
+    await _sb.auth.signOut();
     if (mounted) context.go('/login');
   }
 
@@ -429,44 +719,6 @@ class _HomeScreenState extends State<HomeScreen> {
     context.push('/settings');
   }
 
-  void _openMoreSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _MoreSheet(
-        isManager: _isManager,
-        isRep: _isRep,
-        repType: _repType,
-        onAction: (key) {
-          Navigator.pop(context);
-          switch (key) {
-            case 'invoices':
-              _openSalesHistory();
-            case 'returns':
-              _openReturns();
-            case 'custody':
-              _openCustody(); // ⬅️ معدّل: كان _showMessage('شاشة العهدة - قريباً')
-            case 'shift':
-              _openShifts();
-            case 'visits':
-              _openVisits();
-            case 'reports':
-              _openReports();
-            case 'targets':
-              _openTargets();
-            case 'settings':
-              _openSettings();
-            case 'admin_reps':
-              context.push('/admin/reps', extra: _selectedCompanyId);
-            case 'logout':
-              _logout();
-          }
-        },
-      ),
-    );
-  }
-
   // ═════════════════════════════════════════════════════════════
   //    BUILD
   // ═════════════════════════════════════════════════════════════
@@ -561,34 +813,32 @@ class _HomeScreenState extends State<HomeScreen> {
                     _buildCompanySwitcher(),
                     const SizedBox(height: 16),
                   ],
-                  _buildQuickActions(),
-                  const SizedBox(height: 20),
+                  // الترتيب من التصميم المعتمد: نظرة سريعة ← إجراءات سريعة ←
+                  // آخر النشاطات. الأرقام الأول عشان المندوب يشوف يومه قبل
+                  // ما يختار يعمل إيه.
                   if (_isRep) ...[
                     _buildSectionTitle('نظرة سريعة'),
                     const SizedBox(height: 10),
-                    _buildKpiGrid(),
+                    _buildQuickStats(),
+                    const SizedBox(height: 10),
+                    _buildStatusStrips(),
+                    const SizedBox(height: 20),
                   ],
-                  if (_isRep && _monthlyTarget > 0) ...[
-                    const SizedBox(height: 16),
-                    _buildTargetCard(),
-                  ],
+                  _buildSectionTitle('إجراءات سريعة'),
+                  const SizedBox(height: 10),
+                  _buildQuickActions(),
                   if (_isRep) ...[
                     const SizedBox(height: 20),
                     _buildSectionTitle('آخر النشاطات'),
                     const SizedBox(height: 10),
                     _buildRecentActivity(),
                   ],
-                  const SizedBox(height: 20),
-                  _buildSectionTitle('حالة النظام'),
-                  const SizedBox(height: 10),
-                  _buildSyncStatus(),
                 ]),
               ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNav(),
     );
   }
 
@@ -596,57 +846,31 @@ class _HomeScreenState extends State<HomeScreen> {
   //    Quick Actions
   // ═════════════════════════════════════════════════════════════
   Widget _buildQuickActions() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionTitle('إجراءات سريعة'),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            if (_isRep) ...[
-              Expanded(
-                child: _QuickAction(
-                  icon: Icons.point_of_sale,
-                  label: 'بيع جديد',
-                  color: AppColors.success,
-                  onTap: _openPos,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _QuickAction(
-                  icon: Icons.payments,
-                  label: 'تحصيل',
-                  color: AppColors.warning,
-                  onTap: _openCollections,
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: _QuickAction(
-                icon: Icons.people_alt,
-                label: 'عملاء',
-                color: AppColors.purple,
-                onTap: _openCustomers,
-              ),
-            ),
-            if (_isRep) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: _QuickAction(
-                  icon: Icons.receipt_long,
-                  label: 'فواتير',
-                  color: AppColors.info,
-                  onTap: _openSalesHistory,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
-    );
+    return QuickActionsGrid(actions: _quickActions());
   }
+
+  /// ١١ زرار، وكلهم شاشات موجودة فعلًا في التطبيق. مفيش زرار لشاشة مش
+  /// موجودة، ومفيش تنقّل غير من هنا — شريط التبويبات السفلي اتشال.
+  List<QuickActionSpec> _quickActions() => homeQuickActionSpecs(
+        HomeQuickActions(
+          onSell: _openPos,
+          onInvoices: _openSalesHistory,
+          onCustomers: _openCustomers,
+          onCollections: _openCollections,
+          onCustody: _openCustody,
+          onReturns: _openReturns,
+          onShifts: _openShifts,
+          onVisits: _openVisits,
+          onReports: _openReports,
+          onTargets: _openTargets,
+          onSettings: _openSettings,
+          // للمدير بس: «إدارة المندوبين» كانت بتتفتح من شيت «القائمة» اللي
+          // اتشال مع شريط التبويبات، وكانت الطريق الوحيد لربط حساب مندوب.
+          onAdminReps: _isManager
+              ? () => context.push('/admin/reps', extra: _selectedCompanyId)
+              : null,
+        ),
+      );
 
   // ═════════════════════════════════════════════════════════════
   //    Recent Activity
@@ -759,66 +983,6 @@ class _HomeScreenState extends State<HomeScreen> {
   // ═════════════════════════════════════════════════════════════
   //    Bottom Navigation Bar
   // ═════════════════════════════════════════════════════════════
-  Widget _buildBottomNav() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 12,
-            offset: const Offset(0, -3),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 68,
-          child: Row(
-            children: [
-              _NavItem(
-                icon: Icons.home,
-                label: 'الرئيسية',
-                active: true,
-                onTap: () {},
-              ),
-              if (_isRep) ...[
-                _NavItem(
-                  icon: Icons.point_of_sale,
-                  label: 'بيع',
-                  active: false,
-                  onTap: _openPos,
-                ),
-              ],
-              // «القائمة» واخدة مكان «تحصيل» في الشريط، والتحصيل فضل في
-              // الشريط جنبها (قرار محمد: التحصيل مايتنقلش جوّه القائمة).
-              _NavItem(
-                icon: Icons.menu,
-                label: 'القائمة',
-                active: false,
-                onTap: _openMoreSheet,
-              ),
-              if (_isRep)
-                _NavItem(
-                  icon: Icons.payments,
-                  label: 'تحصيل',
-                  active: false,
-                  onTap: _openCollections,
-                ),
-              _NavItem(
-                icon: Icons.people_alt,
-                label: 'العملاء',
-                active: false,
-                onTap: _openCustomers,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   // ─── رأس الصفحة ───
   Widget _buildAppBar() {
     return SliverAppBar(
@@ -920,136 +1084,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ─── KPIs ───
-  Widget _buildKpiGrid() {
-    if (_kpisLoading) return _buildSkeletonGrid();
-
-    // Height is fixed, not a ratio of the width: on a wide screen (web or
-    // Windows) a 2-column grid gave each card ~460px of height, so the value
-    // sat below the fold and the card looked empty.
-    return GridView(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        mainAxisExtent: 132,
-      ),
-      children: [
-        _buildKpiCard(
-          title: 'مبيعات اليوم',
-          value: _todaySales.toStringAsFixed(0),
-          suffix: 'ج.م',
-          icon: Icons.trending_up,
-          color: AppColors.success,
-          onTap: _openSalesHistory,
-        ),
-        _buildKpiCard(
-          // دفعات العملاء (تحصيل ديون) مش نقدية البيع — التسمية كانت مضلّلة
-          // جنب «مبيعات اليوم» (QA 515: بيع نقدي 64 و«تحصيلات اليوم» 0).
-          title: 'تحصيل ديون اليوم',
-          value: _todayCollections.toStringAsFixed(0),
-          suffix: 'ج.م',
-          icon: Icons.payments,
-          color: AppColors.warning,
-          onTap: _openCollections,
-        ),
-        _buildKpiCard(
-          title: 'فواتير اليوم',
-          value: _todayInvoices.toString(),
-          suffix: 'فاتورة',
-          icon: Icons.receipt_long,
-          color: AppColors.primary,
-          onTap: _openSalesHistory,
-        ),
-        _buildKpiCard(
-          title: 'عدد العملاء',
-          value: _customersCount.toString(),
-          suffix: 'عميل',
-          icon: Icons.people,
-          color: AppColors.purple,
-          onTap: _openCustomers,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildKpiCard({
-    required String title,
-    required String value,
-    required String suffix,
-    required IconData icon,
-    required Color color,
-    VoidCallback? onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: color, size: 20),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: AppFontSize.s12,
-                    color: Colors.grey.shade700,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ]),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: AppFontSize.s22,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(suffix,
-                    style: TextStyle(
-                        fontSize: AppFontSize.s11, color: Colors.grey.shade500)),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   // ─── Skeleton loaders ───
   Widget _buildSkeletonBox({required double height}) {
     return Container(
@@ -1070,83 +1104,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSkeletonGrid() {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 1.35,
-      children: List.generate(4, (_) => _buildSkeletonBox(height: 100)),
-    );
-  }
-
-  // ─── بطاقة الهدف ───
-  Widget _buildTargetCard() {
-    final percent =
-        (_monthlySales / _monthlyTarget * 100).clamp(0, 100);
-    return InkWell(
-      onTap: _openTargets,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              AppColors.primary.withOpacity(0.08),
-              AppColors.primaryDark.withOpacity(0.15),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.primary.withOpacity(0.2)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              const Icon(Icons.flag, color: AppColors.primary, size: 20),
-              const SizedBox(width: 8),
-              const Text('هدف الشهر',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: AppFontSize.s14)),
-              const Spacer(),
-              Text('${percent.toStringAsFixed(0)}%',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                      fontSize: AppFontSize.s16)),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_left,
-                  color: AppColors.primary, size: 18),
-            ]),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: percent / 100,
-                minHeight: 10,
-                backgroundColor: Colors.white.withOpacity(0.6),
-                valueColor: const AlwaysStoppedAnimation(AppColors.primary),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('مبيعات: ${_monthlySales.toStringAsFixed(0)} ج.م',
-                    style: TextStyle(
-                        fontSize: AppFontSize.s12, color: Colors.grey.shade700)),
-                Text('الهدف: ${_monthlyTarget.toStringAsFixed(0)} ج.م',
-                    style: TextStyle(
-                        fontSize: AppFontSize.s12, color: Colors.grey.shade700)),
-              ],
-            ),
-          ],
-        ),
-      ),
+  Widget _buildSkeletonStats() {
+    return Row(
+      children: <Widget>[
+        for (int i = 0; i < 3; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: _buildSkeletonBox(height: 104)),
+        ],
+      ],
     );
   }
 
@@ -1161,279 +1126,62 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSyncStatus() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.success.withOpacity(0.3)),
-      ),
-      child: Row(children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: const BoxDecoration(
-              color: AppColors.success, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 12),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('متصل بالإنترنت',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: AppFontSize.s14)),
-              Text('جميع البيانات محدثة',
-                  style: TextStyle(
-                      fontSize: AppFontSize.s12, color: AppColors.textSecondary)),
-            ],
-          ),
-        ),
-        Icon(Icons.cloud_done, color: AppColors.success.withOpacity(0.8)),
-      ]),
-    );
-  }
 }
 
 // ============================================================
-// Quick Action Card
+// Quick Actions — القايمة نفسها
 // ============================================================
-class _QuickAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
+
+/// الأفعال اللي أزرار الرئيسية بتناديها. الشاشة بتملاها بدوال التنقّل
+/// بتاعتها، والتست بيملاها بدوال بتسجّل اللي اتضغط.
+class HomeQuickActions {
+  const HomeQuickActions({
+    required this.onSell,
+    required this.onInvoices,
+    required this.onCustomers,
+    required this.onCollections,
+    required this.onCustody,
+    required this.onReturns,
+    required this.onShifts,
+    required this.onVisits,
+    required this.onReports,
+    required this.onTargets,
+    required this.onSettings,
+    this.onAdminReps,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withOpacity(0.25)),
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: color, size: 24),
-            ),
-            const SizedBox(height: 8),
-            Text(label,
-                style: TextStyle(
-                    fontSize: AppFontSize.s12,
-                    fontWeight: FontWeight.w700,
-                    color: color),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis),
-          ],
-        ),
-      ),
-    );
-  }
+  final VoidCallback onSell;
+  final VoidCallback onInvoices;
+  final VoidCallback onCustomers;
+  final VoidCallback onCollections;
+  final VoidCallback onCustody;
+  final VoidCallback onReturns;
+  final VoidCallback onShifts;
+  final VoidCallback onVisits;
+  final VoidCallback onReports;
+  final VoidCallback onTargets;
+  final VoidCallback onSettings;
+
+  /// للمدير بس — بيضيف زرار «المندوبين» كحادي عشر+واحد.
+  final VoidCallback? onAdminReps;
 }
 
-// ============================================================
-// Bottom Navigation Item
-// ============================================================
-class _NavItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = active ? AppColors.primary : AppColors.textSecondary;
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: active ? AppColors.primaryLight : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: color, size: 24),
-            ),
-            const SizedBox(height: 2),
-            Text(label,
-                style: TextStyle(
-                    fontSize: AppFontSize.s105,
-                    fontWeight:
-                        active ? FontWeight.bold : FontWeight.w600,
-                    color: color)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ============================================================
-// More Sheet
-// ============================================================
-class _MoreSheet extends StatelessWidget {
-  final bool isManager;
-  final bool isRep;
-  final String? repType;
-  final ValueChanged<String> onAction;
-
-  const _MoreSheet({
-    required this.isManager,
-    required this.isRep,
-    required this.repType,
-    required this.onAction,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final items = <_MoreItem>[];
-
-    if (isRep) {
-      items.addAll([
-        _MoreItem(
-            'invoices', 'الفواتير', Icons.receipt_long, AppColors.info),
-        _MoreItem('returns', 'المرتجعات', Icons.assignment_return,
-            AppColors.danger),
-        if (repType == 'custody')
-          _MoreItem('custody', 'العهدة', Icons.inventory_2, AppColors.primary),
-        _MoreItem('shift', 'الوردية والخزنة', Icons.lock_clock, AppColors.warning),
-        _MoreItem('visits', 'الزيارات', Icons.location_on, AppColors.purple),
-        _MoreItem('reports', 'التقارير', Icons.bar_chart, AppColors.info),
-        _MoreItem('targets', 'الأهداف والعمولات', Icons.flag, AppColors.success),
-        _MoreItem('settings', 'الإعدادات', Icons.settings, AppColors.textSecondary),
-      ]);
-    }
-
-    if (isManager) {
-      items.add(_MoreItem('admin_reps', 'إدارة المندوبين',
-          Icons.manage_accounts, AppColors.info));
-    }
-
-    items.add(
-        _MoreItem('logout', 'تسجيل الخروج', Icons.logout, AppColors.danger));
-
-    return DraggableScrollableSheet(
-      initialChildSize: 0.65,
-      minChildSize: 0.4,
-      maxChildSize: 0.9,
-      expand: false,
-      builder: (context, scroll) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(children: [
-          const SizedBox(height: 10),
-          Center(
-            child: Container(
-              width: 44,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(2)),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-            child: Row(children: [
-              const Text('القائمة',
-                  style: TextStyle(
-                      fontSize: AppFontSize.s18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.text)),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ]),
-          ),
-          const Divider(height: 1, color: AppColors.border),
-          Expanded(
-            child: ListView(
-              controller: scroll,
-              padding: const EdgeInsets.all(16),
-              children: [
-                for (final item in items) ...[
-                  _buildTile(context, item),
-                  const SizedBox(height: 8),
-                ],
-              ],
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _buildTile(BuildContext context, _MoreItem item) {
-    return Material(
-      color: AppColors.surfaceGray,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => onAction(item.key),
-        child: Padding(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: item.color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(item.icon, color: item.color, size: 22),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(item.label,
-                  style: const TextStyle(
-                      fontSize: AppFontSize.s145,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.text)),
-            ),
-            const Icon(Icons.chevron_left,
-                color: AppColors.textSecondary, size: 20),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _MoreItem {
-  final String key;
-  final String label;
-  final IconData icon;
-  final Color color;
-  const _MoreItem(this.key, this.label, this.icon, this.color);
+/// ترتيب الأزرار وأسماؤها وأيقوناتها في مكان واحد.
+@visibleForTesting
+List<QuickActionSpec> homeQuickActionSpecs(HomeQuickActions a) {
+  return <QuickActionSpec>[
+    QuickActionSpec('بيع جديد', Icons.point_of_sale, AppColors.success, a.onSell),
+    QuickActionSpec('فواتير', Icons.receipt_long, AppColors.info, a.onInvoices),
+    QuickActionSpec('عملاء', Icons.people_alt, AppColors.purple, a.onCustomers),
+    QuickActionSpec('تحصيل', Icons.payments, AppColors.warning, a.onCollections),
+    QuickActionSpec('العهدة', Icons.inventory_2, AppColors.primary, a.onCustody),
+    QuickActionSpec('مرتجعات', Icons.assignment_return, AppColors.danger, a.onReturns),
+    QuickActionSpec('الوردية', Icons.lock_clock, AppColors.warningStrong, a.onShifts),
+    QuickActionSpec('الزيارات', Icons.place, AppColors.purpleDark, a.onVisits),
+    QuickActionSpec('التقارير', Icons.bar_chart, AppColors.infoStrong, a.onReports),
+    QuickActionSpec('الأهداف', Icons.flag, AppColors.successDark, a.onTargets),
+    QuickActionSpec('الإعدادات', Icons.tune, AppColors.textSecondary, a.onSettings),
+    if (a.onAdminReps != null)
+      QuickActionSpec('المندوبين', Icons.admin_panel_settings, AppColors.grey, a.onAdminReps!),
+  ];
 }

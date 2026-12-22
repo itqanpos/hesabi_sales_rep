@@ -24,6 +24,19 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   String? _error;
 
+  /// اللوجو بيتعمله precache قبل أول فريم، عشان الدايرة البيضا ما تفضلش
+  /// فاضية لحظة التحميل على نت ضعيف.
+  bool _logoPrecached = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_logoPrecached) {
+      _logoPrecached = true;
+      precacheImage(const AssetImage('assets/images/logo.png'), context);
+    }
+  }
+
   @override
   void dispose() {
     _identifierCtrl.dispose();

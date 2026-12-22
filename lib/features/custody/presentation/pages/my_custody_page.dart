@@ -91,11 +91,12 @@ class _MyCustodyPageState extends ConsumerState<MyCustodyPage>
               message: 'حسابك ليس حساب مندوب نشط.',
             );
           }
-          if (!d.isProvisioned) {
+          if (!d.hasUsableCustody) {
             return _EmptyState(
               icon: Icons.inventory_2_outlined,
-              title: 'لا توجد عهدة مفعّلة',
-              message: 'لم تُفعَّل عهدتك. تواصل مع الإدارة.',
+              title: 'مفيش عهدة متسجلة ليك',
+              message: 'حسابك مش مربوط بمخزن عهدة، فمفيش بضاعة ولا نقدية عهدة '
+                  'تتقرا. كلّم الإدارة تفعّل عهدتك — مفيش تفعيل من التطبيق.',
               onRetry: () =>
                   ref.invalidate(ownCustodyDashboardProvider(widget.companyId)),
             );
@@ -110,7 +111,7 @@ class _MyCustodyPageState extends ConsumerState<MyCustodyPage>
                     MyProductsTab(
                       companyId: widget.companyId,
                       branchId: widget.branchId,
-                      hasCustodyWarehouse: d.warehouseId != null,
+                      hasCustodyWarehouse: d.hasUsableCustody,
                     ),
                     _CustodyTab(
                       dashboard: d,

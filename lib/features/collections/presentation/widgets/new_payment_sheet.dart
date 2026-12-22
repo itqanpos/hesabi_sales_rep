@@ -46,6 +46,10 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
   String _method = 'cash';
   bool _saving = false;
 
+  /// رسالة الخطأ بتتعرض **جوه الشيت**. الـSnackBar بيتحط تحت الشيت
+  /// (المودال بيغطيه)، فالمستخدم كان بيضغط «حفظ الدفعة» ومايشوفش حاجة.
+  String? _error;
+
   @override
   void initState() {
     super.initState();
@@ -125,17 +129,23 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
   Future<void> _save() async {
     final cust = _selectedCustomer;
     if (cust == null) {
-      _snack('اختر العميل أولاً', isError: true);
+      _fail('اختر العميل أولاً');
       return;
     }
-    final amount = double.tryParse(_amountCtrl.text.trim());
+    final amount = double.tryParse(_amountCtrl.text.replaceAll(',', '').trim());
     if (amount == null || amount <= 0) {
-      _snack('أدخل مبلغاً صحيحاً أكبر من صفر', isError: true);
+      _fail('أدخل مبلغاً صحيحاً أكبر من صفر');
+      return;
+    }
+    // رصيد بالسالب = العميل له فلوس، مش عليه. تحصيل «مبلغ أكبر من الرصيد»
+    // هنا كان بيرفض كل مبلغ من غير ما يقول السبب الحقيقي.
+    if (cust.balance <= 0.001) {
+      _fail('مفيش مديونية على ${cust.name} (${balanceLabel(cust.balance)}). '
+          'مفيش مبلغ يتحصّل.');
       return;
     }
     if (amount > cust.balance + 0.001) {
-      _snack('المبلغ أكبر من رصيد العميل (${_fmt(cust.balance)})',
-          isError: true);
+      _fail('المبلغ أكبر من المستحق على العميل (${_fmt(cust.balance)})');
       return;
     }
 
@@ -147,7 +157,10 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
       if (!mounted) return;
     }
 
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       final PaymentCreationResult result = await widget.repo.createPayment(
         companyId: widget.companyId,
@@ -169,6 +182,11 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
     }
   }
 
+  /// خطأ بيتعرض جوه الشيت — مش SnackBar تحت المودال.
+  void _fail(String msg) {
+    setState(() => _error = msg);
+  }
+
   void _snack(String msg, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -183,11 +201,13 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
+      // Material مش Container ملوّن: ListTile بيرسم خلفيته وripple على أقرب
+      // Material، ولما يكون فيه DecoratedBox ملوّن بينهم الـripple بيختفي
+      // (وفلاتر بترمي assertion في الديبج).
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        clipBehavior: Clip.antiAlias,
         child: SafeArea(
           top: false,
           child: Column(
@@ -317,7 +337,7 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                   subtitle:
                       c.phone != null ? Text(c.phone!) : null,
                   trailing: Text(
-                    _fmt(c.balance),
+                    balanceLabel(c.balance),
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       color: c.balance > 0 ? AppColors.danger : AppColors.success,
@@ -426,17 +446,19 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Text(
-                'الرصيد المستحق',
-                style: TextStyle(
+              Text(
+                c.balance > 0 ? 'الرصيد المستحق' : 'رصيد العميل',
+                style: const TextStyle(
                     fontSize: AppFontSize.s11, color: AppColors.textSecondary),
               ),
               Text(
-                _fmt(c.balance),
-                style: const TextStyle(
+                balanceLabel(c.balance),
+                style: TextStyle(
                     fontSize: AppFontSize.s15,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.danger),
+                    color: c.balance > 0
+                        ? AppColors.danger
+                        : AppColors.success),
               ),
             ],
           ),
@@ -567,7 +589,39 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
   Widget _footer() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      child: SizedBox(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (_error != null) ...<Widget>[
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.dangerSurface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.danger.withOpacity(0.35)),
+              ),
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.error_outline,
+                      size: 16, color: AppColors.danger),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(
+                        fontSize: AppFontSize.s12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.danger,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          SizedBox(
         width: double.infinity,
         height: 52,
         child: ElevatedButton(
@@ -596,6 +650,8 @@ class _NewPaymentSheetState extends State<NewPaymentSheet> {
                       fontSize: AppFontSize.s15, fontWeight: FontWeight.w800),
                 ),
         ),
+          ),
+        ],
       ),
     );
   }
@@ -629,3 +685,10 @@ String _fmt(double v) {
 String _fmtDate(DateTime d) =>
     DateFormat('yyyy/MM/dd', 'en').format(d);
 
+/// رصيد العميل بالكلام بدل الإشارة: الموجب «عليه»، والسالب «له».
+/// «-270.00» جنب رقم أحمر مش بتقول إن العميل له فلوس.
+String balanceLabel(double balance) {
+  if (balance > 0.005) return _fmt(balance);
+  if (balance < -0.005) return 'له ${_fmt(balance.abs())}';
+  return 'مسدد';
+}

@@ -101,6 +101,7 @@ class PushService implements PushRegistration {
   }
 
   /// Initialises Firebase once. Safe to call from every screen.
+  @override
   Future<bool> ensureInitialised() async {
     if (_initialised) return true;
     return _initialising ??= _initialise();
@@ -177,6 +178,7 @@ class PushService implements PushRegistration {
   }
 
   /// The permission as it already stands, without asking the user.
+  @override
   Future<PushPermission> currentPermission() async {
     if (!await ensureInitialised()) return PushPermission.notAsked;
 
@@ -224,6 +226,7 @@ class PushService implements PushRegistration {
   }
 
   /// The FCM token of this device.
+  @override
   Future<String?> token() async {
     if (!await ensureInitialised()) return null;
     try {
@@ -279,6 +282,7 @@ class PushService implements PushRegistration {
 
   /// Stores the token for the signed-in user so the server knows where to
   /// send. Returns false when the row could not be written.
+  @override
   Future<bool> registerToken(String token) async {
     final SupabaseClient? client = _client;
     if (client == null || token.isEmpty) return false;

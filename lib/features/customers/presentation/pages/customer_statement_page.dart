@@ -1,10 +1,13 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';          // ⬅️ السطر المضاف
 import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
-import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
+import 'package:hesabi_sales_rep/core/theme/app_theme.dart';
+import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
+import 'package:hesabi_sales_rep/core/ui/app_empty_view.dart';
 import '../../../../core/time/company_time.dart';
 
 import '../../../sales/data/invoice_settings_repository.dart';
@@ -186,18 +189,18 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
       textDirection: ui.TextDirection.rtl,
       child: Scaffold(
         backgroundColor: AppColors.bg,
-        appBar: AppBar(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          title: const Text('كشف حساب',
-              style: TextStyle(fontWeight: FontWeight.bold)),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.print),
-              onPressed: _loading || _entries.isEmpty ? null : _printStatement,
-              tooltip: 'طباعة كشف الحساب',
-            ),
-          ],
+        appBar: screenHeaderBar(
+          context,
+          title: 'كشف حساب',
+          flat: true,
+          onBell: () => context.push('/notifications',
+              extra: <String, dynamic>{'companyId': widget.companyId}),
+          // الطباعة إجراء أساسي في شاشة مالية — بتفضل ظاهرة مش مخبّية في ⋮.
+          trailing: IconButton(
+            icon: const Icon(Icons.print, color: AppColors.text),
+            onPressed: _loading || _entries.isEmpty ? null : _printStatement,
+            tooltip: 'طباعة كشف الحساب',
+          ),
         ),
         body: Column(
           children: [
@@ -241,8 +244,7 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
               const SizedBox(height: 12),
               Text(_error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
+                  style: AppType.body.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 12),
               ElevatedButton(
                   onPressed: _load, child: const Text('إعادة المحاولة')),
@@ -252,21 +254,10 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
       );
     }
     if (_entries.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.receipt_long_outlined,
-                  size: 56, color: AppColors.textSecondary),
-              SizedBox(height: 12),
-              Text('لا توجد حركات في هذه الفترة',
-                  style:
-                      TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.s15)),
-            ],
-          ),
-        ),
+      return const AppEmptyView(
+        icon: Icons.receipt_long,
+        title: 'مفيش حركات في الفترة دي',
+        message: 'جرّب فترة أوسع من الفلتر فوق.',
       );
     }
     return RefreshIndicator(
@@ -318,10 +309,7 @@ class _Header extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: AppFontSize.s20,
-                      fontWeight: FontWeight.w700),
+                  style: AppType.kpi.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -331,8 +319,7 @@ class _Header extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Text(phone!,
-                  style: const TextStyle(
-                      color: Colors.white70, fontSize: AppFontSize.s13)),
+                  style: AppType.body.copyWith(color: Colors.white70)),
             ),
           ],
           const SizedBox(height: 14),
@@ -352,16 +339,12 @@ class _Header extends StatelessWidget {
                       : hasCredit
                           ? 'رصيد دائن'
                           : 'مسدَّد',
-                  style: const TextStyle(
-                      color: Colors.white70, fontSize: AppFontSize.s12),
+                  style: AppType.label.copyWith(color: Colors.white70),
                 ),
                 const SizedBox(width: 10),
                 Text(
                   fmtMoney(balance.abs()),
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: AppFontSize.s18,
-                      fontWeight: FontWeight.w800),
+                  style: AppType.screen.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
                 ),
               ],
             ),
@@ -488,13 +471,10 @@ class _SumItem extends StatelessWidget {
       children: [
         Text(label,
             style:
-                const TextStyle(fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
+                AppType.metaS.copyWith(color: AppColors.textSecondary)),
         const SizedBox(height: 4),
         Text(value,
-            style: TextStyle(
-                fontSize: AppFontSize.s14,
-                fontWeight: FontWeight.w800,
-                color: color)),
+            style: AppType.body.copyWith(fontWeight: FontWeight.w800, color: color)),
       ],
     );
   }
@@ -541,14 +521,12 @@ class _EntryTile extends StatelessWidget {
                       entry.isSale
                           ? 'فاتورة #${entry.refNumber ?? '—'}'
                           : 'دفعة ${entry.methodLabel}',
-                      style: const TextStyle(
-                          fontSize: AppFontSize.s14, fontWeight: FontWeight.w700),
+                      style: AppType.body.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       fmtDateTime(entry.date),
-                      style: const TextStyle(
-                          fontSize: AppFontSize.s11, color: AppColors.textSecondary),
+                      style: AppType.metaS.copyWith(color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -558,10 +536,7 @@ class _EntryTile extends StatelessWidget {
                 entry.isSale
                     ? fmtMoney(entry.amount)
                     : '- ${fmtMoney(entry.amount)}',
-                style: TextStyle(
-                    fontSize: AppFontSize.s15,
-                    fontWeight: FontWeight.w800,
-                    color: entry.isSale ? AppColors.danger : AppColors.success),
+                style: AppType.card.copyWith(fontWeight: FontWeight.w800, color: entry.isSale ? AppColors.danger : AppColors.success),
               ),
             ],
           ),
@@ -597,8 +572,7 @@ class _EntryTile extends StatelessWidget {
               ),
               child: Text(
                 entry.notes!,
-                style: const TextStyle(
-                    fontSize: AppFontSize.s12, color: AppColors.textSecondary),
+                style: AppType.label.copyWith(color: AppColors.textSecondary),
               ),
             ),
           ],
@@ -631,15 +605,9 @@ class _MiniStat extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label,
-              style: TextStyle(
-                  fontSize: AppFontSize.s11,
-                  color: color,
-                  fontWeight: FontWeight.w600)),
+              style: AppType.metaS.copyWith(color: color, fontWeight: FontWeight.w600)),
           Text(value,
-              style: TextStyle(
-                  fontSize: AppFontSize.s12,
-                  color: color,
-                  fontWeight: FontWeight.w800)),
+              style: AppType.label.copyWith(color: color, fontWeight: FontWeight.w800)),
         ],
       ),
     );

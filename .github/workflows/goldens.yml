@@ -1,0 +1,52 @@
+# مقارنة الـgoldens على ٣٩٠ — بيبدأ كتنبيه مش بوابة.
+#
+# سبب وجوده: أغلب باجات المندوب عرض (السلة فوق القايمة، الشرايط بره الشاشة
+# على ٣٩٠)، والجولدنات هي اللي بتمسك النوع ده قبل ما المستخدم يشوفه.
+#
+# ليه continue-on-error: الـgoldens بتقارن على نفس صورة الـCI ونسخة Flutter
+# المثبّتة. لو طلعت failures كاذبة من اختلاف الخطوط، الوركفلو هيبان أحمر من
+# غير ما يمنع الدمج — وبعد ما تستقر نشيل continue-on-error.
+name: Golden tests (390)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: goldens-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  goldens:
+    name: Golden tests (390)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Compare goldens
+        # التوليد: flutter test --update-goldens <الملف>
+        run: |
+          flutter test --no-pub \
+            test/design_unification_visual_test.dart \
+            test/visits_visual_test.dart \
+            test/w6_design_visual_test.dart

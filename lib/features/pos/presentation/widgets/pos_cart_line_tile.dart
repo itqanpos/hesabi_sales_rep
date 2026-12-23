@@ -14,6 +14,10 @@ class PosCartLineTile extends StatefulWidget {
   final ValueChanged<double> onPriceChanged;
   final VoidCallback onRemove;
 
+  /// نسخة مضغوطة بسطر واحد لكل صنف. بتستعمل وانت بتكتب في البحث (الكيبورد
+  /// مفتوح والمساحة ضيقة)، وترجع للسطرين أول ما البحث يتفضّى.
+  final bool compact;
+
   /// مسحة باركود وقعت في خانة الكمية أو السعر. الكمية والسعر مش مكانها —
   /// الشاشة بتوجّهها لخانة البحث بدل ما تخرّب السطر (كمية 44 وإجمالي 1408
   /// من مسحة واحدة). الباراميتر بيوصّل الجزء الجديد من النص بس، عشان الشاشة
@@ -34,6 +38,7 @@ class PosCartLineTile extends StatefulWidget {
     required this.onQuantityChanged,
     required this.onPriceChanged,
     required this.onRemove,
+    this.compact = false,
     this.onBarcodeScanned,
     this.scannerMode,
     this.shouldFocus = false,
@@ -184,6 +189,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) return _buildCompact();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: const BoxDecoration(
@@ -285,39 +291,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                       ],
                       style: const TextStyle(
                           fontSize: AppFontSize.s13, fontWeight: FontWeight.w800),
-                      onChanged: (v) {
-                        // مسحة باركود وقعت هنا (أو مسحة شغالة على الشاشة): بنرجّع
-                        // الكمية زي ما كانت، والأرقام بتتنقل لخانة البحث.
-                        if (_guardBarcode(v, _qtyCtrl, _fmtQty(widget.line.quantity))) {
-                          return;
-                        }
-
-                        // فاضي أو مش رقم: بنسيب الخانة زي ما هي لحد ما يكتب،
-                        // وبنسيب كمية السلة زي ما هي (مش صفر).
-                        final double? n = double.tryParse(v);
-                        if (n == null) return;
-
-                        // صفر أو سالب مش مسحة صامتة: بنرجّع الرقم زي ما كان وبنطلب
-                        // نفس تأكيد الحذف بتاع زر X. (قبل كده «-5» كانت بتمسح السطر
-                        // وتسيب الرقم على 1 من غير ما حد يسأل.)
-                        if (n <= 0) {
-                          final String current = _fmtQty(widget.line.quantity);
-                          _qtyCtrl.text = current;
-                          _qtyCtrl.selection =
-                              TextSelection.collapsed(offset: current.length);
-                          widget.onRemove();
-                          return;
-                        }
-
-                        // اللي بيرجع هو الكمية الفعلية بعد القص على المتاح.
-                        final double applied = widget.onQuantityChanged(n);
-                        final String text = _fmtQty(applied);
-                        if (text != v) {
-                          _qtyCtrl.text = text;
-                          _qtyCtrl.selection =
-                              TextSelection.collapsed(offset: text.length);
-                        }
-                      },
+                      onChanged: _onQtyChanged,
                       decoration: _inputDec(),
                     ),
                   ),
@@ -390,6 +364,117 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
         ],
       ),
     );
+  }
+
+
+  /// حقل كمية صغير للنسخة المضغوطة (نفس الكنترولر ونفس السلوك).
+  Widget _compactQtyField() {
+    return SizedBox(
+      width: 40,
+      height: 26,
+      child: TextField(
+        controller: _qtyCtrl,
+        focusNode: _qtyFocusNode,
+        textAlign: TextAlign.center,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          _LeadingMinusFormatter(),
+          FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d{0,2}')),
+        ],
+        style: const TextStyle(
+            fontSize: AppFontSize.s13, fontWeight: FontWeight.w800),
+        onChanged: _onQtyChanged,
+        decoration: _inputDec(),
+      ),
+    );
+  }
+
+  /// سطر واحد مضغوط: الاسم والوحدة (يمين)، الكمية، الإجمالي، الحذف.
+  /// الارتفاع ~٣٤ بدل ~٧٨، فالسلة بتعرض ٣ أصناف في نفس المساحة اللي كان
+  /// سطر واحد بيتقصّ فيها.
+  Widget _buildCompact() {
+    final String title = widget.line.unitName.isEmpty
+        ? widget.line.productName
+        : '${widget.line.productName} · ${widget.line.unitName}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: AppColors.border, width: 0.5),
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 6),
+          _compactQtyField(),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 58,
+            child: Text(
+              '${widget.line.lineTotal.toStringAsFixed(2)} ج.م',
+              textAlign: TextAlign.left,
+              maxLines: 1,
+              style: const TextStyle(
+                  fontSize: AppFontSize.s125,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary),
+            ),
+          ),
+          InkWell(
+            onTap: widget.onRemove,
+            borderRadius: BorderRadius.circular(4),
+            child: const Padding(
+              padding: EdgeInsets.all(2),
+              child: Icon(Icons.close,
+                  size: 14, color: AppColors.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _onQtyChanged(String v) {
+    // مسحة باركود وقعت هنا (أو مسحة شغالة على الشاشة): بنرجّع
+    // الكمية زي ما كانت، والأرقام بتتنقل لخانة البحث.
+    if (_guardBarcode(v, _qtyCtrl, _fmtQty(widget.line.quantity))) {
+      return;
+    }
+
+    // فاضي أو مش رقم: بنسيب الخانة زي ما هي لحد ما يكتب،
+    // وبنسيب كمية السلة زي ما هي (مش صفر).
+    final double? n = double.tryParse(v);
+    if (n == null) return;
+
+    // صفر أو سالب مش مسحة صامتة: بنرجّع الرقم زي ما كان وبنطلب
+    // نفس تأكيد الحذف بتاع زر X. (قبل كده «-5» كانت بتمسح السطر
+    // وتسيب الرقم على 1 من غير ما حد يسأل.)
+    if (n <= 0) {
+      final String current = _fmtQty(widget.line.quantity);
+      _qtyCtrl.text = current;
+      _qtyCtrl.selection =
+          TextSelection.collapsed(offset: current.length);
+      widget.onRemove();
+      return;
+    }
+
+    // اللي بيرجع هو الكمية الفعلية بعد القص على المتاح.
+    final double applied = widget.onQuantityChanged(n);
+    final String text = _fmtQty(applied);
+    if (text != v) {
+      _qtyCtrl.text = text;
+      _qtyCtrl.selection =
+          TextSelection.collapsed(offset: text.length);
+    }
   }
 
   static String _fmtQty(double v) {

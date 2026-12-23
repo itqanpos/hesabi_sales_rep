@@ -19,6 +19,9 @@ class PosCartList extends StatefulWidget {
   /// مسحة شغالة على الشاشة دلوقتي — كل خانة بترفض الإدخال لحد ما تخلص.
   final ValueListenable<bool>? scannerMode;
 
+  /// نسخة مضغوطة بسطر واحد لكل صنف (وانت بتكتب في البحث).
+  final bool compact;
+
   /// مفتاح السطر الذي يجب التركيز عليه (`productId::unitId`)
   final String? focusLineKey;
   final VoidCallback? onFocusConsumed;
@@ -31,6 +34,7 @@ class PosCartList extends StatefulWidget {
     required this.onRemove,
     this.onBarcodeScanned,
     this.scannerMode,
+    this.compact = false,
     this.focusLineKey,
     this.onFocusConsumed,
   });
@@ -99,6 +103,7 @@ class _PosCartListState extends State<PosCartList> {
         return PosCartLineTile(
           key: ValueKey(line.key),
           line: line,
+          compact: widget.compact,
           shouldFocus: widget.focusLineKey == line.key,
           onFocusConsumed: widget.onFocusConsumed,
           onQuantityChanged: (q) => widget.onQuantityChanged(i, q),

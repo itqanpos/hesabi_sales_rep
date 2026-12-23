@@ -11,6 +11,9 @@ class PosActionsSheet extends StatelessWidget {
   final VoidCallback onRestore;
   final VoidCallback onReturns;
 
+  /// «الوردية والخزنة»: الشريط اللازق اتشال من شاشة البيع واتنقل هنا.
+  final VoidCallback? onShift;
+
   const PosActionsSheet({
     super.key,
     required this.hasCart,
@@ -18,6 +21,7 @@ class PosActionsSheet extends StatelessWidget {
     required this.onHold,
     required this.onRestore,
     required this.onReturns,
+    this.onShift,
   });
 
   static Future<void> show(
@@ -27,6 +31,7 @@ class PosActionsSheet extends StatelessWidget {
     required VoidCallback onHold,
     required VoidCallback onRestore,
     required VoidCallback onReturns,
+    VoidCallback? onShift,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -37,6 +42,7 @@ class PosActionsSheet extends StatelessWidget {
         onHold: onHold,
         onRestore: onRestore,
         onReturns: onReturns,
+        onShift: onShift,
       ),
     );
   }
@@ -76,6 +82,17 @@ class PosActionsSheet extends StatelessWidget {
             },
           ),
           const Divider(height: 1),
+          if (onShift != null)
+            _tile(
+              icon: Icons.account_balance_wallet_outlined,
+              title: 'الوردية والخزنة',
+              subtitle: 'فتح وردية · إغلاق · حركة الخزنة',
+              enabled: true,
+              onTap: () {
+                Navigator.pop(context);
+                onShift!();
+              },
+            ),
           _tile(
             icon: Icons.assignment_return_outlined,
             title: 'إنشاء فاتورة مرتجع',

@@ -168,24 +168,25 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
   /// القاعدة (2026-12-21): السعر يتعدّل، بس في حدود الصنف — ممنوع تحت أقل
   /// سعر أو فوق أعلى سعر. نفس قاعدة الكاشير في حسابي.
   String? _priceIssue(double price) {
-    final double? min = widget.line.minPrice;
-    final double? max = widget.line.maxPrice;
+    final PosCartLine line = widget.line;
     if (price <= 0) {
-      return min != null && max != null
-          ? 'السعر لازم يكون بين ${_fmtPrice(min)} و ${_fmtPrice(max)}'
+      return line.priceRangeMessage.isNotEmpty
+          ? line.priceRangeMessage
           : 'السعر لازم يكون أكبر من صفر';
     }
-    if (min != null && price < min) {
-      return 'السعر لازم يكون بين ${_fmtPrice(min)} و ${max != null ? _fmtPrice(max) : '—'}';
+    // نفس قاعدة حسابي: الأرضية = max(حد الصنف الأدنى, min(الكتالوج, التكلفة)).
+    if (line.priceFloor > 0 && price < line.priceFloor) {
+      return line.priceRangeMessage.isNotEmpty
+          ? line.priceRangeMessage
+          : 'السعر أقل من الحد المسموح';
     }
-    if (max != null && price > max) {
-      return 'السعر لازم يكون بين ${min != null ? _fmtPrice(min) : '—'} و ${_fmtPrice(max)}';
+    if (line.maxPrice != null && price > line.maxPrice!) {
+      return line.priceRangeMessage.isNotEmpty
+          ? line.priceRangeMessage
+          : 'السعر أعلى من الحد المسموح';
     }
     return null;
   }
-
-  static String _fmtPrice(double v) =>
-      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
   @override
   Widget build(BuildContext context) {
@@ -313,6 +314,8 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                     height: 30,
                     child: TextField(
                       controller: _priceCtrl,
+                      // زي حسابي: صنف ملوش نطاق سعر، خانة السعر بتتقفل.
+                      readOnly: !widget.line.hasPriceRange,
                       textAlign: TextAlign.center,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
@@ -389,55 +392,114 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
     );
   }
 
-  /// سطر واحد مضغوط: الاسم والوحدة (يمين)، الكمية، الإجمالي، الحذف.
-  /// الارتفاع ~٣٤ بدل ~٧٨، فالسلة بتعرض ٣ أصناف في نفس المساحة اللي كان
-  /// سطر واحد بيتقصّ فيها.
+  /// حقل سعر صغير للنسخة المضغوطة (نفس الكنترولر ونفس الفحص).
+  Widget _compactPriceField() {
+    return SizedBox(
+      width: 56,
+      height: 26,
+      child: TextField(
+        controller: _priceCtrl,
+        readOnly: !widget.line.hasPriceRange,
+        textAlign: TextAlign.center,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+        ],
+        style: const TextStyle(
+            fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
+        onChanged: (v) {
+          if (_guardBarcode(
+            v,
+            _priceCtrl,
+            widget.line.unitPrice.toStringAsFixed(2),
+          )) {
+            return;
+          }
+          final n = double.tryParse(v) ?? 0;
+          final String? issue = _priceIssue(n);
+          if (issue != null) {
+            setState(() => _priceError = issue);
+            _priceCtrl.text = widget.line.unitPrice.toStringAsFixed(2);
+            _priceCtrl.selection =
+                TextSelection.collapsed(offset: _priceCtrl.text.length);
+            return;
+          }
+          if (_priceError != null) setState(() => _priceError = null);
+          if (n > 0) widget.onPriceChanged(n);
+        },
+        decoration: _inputDec(),
+      ),
+    );
+  }
+
+  /// سطرين مضغوطين وانت بتكتب: الاسم كامل فوق، وتحته الكمية والسعر
+  /// والإجمالي والحذف — كل اللي في السطر العادي، بس أقصر.
   Widget _buildCompact() {
     final String title = widget.line.unitName.isEmpty
         ? widget.line.productName
         : '${widget.line.productName} · ${widget.line.unitName}';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: const BoxDecoration(
         border: Border(
           bottom: BorderSide(color: AppColors.border, width: 0.5),
         ),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
-            ),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
+                ),
+              ),
+              InkWell(
+                onTap: widget.onRemove,
+                borderRadius: BorderRadius.circular(4),
+                child: const Padding(
+                  padding: EdgeInsets.all(2),
+                  child: Icon(Icons.close,
+                      size: 14, color: AppColors.textSecondary),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 6),
-          _compactQtyField(),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 58,
-            child: Text(
-              '${widget.line.lineTotal.toStringAsFixed(2)} ج.م',
-              textAlign: TextAlign.left,
-              maxLines: 1,
-              style: const TextStyle(
-                  fontSize: AppFontSize.s125,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary),
-            ),
+          const SizedBox(height: 3),
+          Row(
+            children: <Widget>[
+              _compactQtyField(),
+              const SizedBox(width: 6),
+              _compactPriceField(),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${widget.line.lineTotal.toStringAsFixed(2)} ج.م',
+                  textAlign: TextAlign.left,
+                  maxLines: 1,
+                  style: const TextStyle(
+                      fontSize: AppFontSize.s125,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary),
+                ),
+              ),
+            ],
           ),
-          InkWell(
-            onTap: widget.onRemove,
-            borderRadius: BorderRadius.circular(4),
-            child: const Padding(
-              padding: EdgeInsets.all(2),
-              child: Icon(Icons.close,
-                  size: 14, color: AppColors.textSecondary),
+          if (_priceError != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
+              child: Text(
+                _priceError!,
+                style: const TextStyle(
+                    fontSize: AppFontSize.s10, color: AppColors.danger),
+              ),
             ),
-          ),
         ],
       ),
     );

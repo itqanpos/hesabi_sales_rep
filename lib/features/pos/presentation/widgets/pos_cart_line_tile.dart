@@ -176,157 +176,189 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          // سطر ١: اسم الصنف والوحدة (يمين)، والإجمالي وزر الحذف (شمال).
+          // الاسم كان بيقعد في عمود ضيّق على 390 فالصف كله كان يتداخل.
           Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // اسم المنتج
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  widget.line.productName,
-                  style: const TextStyle(
-                      fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              // اسم المنتج
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.line.productName,
+                      style: const TextStyle(
+                          fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      widget.line.unitName,
+                      style: const TextStyle(
+                          fontSize: AppFontSize.s10, color: AppColors.textSecondary),
+                    ),
+                  ],
                 ),
-                Text(
-                  widget.line.unitName,
+              ),
+              const SizedBox(width: 8),
+              // الإجمالي
+              SizedBox(
+                width: 66,
+                child: Text(
+                  '${widget.line.lineTotal.toStringAsFixed(2)} ج.م',
+                  textAlign: TextAlign.left,
                   style: const TextStyle(
-                      fontSize: AppFontSize.s10, color: AppColors.textSecondary),
+                      fontSize: AppFontSize.s125,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 2),
+              // زر الحذف
+              InkWell(
+                onTap: widget.onRemove,
+                borderRadius: BorderRadius.circular(4),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  child: const Icon(Icons.close,
+                      size: 16, color: AppColors.textSecondary),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 4),
+          const SizedBox(height: 6),
 
-          // حقل الكمية
-          SizedBox(
-            width: 46,
-            height: 30,
-            child: TextField(
-              controller: _qtyCtrl,
-              focusNode: _qtyFocusNode,
-              textAlign: TextAlign.center,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                // لو الخانة فيها رقم والكاشير كتب «−» في الآخر، «1-» كانت
-                // بتترمي فتصبح «15». الفورماتور بيحوّل «1-» لـ«-» (بداية
-                // جديدة)، فالنص اللي بعدها يبقى «-5» ويتقصّ على 1.
-                _LeadingMinusFormatter(),
-                FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d{0,2}')),
-              ],
-              style: const TextStyle(
-                  fontSize: AppFontSize.s13, fontWeight: FontWeight.w800),
-              onChanged: (v) {
-                // مسحة باركود وقعت هنا (أو مسحة شغالة على الشاشة): بنرجّع
-                // الكمية زي ما كانت، والأرقام بتتنقل لخانة البحث.
-                if (_guardBarcode(v, _qtyCtrl, _fmtQty(widget.line.quantity))) {
-                  return;
-                }
+          // سطر ٢: الكمية والسعر. Wrap مش Row: لو العرض ضيّق (390 مع خط
+          // كبير) بيهبطوا سطر تحت بعض بدل ما يتداخلوا.
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Text(
+                    'الكمية',
+                    style: TextStyle(
+                        fontSize: AppFontSize.s10,
+                        color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(width: 4),
+                  // حقل الكمية
+                  SizedBox(
+                    width: 46,
+                    height: 30,
+                    child: TextField(
+                      controller: _qtyCtrl,
+                      focusNode: _qtyFocusNode,
+                      textAlign: TextAlign.center,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [
+                        // لو الخانة فيها رقم والكاشير كتب «−» في الآخر، «1-» كانت
+                        // بتترمي فتصبح «15». الفورماتور بيحوّل «1-» لـ«-» (بداية
+                        // جديدة)، فالنص اللي بعدها يبقى «-5» ويتقصّ على 1.
+                        _LeadingMinusFormatter(),
+                        FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d{0,2}')),
+                      ],
+                      style: const TextStyle(
+                          fontSize: AppFontSize.s13, fontWeight: FontWeight.w800),
+                      onChanged: (v) {
+                        // مسحة باركود وقعت هنا (أو مسحة شغالة على الشاشة): بنرجّع
+                        // الكمية زي ما كانت، والأرقام بتتنقل لخانة البحث.
+                        if (_guardBarcode(v, _qtyCtrl, _fmtQty(widget.line.quantity))) {
+                          return;
+                        }
 
-                // فاضي أو مش رقم: بنسيب الخانة زي ما هي لحد ما يكتب،
-                // وبنسيب كمية السلة زي ما هي (مش صفر).
-                final double? n = double.tryParse(v);
-                if (n == null) return;
+                        // فاضي أو مش رقم: بنسيب الخانة زي ما هي لحد ما يكتب،
+                        // وبنسيب كمية السلة زي ما هي (مش صفر).
+                        final double? n = double.tryParse(v);
+                        if (n == null) return;
 
-                // صفر أو سالب مش مسحة صامتة: بنرجّع الرقم زي ما كان وبنطلب
-                // نفس تأكيد الحذف بتاع زر X. (قبل كده «-5» كانت بتمسح السطر
-                // وتسيب الرقم على 1 من غير ما حد يسأل.)
-                if (n <= 0) {
-                  final String current = _fmtQty(widget.line.quantity);
-                  _qtyCtrl.text = current;
-                  _qtyCtrl.selection =
-                      TextSelection.collapsed(offset: current.length);
-                  widget.onRemove();
-                  return;
-                }
+                        // صفر أو سالب مش مسحة صامتة: بنرجّع الرقم زي ما كان وبنطلب
+                        // نفس تأكيد الحذف بتاع زر X. (قبل كده «-5» كانت بتمسح السطر
+                        // وتسيب الرقم على 1 من غير ما حد يسأل.)
+                        if (n <= 0) {
+                          final String current = _fmtQty(widget.line.quantity);
+                          _qtyCtrl.text = current;
+                          _qtyCtrl.selection =
+                              TextSelection.collapsed(offset: current.length);
+                          widget.onRemove();
+                          return;
+                        }
 
-                // اللي بيرجع هو الكمية الفعلية بعد القص على المتاح.
-                final double applied = widget.onQuantityChanged(n);
-                final String text = _fmtQty(applied);
-                if (text != v) {
-                  _qtyCtrl.text = text;
-                  _qtyCtrl.selection =
-                      TextSelection.collapsed(offset: text.length);
-                }
-              },
-              decoration: _inputDec(),
-            ),
+                        // اللي بيرجع هو الكمية الفعلية بعد القص على المتاح.
+                        final double applied = widget.onQuantityChanged(n);
+                        final String text = _fmtQty(applied);
+                        if (text != v) {
+                          _qtyCtrl.text = text;
+                          _qtyCtrl.selection =
+                              TextSelection.collapsed(offset: text.length);
+                        }
+                      },
+                      decoration: _inputDec(),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Text(
+                    'السعر',
+                    style: TextStyle(
+                        fontSize: AppFontSize.s10,
+                        color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(width: 4),
+                  // حقل السعر
+                  SizedBox(
+                    width: 64,
+                    height: 30,
+                    child: TextField(
+                      controller: _priceCtrl,
+                      textAlign: TextAlign.center,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                      ],
+                      style: const TextStyle(
+                          fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
+                      onChanged: (v) {
+                        // نفس الحكاية: مسحة باركود في خانة السعر بتروح للبحث.
+                        if (_guardBarcode(
+                          v,
+                          _priceCtrl,
+                          widget.line.unitPrice.toStringAsFixed(2),
+                        )) {
+                          return;
+                        }
+                        final n = double.tryParse(v) ?? 0;
+                        final String? issue = _priceIssue(n);
+                        if (issue != null) {
+                          // سعر برة حدود الصنف: مش بنطبّقه، وبنرجّع الخانة لآخر سعر
+                          // مقبول مع رسالة فيها الحدود.
+                          setState(() => _priceError = issue);
+                          _priceCtrl.text = widget.line.unitPrice.toStringAsFixed(2);
+                          _priceCtrl.selection = TextSelection.collapsed(
+                              offset: _priceCtrl.text.length);
+                          return;
+                        }
+                        if (_priceError != null) setState(() => _priceError = null);
+                        if (n > 0) widget.onPriceChanged(n);
+                      },
+                      decoration: _inputDec(),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(width: 4),
 
-          // حقل السعر
-          SizedBox(
-            width: 64,
-            height: 30,
-            child: TextField(
-              controller: _priceCtrl,
-              textAlign: TextAlign.center,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-              ],
-              style: const TextStyle(
-                  fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
-              onChanged: (v) {
-                // نفس الحكاية: مسحة باركود في خانة السعر بتروح للبحث.
-                if (_guardBarcode(
-                  v,
-                  _priceCtrl,
-                  widget.line.unitPrice.toStringAsFixed(2),
-                )) {
-                  return;
-                }
-                final n = double.tryParse(v) ?? 0;
-                final String? issue = _priceIssue(n);
-                if (issue != null) {
-                  // سعر برة حدود الصنف: مش بنطبّقه، وبنرجّع الخانة لآخر سعر
-                  // مقبول مع رسالة فيها الحدود.
-                  setState(() => _priceError = issue);
-                  _priceCtrl.text = widget.line.unitPrice.toStringAsFixed(2);
-                  _priceCtrl.selection = TextSelection.collapsed(
-                      offset: _priceCtrl.text.length);
-                  return;
-                }
-                if (_priceError != null) setState(() => _priceError = null);
-                if (n > 0) widget.onPriceChanged(n);
-              },
-              decoration: _inputDec(),
-            ),
-          ),
-          const SizedBox(width: 6),
-
-          // الإجمالي
-          SizedBox(
-            width: 66,
-            child: Text(
-              '${widget.line.lineTotal.toStringAsFixed(2)} ج.م',
-              textAlign: TextAlign.left,
-              style: const TextStyle(
-                  fontSize: AppFontSize.s125,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary),
-            ),
-          ),
-          const SizedBox(width: 2),
-
-          // زر الحذف
-          InkWell(
-            onTap: widget.onRemove,
-            borderRadius: BorderRadius.circular(4),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              child: const Icon(Icons.close,
-                  size: 16, color: AppColors.textSecondary),
-            ),
-          ),
-        ],
-          ),
           if (_priceError != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),

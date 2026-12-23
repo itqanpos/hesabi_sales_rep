@@ -128,6 +128,11 @@ class _PosPageState extends State<PosPage> {
   /// When the products on screen were last read from the server. Set only
   /// when the copy is the device's, so the banner can date it.
   DateTime? _dataSavedAt;
+
+  /// الكتالوج اللي على الشاشة جاي من نسخة الجهاز بعد فشل شبكة (مش من
+  /// السيرفر). مهم عشان الشاشة تفرّق بين «عهدتك فاضية فعلاً» و«لسه ما
+  /// عرفناش» — الاتنين فيهم صفر صفوف، بس التانية مش حقيقة.
+  bool _catalogueFromDevice = false;
   String _searchQuery = '';
 
   /// مصدر الكتالوج اللي على الشاشة: 'custody' (عهدة المندوب) أو 'branch'
@@ -167,6 +172,7 @@ class _PosPageState extends State<PosPage> {
   // Cache
   static DateTime? _lastLoad;
   static List<PosProduct>? _cachedProducts;
+  static bool _cachedFromDevice = false;
   static List<PosCustomer>? _cachedCustomers;
   static String? _cachedSource;
   static bool? _cachedHasCustody;
@@ -261,6 +267,7 @@ class _PosPageState extends State<PosPage> {
         _customers = _cachedCustomers!;
         _catalogueSource = _cachedSource;
         _hasCustody = _cachedHasCustody;
+        _catalogueFromDevice = _cachedFromDevice;
         _loading = false;
       });
       return;
@@ -320,6 +327,7 @@ class _PosPageState extends State<PosPage> {
 
       _cachedProducts = products.data;
       _cachedCustomers = customers.data;
+      _cachedFromDevice = products.fromCache;
       _lastLoad = DateTime.now();
 
       if (!mounted) return;
@@ -343,6 +351,7 @@ class _PosPageState extends State<PosPage> {
         _dataSavedAt = products.fromCache ? products.savedAt : null;
         _catalogueSource = source;
         _hasCustody = hasCustody;
+        _catalogueFromDevice = products.fromCache;
         _loading = false;
       });
       _preselectVisitCustomer();
@@ -1308,7 +1317,17 @@ class _PosPageState extends State<PosPage> {
     if (_loading) {
       return const Scaffold(
         body: Center(
-            child: CircularProgressIndicator(color: AppColors.primary)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              CircularProgressIndicator(color: AppColors.primary),
+              SizedBox(height: 12),
+              // الشاشة كانت بتفضل فاضية من غير كلمة، والمندوب ما بيفرقش
+              // بين «لسه بيحمّل» و«عهدتي فاضية».
+              Text('جاري تحميل الأصناف…'),
+            ],
+          ),
+        ),
       );
     }
     if (_error != null) {
@@ -1339,7 +1358,9 @@ class _PosPageState extends State<PosPage> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      resizeToAvoidBottomInset: false,
+      // الكيبورد بيصغّر الجسم بدل ما يغطيه: البلوك السفلي (الصافي وزرار
+      // الدفع) والكمية والسلة لازم يفضلوا ظاهرين والمندوب بيكتب.
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -1414,8 +1435,9 @@ class _PosPageState extends State<PosPage> {
               // آخر الشاشة والكيبورد بيغطيه (نفس سلوك حسابي) — بدل ما البلوك
               // يتزنق فوق الكيبورد ويتزاحم مع السلة.
               child: Padding(
-                padding: EdgeInsets.only(
-                    bottom: MediaQuery.viewInsetsOf(context).bottom),
+                // الجسم بقى بيتصغّر مع الكيبورد، فالحشو هنا مش محتاج
+                // يعدّ الكيبورد تاني (كان بيعدّه مرتين فيقصّ السلة).
+                padding: EdgeInsets.zero,
                 child: Stack(
                 children: [
                   ValueListenableBuilder<PosCartState>(
@@ -1524,6 +1546,11 @@ class _PosPageState extends State<PosPage> {
   String? get _catalogueNoticeText {
     if (_allProducts.isNotEmpty) return null;
     if (_searchQuery.trim().isNotEmpty) return null;
+    // مفيش صفوف والنسخة اللي على الشاشة من الجهاز بعد فشل شبكة: الحالة مش
+    // «عهدتك فاضية»، دي «لسه ما عرفناش». ما نكدبش على المندوب.
+    if (_catalogueFromDevice) {
+      return 'مش قادرين نحمّل الأصناف دلوقتي — اتأكد من النت وجرّب تاني.';
+    }
     if (_isCustodyCatalogue) return 'عهدتك فاضية — كلّم الإدارة.';
     if (_effectiveSource == 'branch') {
       return 'مفيش أصناف متاحة في مخزن الفرع. كلّم الإدارة.';
@@ -1534,7 +1561,8 @@ class _PosPageState extends State<PosPage> {
   /// الرسالة دي بتحمل تحذير لما المشكلة في الكتالوج نفسه (عهدة فاضية أو مخزن
   /// فاضي)، ومجرد معلومة لما تكون مشكلة تحميل.
   bool get _catalogueNoticeIsWarning =>
-      _isCustodyCatalogue || _effectiveSource == 'branch';
+      !_catalogueFromDevice &&
+      (_isCustodyCatalogue || _effectiveSource == 'branch');
 
   Widget _catalogueNotice(String text) =>
       CatalogueNoticeCard(text: text, isWarning: _catalogueNoticeIsWarning);

@@ -49,7 +49,7 @@ class _HesabiSalesRepAppState extends State<HesabiSalesRepApp> {
     await BalancePaymentQueue.instance.flush();
     // الماستر داتا اللي البيع محتاجها: بتتحضّر عند الفتح والرجوع للتطبيق،
     // وبتتحدّث بس لو النسخة المحفوظة بقت قديمة.
-    unawaited(MasterDataWarmup.runForLastSession());
+    unawaited(MasterDataWarmup.runForLastSessionWhenSignedIn());
   }
 
   @override

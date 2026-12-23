@@ -392,7 +392,7 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
               _loc.hasAddress
                   ? _loc.address!
                   : (_loc.hasCoordinates
-                      ? 'الموقع متسجّل على الخريطة — العنوان مش مكتوب'
+                      ? 'الموقع متسجّل — العنوان مش مكتوب'
                       : 'العنوان مش مسجّل'),
               style: TextStyle(
                 fontSize: AppFontSize.s14,

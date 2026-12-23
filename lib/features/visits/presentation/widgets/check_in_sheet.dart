@@ -84,10 +84,63 @@ class _CheckInSheetState extends State<CheckInSheet> {
       });
     } catch (e) {
       if (!mounted) return;
+      final String message = e is String ? e : 'الموقع مش متاح دلوقتي';
       setState(() {
-        _locationError = e is String ? e : 'الموقع مش متاح دلوقتي';
+        _locationError = message;
         _locating = false;
       });
+      await _explainLocationFailure(message);
+    }
+  }
+
+  /// الزرار «حدد موقعي» كان ميت: لما الإذن مرفوض، الخطأ بيتحط في نفس النص
+  /// اللي الشيت بيقوله أصلًا، فالمستخدم بيدوس ومفيش أي رد فعل. هنا بنفرّق
+  /// بين حالتين — إذن مرفوض (نفتح إعدادات التطبيق) وفشل تاني (رسالة).
+  Future<void> _explainLocationFailure(String message) async {
+    bool permissionBlocked = false;
+    try {
+      final LocationPermission perm = await Geolocator.checkPermission();
+      permissionBlocked = perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever;
+    } catch (_) {
+      // مفيش وصول لخدمة الموقع أصلًا — بنكمل بالرسالة العادية.
+    }
+    if (!mounted) return;
+
+    if (!permissionBlocked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      return;
+    }
+
+    final bool? openSettings = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('إذن الموقع مقفول'),
+        content: const Text(
+          'الزيارة بتتسجل من غير موقع لحد ما تسمح للتطبيق بقراءة الموقع. '
+          'افتح إعدادات التطبيق وفعّل «الموقع»، وبعدها اضغط «حدد موقعي» تاني.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('لاحقًا'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('فتح الإعدادات'),
+          ),
+        ],
+      ),
+    );
+
+    if (openSettings ?? false) {
+      try {
+        await Geolocator.openAppSettings();
+      } catch (_) {
+        // الجهاز رفض فتح الإعدادات — الرسالة اللي فوق كفاية.
+      }
     }
   }
 

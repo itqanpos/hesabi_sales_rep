@@ -80,6 +80,12 @@ ProductSearchIndex _indexFor(List<PosProduct> all) {
 /// الترتيب: الاسم من أوله ← أي كلمة من أولها ← الاسم في أي مكان ← الهيكل
 /// (بسكوت/بسكويت) ← كود/باركود تام.
 List<PosProduct> visibleProducts(String query, List<PosProduct> all) {
+  // الاستعلام الفاضي — أو اللي فيه علامات اتجاه بس — بيرجّع قايمة فاضية، مش
+  // الكتالوج: قرار محمد إن الشاشة تفتح فاضية. الحارس هنا مش جوه `search`
+  // عشان أي مستدعي جديد للفلتر الخام مايرجّعش سلوك PR #99 بالغلط.
+  if (normalizeArabicForSearch(query).isEmpty) {
+    return const <PosProduct>[];
+  }
   return _indexFor(all).search(query);
 }
 

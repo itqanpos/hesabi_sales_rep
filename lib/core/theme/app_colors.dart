@@ -132,4 +132,28 @@ abstract final class AppColors {
   static const Color purpleBorder = Color(0xFFC9B3D8);
 
   static const Color purpleSurface = Color(0xFFFBF7FD);
+
+  // ── شيت الدفع (اعتماد محمد، ٢٣ ديسمبر) ─────────────────────────────────
+  //
+  // الشيت أبيض، والتركواز محصور في مربع الإجماليات. باقي العناصر (صف العميل،
+  // طريقة الدفع، خانة المبلغ، «إضافة طريقة دفع») رمادي محايد بحد رفيع.
+  static const Color payTotalsStart = Color(0xFF11A597);
+
+  static const Color payTotalsEnd = Color(0xFF0B7A71);
+
+  /// شريط «المطلوب» جوه المربع — أفتح من الجراديانت اللي تحته.
+  static const Color payTotalsBar = Color(0xFF36A59B);
+
+  /// نص التسميات فوق الجراديانت (أبيض مائل).
+  static const Color payOnGradientLabel = Color(0xE6FFFFFF);
+
+  /// رقم «المتبقي» جوه المربع.
+  static const Color payRemaining = Color(0xFFEFC15F);
+
+  static const Color payFieldFill = Color(0xFFF4F6F8);
+
+  static const Color payFieldBorder = Color(0xFFE2E6EA);
+
+  /// زر «إتمام البيع» — غامق محايد بدل التركواز.
+  static const Color payAction = Color(0xFF1A1E2B);
 }

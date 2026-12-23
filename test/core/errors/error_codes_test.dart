@@ -47,7 +47,7 @@ void main() {
   });
 
   test('نص تقني طويل ما بيتسرّبش', () {
-    final String sql = 'select=* from public.sales where x=1 and this is a very long '
+    const String sql = 'select=* from public.sales where x=1 and this is a very long '
         'technical message that should never reach the cashier screen at all';
     expect(userMessage(_err(sql)), isNot(contains('select=')));
   });

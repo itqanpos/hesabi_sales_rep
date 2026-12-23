@@ -35,6 +35,7 @@ class ScreenHeader extends StatelessWidget {
     this.gradient = const <Color>[AppColors.primary, AppColors.primaryDark],
     this.flat = false,
     this.onBell,
+    this.trailing,
   });
 
   final String title;
@@ -51,6 +52,10 @@ class ScreenHeader extends StatelessWidget {
 
   /// زر الجرس في الهيدر المسطّح. لو null الزر مش بيظهر.
   final VoidCallback? onBell;
+
+  /// إجراء إضافي بيظهر على يمين ⋮ (زي «طباعة» في كشف الحساب). الشاشات
+  /// العادية مش بتستخدمه — القاعدة إن الهيدر رجوع + عنوان + جرس + ⋮.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +105,7 @@ class ScreenHeader extends StatelessWidget {
                 ),
               ),
               if (badge != null) badge!,
+              if (trailing != null) trailing!,
               if (flat && onBell != null)
                 IconButton(
                   onPressed: onBell,
@@ -259,10 +265,15 @@ PreferredSizeWidget screenHeaderBar(
   List<ScreenAction> actions = const <ScreenAction>[],
   Widget? badge,
   List<Color> gradient = const <Color>[AppColors.primary, AppColors.primaryDark],
+  bool flat = false,
+  Widget? trailing,
+  VoidCallback? onBell,
 }) {
   const double rowHeight = 48;
   const double statsHeight = 46;
-  final double content = 6 + rowHeight + (stats.isEmpty ? 8 : 4 + statsHeight + 12);
+  final double content = flat
+      ? 56
+      : 6 + rowHeight + (stats.isEmpty ? 8 : 4 + statsHeight + 12);
   return PreferredSize(
     preferredSize: Size.fromHeight(content + MediaQuery.of(context).padding.top),
     child: ScreenHeader(
@@ -271,6 +282,9 @@ PreferredSizeWidget screenHeaderBar(
       actions: actions,
       badge: badge,
       gradient: gradient,
+      flat: flat,
+      trailing: trailing,
+      onBell: onBell,
     ),
   );
 }

@@ -9,16 +9,20 @@ import 'package:hesabi_sales_rep/core/push/push_registrar.dart';
 import 'package:hesabi_sales_rep/core/push/push_service.dart';
 
 class _FakePush implements PushRegistration {
-  _FakePush({this.permission = PushPermission.granted, this.tokenValue = 'tok-1'});
+  _FakePush();
 
-  PushPermission permission;
-  String? tokenValue;
+  PushPermission permission = PushPermission.granted;
+  String? tokenValue = 'tok-1';
   bool initialised = true;
 
   int registerCalls = 0;
   int unregisterCalls = 0;
   final List<String> registered = <String>[];
   final StreamController<String> refresh = StreamController<String>.broadcast();
+
+  /// الـSink بيتقفل مع الاختبار — تركه مفتوح بيخلّي `flutter analyze` يحذّر
+  /// (close_sinks) وبيسرّب مؤقتات في الاختبارات الطويلة.
+  Future<void> dispose() => refresh.close();
 
   @override
   Future<bool> ensureInitialised() async => initialised;

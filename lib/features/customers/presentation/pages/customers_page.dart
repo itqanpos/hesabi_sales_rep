@@ -5,8 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';          // ⬅️ السطر المضاف
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import 'package:hesabi_sales_rep/core/theme/app_theme.dart';
 import 'package:hesabi_sales_rep/core/ui/screen_header.dart';
-import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import 'package:hesabi_sales_rep/core/ui/app_empty_view.dart';
 import '../../../../core/time/company_time.dart';
 
@@ -181,11 +181,11 @@ class _CustomersPageState extends State<CustomersPage> {
           children: [
             ScreenHeader(
               title: 'العملاء',
-              stats: <ScreenStat>[
-                ScreenStat('عدد العملاء', '${_all.length}'),
-                ScreenStat('إجمالي المديونية', fmtMoney(_totalDebt)),
-              ],
+              flat: true,
+              onBell: () => context.push('/notifications',
+                  extra: <String, dynamic>{'companyId': widget.companyId}),
             ),
+            _TotalsStrip(count: _all.length, debt: fmtMoney(_totalDebt)),
             _SearchBox(controller: _searchCtrl, onChanged: _onSearch),
             ActionRow(
               child: AddActionButton(
@@ -218,7 +218,7 @@ class _CustomersPageState extends State<CustomersPage> {
               const SizedBox(height: 12),
               Text(_error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.s13)),
+                  style: AppType.body.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 12),
               ElevatedButton(
                   onPressed: _load, child: const Text('إعادة المحاولة')),
@@ -250,6 +250,44 @@ class _CustomersPageState extends State<CustomersPage> {
   }
 }
 // ─── Search ─────────────────────────────────────────────────────────────────
+/// صف أرقام العملاء تحت الهيدر — الهيدر نفسه رجوع + عنوان + جرس + ⋮ بس.
+class _TotalsStrip extends StatelessWidget {
+  const _TotalsStrip({required this.count, required this.debt});
+
+  final int count;
+  final String debt;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border, width: 0.5),
+      ),
+      child: Row(
+        children: <Widget>[
+          _cell('عدد العملاء', '$count'),
+          Container(width: 0.5, height: 28, color: AppColors.border),
+          _cell('إجمالي المديونية', debt),
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(String label, String value) => Expanded(
+        child: Column(
+          children: <Widget>[
+            Text(label, style: AppType.metaS),
+            const SizedBox(height: 2),
+            Text(value, style: AppType.kpi),
+          ],
+        ),
+      );
+}
+
 class _SearchBox extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
@@ -321,10 +359,7 @@ class CustomerTile extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Text(
                   customer.name.isNotEmpty ? customer.name.substring(0, 1) : '؟',
-                  style: const TextStyle(
-                      color: AppColors.primaryDark,
-                      fontSize: AppFontSize.s18,
-                      fontWeight: FontWeight.w800),
+                  style: AppType.screen.copyWith(color: AppColors.primaryDark, fontWeight: FontWeight.w800),
                 ),
               ),
               const SizedBox(width: 12),
@@ -336,16 +371,14 @@ class CustomerTile extends StatelessWidget {
                       customer.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: AppFontSize.s15, fontWeight: FontWeight.w700),
+                      style: AppType.card.copyWith(fontWeight: FontWeight.w700),
                     ),
                     if (customer.phone != null &&
                         customer.phone!.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
                         customer.phone!,
-                        style: const TextStyle(
-                            fontSize: AppFontSize.s12, color: AppColors.textSecondary),
+                        style: AppType.label.copyWith(color: AppColors.textSecondary),
                       ),
                     ],
                   ],
@@ -368,7 +401,7 @@ class CustomerTile extends StatelessWidget {
                   Text(
                     'الرصيد',
                     style:
-                        const TextStyle(fontSize: AppFontSize.s11, color: AppColors.textSecondary),
+                        AppType.metaS.copyWith(color: AppColors.textSecondary),
                   ),
                 ],
               ),

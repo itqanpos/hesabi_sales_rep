@@ -223,7 +223,9 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
       height: 26,
       child: TextField(
         controller: _priceCtrl,
-        readOnly: !widget.line.hasPriceRange,
+        // الصنف اللي مله حدود سعر: الخانة بتستقبل التركيز (عشان مسحة
+        // الباركود اللي بتقع عليها تتنقل للبحث) لكن **السعر مستحيل يتغير** —
+        // كل إدخال بيرجع للقيمة الحالية في `onChanged`.
         textAlign: TextAlign.center,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [
@@ -237,6 +239,14 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
             _priceCtrl,
             widget.line.unitPrice.toStringAsFixed(2),
           )) {
+            return;
+          }
+          // مفيش حدود سعر للصنف = السعر مقفول: بنرجّع القيمة زي ما كانت
+          // ومناديش onPriceChanged، فالسعر ما بيتغيرش أبدًا.
+          if (!widget.line.hasPriceRange) {
+            final String keep = widget.line.unitPrice.toStringAsFixed(2);
+            _priceCtrl.text = keep;
+            _priceCtrl.selection = TextSelection.collapsed(offset: keep.length);
             return;
           }
           final n = double.tryParse(v) ?? 0;

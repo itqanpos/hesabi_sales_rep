@@ -323,6 +323,18 @@ jobs:
               mavenCentral()
               google()
             }
+            // Flutter's engine artifacts (io.flutter:arm64_v8a_release …) come
+            // from Maven Central, and on 23/12 a build died on
+            // "status code 429" for exactly those POMs after four retries. The
+            // project-level mirror below is not enough when the settings file
+            // routes dependency resolution itself, so the mirror goes first
+            // here as well. Same URL, no new secret, no repo settings change.
+            settings.dependencyResolutionManagement.repositories {
+              maven {
+                name = 'GoogleMavenCentralMirror'
+                url = mirrorUrl
+              }
+            }
           }
 
           // Project-level repositories only for the main build: an included
@@ -396,7 +408,9 @@ jobs:
               --dart-define=use_arabic=true
           }
 
-          for attempt in 1 2 3 4; do
+          # Six attempts, not four: on 23/12 the 429s outlasted 60+120+240s.
+          # The waits grow but stop at five minutes so a run cannot hang.
+          for attempt in 1 2 3 4 5 6; do
             if build 2>&1 | tee build.log; then
               exit 0
             fi
@@ -404,12 +418,13 @@ jobs:
               echo "The build failed for a reason other than the Maven rate limit; not retrying."
               exit 1
             fi
-            if [ "$attempt" = "4" ]; then
-              echo "::error::Maven Central kept answering 429 after four attempts."
+            if [ "$attempt" = "6" ]; then
+              echo "::error::Maven Central kept answering 429 after six attempts."
               exit 1
             fi
-            delay=$((60 * (2 ** (attempt - 1))))
-            echo "Maven Central rate limit hit (attempt $attempt of 4); retrying in ${delay}s."
+            delay=$((45 * (2 ** (attempt - 1))))
+            if [ "$delay" -gt 300 ]; then delay=300; fi
+            echo "Maven Central rate limit hit (attempt $attempt of 6); retrying in ${delay}s."
             sleep "$delay"
           done
 

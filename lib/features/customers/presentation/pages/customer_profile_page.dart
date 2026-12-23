@@ -12,6 +12,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
+import '../../../../core/local/snapshot_cache.dart';
+import '../../../visits/data/visits_repository.dart';
+import '../../../visits/domain/visit_models.dart';
 import '../../data/customers_repository.dart';
 import '../../domain/customer_models.dart';
 import '../../domain/geo_distance.dart';
@@ -28,6 +31,13 @@ class CustomerProfilePage extends StatefulWidget {
   final CustomersRepository? repository;
   final Future<Position?> Function()? positionReader;
 
+  /// مندوب الجلسة — سجل الزيارات بيتبني منه. من غيره القسم بيقول
+  /// «مفيش زيارات مسجلة» بدل ما يضرب.
+  final String? salesRepId;
+
+  /// حقن للاختبار والمعاينات بس — بترجّع سجل الزيارات جاهز.
+  final Future<List<VisitEntry>> Function()? visitsLoader;
+
   const CustomerProfilePage({
     super.key,
     required this.companyId,
@@ -37,6 +47,8 @@ class CustomerProfilePage extends StatefulWidget {
     required this.customerBalance,
     this.repository,
     this.positionReader,
+    this.salesRepId,
+    this.visitsLoader,
   });
 
   @override
@@ -49,6 +61,10 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
   bool _failed = false;
   CustomerLocation _loc = const CustomerLocation();
   double? _distanceMeters;
+
+  List<VisitEntry> _visits = const <VisitEntry>[];
+  bool _visitsLoading = true;
+  bool _visitsFailed = false;
 
   @override
   void initState() {
@@ -73,6 +89,7 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
         _loading = false;
       });
       if (loc.hasCoordinates) await _loadDistance(loc);
+      await _loadVisits();
     } catch (_) {
       if (!mounted) return;
       // فشل قراءة ≠ «مفيش عنوان». الاتنين بيظهروا بنص مختلف.
@@ -148,6 +165,64 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
     }
   }
 
+  /// آخر ١٠ زيارات للعميل. أي فشل هنا مش بيكسر البطاقة: العنوان والكشف
+  /// أهم، والقسم بيقول «مفيش زيارات مسجلة» بدل ما يعلّق الشاشة.
+  Future<void> _loadVisits() async {
+    final String? repId = widget.salesRepId;
+    final Future<List<VisitEntry>> Function()? loader = widget.visitsLoader;
+    if (loader == null && (repId == null || repId.isEmpty)) {
+      if (!mounted) return;
+      setState(() => _visitsLoading = false);
+      return;
+    }
+    try {
+      final List<VisitEntry> rows;
+      if (loader != null) {
+        rows = await loader();
+      } else {
+        final CachedResult<List<VisitEntry>> result =
+            await VisitsRepository(Supabase.instance.client).listCustomerVisits(
+          companyId: widget.companyId,
+          salesRepId: repId!,
+          customerId: widget.customerId,
+        );
+        rows = result.data;
+      }
+      if (!mounted) return;
+      setState(() {
+        _visits = rows;
+        _visitsLoading = false;
+        _visitsFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      // فشل ≠ «مفيش زيارات». لو مفيش نسخة محفوظة على الجهاز والنت قاطع،
+      // السطر بيقول إننا مش قادرين نجيبها بدل ما يدّعي إن العميل مالوش
+      // زيارات.
+      setState(() {
+        _visitsLoading = false;
+        _visitsFailed = true;
+      });
+    }
+  }
+
+  /// اسم المندوب اللي سجّل الزيارة. التطبيق ده مندوب واحد شغّال على الجهاز،
+  /// فالاسم من الجلسة نفسها زي شاشة سجل المبيعات.
+  String get _repName {
+    try {
+      final User? user = Supabase.instance.client.auth.currentUser;
+      final String? name = user?.userMetadata?['full_name'] as String?;
+      if (name != null && name.trim().isNotEmpty) return name.trim();
+      // الاسم مش دايماً في الميتاداتا: بعض الحسابات عندها الإيميل بس.
+      final String email = user?.email ?? '';
+      final int at = email.indexOf('@');
+      if (at > 0) return email.substring(0, at);
+    } catch (_) {
+      // جلسة مش متاحة (اختبار/معاينة) — بنكمل بالنص الافتراضي.
+    }
+    return 'المندوب';
+  }
+
   void _openStatement() {
     context.push('/customer-statement', extra: <String, dynamic>{
       'companyId': widget.companyId,
@@ -173,6 +248,8 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
           _header(),
           const SizedBox(height: 12),
           _addressCard(),
+          const SizedBox(height: 12),
+          _visitsCard(),
           const SizedBox(height: 12),
           _note(),
           const SizedBox(height: 16),
@@ -309,7 +386,14 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
             )
           else
             Text(
-              _loc.hasAddress ? _loc.address! : 'العنوان مش مسجّل',
+              // «العنوان مش مسجّل» كانت بتتقال كأن مفيش موقع خالص، حتى لو
+              // الإحداثيات موجودة والزرار شغال. العنوان نص اختياري؛
+              // الإحداثيات هي اللي بتحدد المكان.
+              _loc.hasAddress
+                  ? _loc.address!
+                  : (_loc.hasCoordinates
+                      ? 'الموقع متسجّل على الخريطة — العنوان مش مكتوب'
+                      : 'العنوان مش مسجّل'),
               style: TextStyle(
                 fontSize: AppFontSize.s14,
                 height: 1.5,
@@ -353,6 +437,108 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
         ],
       ),
     );
+  }
+
+  /// سجل الزيارات: آخر ١٠ زيارات، سطر لكل زيارة (التاريخ + المندوب + الحالة).
+  Widget _visitsCard() {
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'سجل الزيارات',
+            style: TextStyle(
+              fontSize: AppFontSize.s13,
+              fontWeight: FontWeight.w800,
+              color: AppColors.text,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_visitsLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else if (_visitsFailed)
+            const Text(
+              'تعذّر تحميل سجل الزيارات',
+              style: TextStyle(
+                fontSize: AppFontSize.s12,
+                color: AppColors.textSecondary,
+              ),
+            )
+          else if (_visits.isEmpty)
+            const Text(
+              'مفيش زيارات مسجلة',
+              style: TextStyle(
+                fontSize: AppFontSize.s12,
+                color: AppColors.textSecondary,
+              ),
+            )
+          else
+            for (int i = 0; i < _visits.length; i++) ...<Widget>[
+              if (i > 0) const Divider(height: 14, color: AppColors.border),
+              _visitRow(_visits[i]),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _visitRow(VisitEntry visit) {
+    // أي زيارة مسجّلة = «تمت». المندوب راح فعلًا وسمع «مش عايز» أو قفل
+    // الزيارة — دي زيارة حصلت، مش زيارة فشلت. «لم تتم» محفوظة للحالة اللي
+    // الزيارة اتخططلها ومااتعملتش، ودي مش بتيجي في القايمة دي أصلًا.
+    return Row(
+      children: <Widget>[
+        SizedBox(
+          width: 78,
+          child: Text(
+            _dateLabel(visit.visitDate),
+            style: const TextStyle(
+              fontSize: AppFontSize.s11,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            _repName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: AppFontSize.s12,
+              color: AppColors.text,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: AppColors.successLight,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Text(
+            'تمت',
+            style: TextStyle(
+              fontSize: AppFontSize.s11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.success,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _dateLabel(DateTime date) {
+    final String d = date.day.toString().padLeft(2, '0');
+    final String m = date.month.toString().padLeft(2, '0');
+    return '$d/$m/${date.year}';
   }
 
   Widget _note() {

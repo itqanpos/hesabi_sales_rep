@@ -1,6 +1,7 @@
 // lib/core/routing/app_router.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -133,13 +134,20 @@ final appRouter = GoRouter(
             ),
           );
         }
-        return CustomerProfilePage(
-          companyId: data['companyId'] as String,
-          customerId: data['customerId'] as String,
-          customerName: data['customerName'] as String? ?? 'عميل',
-          customerPhone: data['customerPhone'] as String?,
-          customerBalance:
-              (data['customerBalance'] as num?)?.toDouble() ?? 0.0,
+        return Consumer(
+          builder: (BuildContext context, WidgetRef ref, Widget? _) {
+            final RepContext? rep = ref.watch(repContextProvider).valueOrNull;
+            return CustomerProfilePage(
+              companyId: data['companyId'] as String,
+              customerId: data['customerId'] as String,
+              customerName: data['customerName'] as String? ?? 'عميل',
+              customerPhone: data['customerPhone'] as String?,
+              customerBalance:
+                  (data['customerBalance'] as num?)?.toDouble() ?? 0.0,
+              // سجل الزيارات بيتبني من مندوب الجلسة.
+              salesRepId: rep?.salesRepId,
+            );
+          },
         );
       },
     ),

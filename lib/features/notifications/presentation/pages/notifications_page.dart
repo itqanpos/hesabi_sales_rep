@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../../core/push/notification_routes.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
@@ -180,14 +182,11 @@ class NotificationsPage extends ConsumerWidget {
     ref.invalidate(notificationsListProvider(companyId));
     ref.invalidate(unreadNotificationsProvider(companyId));
 
-    switch (notification.route) {
-      case 'custody':
-        context
-            .push('/custody', extra: <String, dynamic>{'companyId': companyId});
-        break;
-      default:
-        break;
-    }
+    // نفس خريطة لينك الإشعار، فالصف والضغطة من برّه بيوصلوا لنفس الشاشة.
+    context.push(
+      NotificationRoutes.pathFor(notification.route, app: 'rep'),
+      extra: <String, dynamic>{'companyId': companyId},
+    );
   }
 }
 

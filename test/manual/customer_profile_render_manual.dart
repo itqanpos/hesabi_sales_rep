@@ -14,6 +14,7 @@ import 'package:hesabi_sales_rep/core/theme/app_theme.dart';
 import 'package:hesabi_sales_rep/features/customers/data/customers_repository.dart';
 import 'package:hesabi_sales_rep/features/customers/domain/customer_models.dart';
 import 'package:hesabi_sales_rep/features/customers/presentation/pages/customer_profile_page.dart';
+import 'package:hesabi_sales_rep/features/visits/domain/visit_models.dart';
 
 class _FakeRepo extends CustomersRepository {
   final CustomerLocation location;
@@ -67,10 +68,20 @@ Future<void> _fonts() async {
   }
 }
 
+VisitEntry _visit(String id, DateTime at, String? outcome) => VisitEntry(
+      id: id,
+      customerId: 'c-1',
+      customerName: 'سوبر ماركت الأمانة',
+      visitDate: at,
+      purpose: 'general',
+      outcome: outcome,
+    );
+
 Future<void> _pump(
   WidgetTester tester, {
   required CustomerLocation location,
   Position? position,
+  List<VisitEntry> visits = const <VisitEntry>[],
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -90,6 +101,7 @@ Future<void> _pump(
           customerBalance: 1240.5,
           repository: _FakeRepo(location),
           positionReader: () async => position,
+          visitsLoader: () async => visits,
         ),
       ),
     ),
@@ -134,6 +146,64 @@ void main() {
     );
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/customer_profile_390_no_coords.png'));
+  });
+
+  testWidgets('إحداثيات من غير عنوان — زي عميل 2212',
+      (WidgetTester tester) async {
+    if (!enabled) return;
+    await _pump(
+      tester,
+      // نفس حالة طارق: إحداثيات موجودة، مفيش نص عنوان.
+      location: const CustomerLocation(
+        latitude: 31.0400,
+        longitude: 31.3800,
+      ),
+      position: _pos(31.0539, 31.3767),
+      visits: <VisitEntry>[
+        _visit('v1', DateTime(2026, 12, 22, 10, 30), kOutcomeCollection),
+        _visit('v2', DateTime(2026, 12, 19, 12, 10), kOutcomeSale),
+      ],
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/customer_profile_390_coords_no_address.png'),
+    );
+  });
+
+  testWidgets('سجل الزيارات — عميل عنده زيارات', (WidgetTester tester) async {
+    if (!enabled) return;
+    await _pump(
+      tester,
+      location: const CustomerLocation(
+        address: 'شارع الجيش، أمام مسجد النصر، المنصورة، الدقهلية',
+        latitude: 31.0409,
+        longitude: 31.3785,
+      ),
+      position: _pos(31.0539, 31.3767),
+      visits: <VisitEntry>[
+        _visit('v1', DateTime(2026, 12, 20, 10, 30), kOutcomeCollection),
+        _visit('v2', DateTime(2026, 12, 18, 12, 10), kOutcomeSale),
+        _visit('v3', DateTime(2026, 12, 15, 9, 5), kOutcomeRefused),
+        _visit('v4', DateTime(2026, 12, 11, 16, 40), kOutcomeSale),
+      ],
+    );
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/customer_profile_390_visits.png'));
+  });
+
+  testWidgets('سجل الزيارات — عميل من غير زيارات', (WidgetTester tester) async {
+    if (!enabled) return;
+    await _pump(
+      tester,
+      location: const CustomerLocation(
+        address: 'شارع الجيش، أمام مسجد النصر، المنصورة، الدقهلية',
+        latitude: 31.0409,
+        longitude: 31.3785,
+      ),
+      position: _pos(31.0539, 31.3767),
+    );
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/customer_profile_390_no_visits.png'));
   });
 
   testWidgets('من غير عنوان ولا إحداثيات', (WidgetTester tester) async {

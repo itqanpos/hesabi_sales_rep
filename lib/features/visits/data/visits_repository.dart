@@ -72,6 +72,32 @@ class VisitsRepository {
     );
   }
 
+  /// زيارات عميل واحد، الأحدث الأول — لسجل الزيارات في بطاقة العميل.
+  ///
+  /// مش بنضيف RPC جديد: `get_rep_visits_v2` بترجّع زيارات المندوب كلها
+  /// (وهي محفوظة على الجهاز أصلًا)، والفلترة على العميل بتتم هنا. كده
+  /// السجل بيشتغل أوفلاين زي باقي الشاشة، ومفيش تغيير على القاعدة.
+  Future<CachedResult<List<VisitEntry>>> listCustomerVisits({
+    required String companyId,
+    required String salesRepId,
+    required String customerId,
+    int limit = 10,
+  }) async {
+    final CachedResult<List<VisitEntry>> all = await listVisits(
+      companyId: companyId,
+      salesRepId: salesRepId,
+    );
+    final List<VisitEntry> mine = all.data
+        .where((VisitEntry v) => v.customerId == customerId)
+        .toList()
+      ..sort((VisitEntry a, VisitEntry b) => b.visitDate.compareTo(a.visitDate));
+    return CachedResult<List<VisitEntry>>(
+      data: mine.take(limit).toList(growable: false),
+      savedAt: all.savedAt,
+      fromCache: all.fromCache,
+    );
+  }
+
   /// خطة النهاردة. السيرفر بيولّدها بالقاعدة (رصيد أو ما اتزارش من 7 أيام)
   /// وبيرجعها مرتبة بالأقرب لو الإحداثيات معروفة.
   Future<CachedResult<List<VisitPlanEntry>>> listPlan({

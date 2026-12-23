@@ -1,3 +1,5 @@
+import 'dart:ui' show PathMetric;
+
 import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
@@ -416,12 +418,13 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                      color: AppColors.surfaceGray,
-                      borderRadius: BorderRadius.circular(12)),
+                      color: AppColors.payFieldFill,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.payFieldBorder)),
                   child: Row(
                     children: [
                       const Icon(Icons.person,
-                          color: AppColors.primary, size: 22),
+                          color: AppColors.textSecondary, size: 22),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -436,27 +439,53 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 ),
                 const SizedBox(height: 12),
                 // Settlement Totals (Previous Balance + Invoice + Total Required)
+                // مربع الإجماليات — التركواز الوحيد في الشيت كله.
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                   decoration: BoxDecoration(
-                      color: AppColors.surfaceGray,
-                      borderRadius: BorderRadius.circular(12)),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: <Color>[
+                          AppColors.payTotalsStart,
+                          AppColors.payTotalsEnd,
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(16)),
                   child: Column(
                     children: [
-                      if (widget.cart.hasCustomer && _customerBalance != 0) ...[
+                      _row('الإجمالي', '${_cartTotal.toStringAsFixed(2)} ج.م',
+                          onGradient: true),
+                      if (widget.cart.hasCustomer &&
+                          _customerBalance != 0) ...[
+                        const SizedBox(height: 8),
                         _row('الرصيد السابق',
                             '${_customerBalance.toStringAsFixed(2)} ج.م',
-                            color: _customerBalance > 0
-                                ? AppColors.danger
-                                : AppColors.success),
-                        const SizedBox(height: 6),
+                            onGradient: true),
                       ],
-                      _row('قيمة الفاتورة',
-                          '${_cartTotal.toStringAsFixed(2)} ج.م'),
-                      const Divider(height: 16),
-                      _row('الإجمالي المطلوب',
-                          '${_settlementTotal.toStringAsFixed(2)} ج.م',
-                          emphasized: true, color: AppColors.primary),
+                      const SizedBox(height: 10),
+                      // «المطلوب» على شريط أفتح — الرقم اللي بيتدفع.
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                            color: AppColors.payTotalsBar,
+                            borderRadius: BorderRadius.circular(10)),
+                        child: _row(
+                            'المطلوب',
+                            '${_settlementTotal.toStringAsFixed(2)} ج.م',
+                            emphasized: true,
+                            onGradient: true),
+                      ),
+                      const SizedBox(height: 10),
+                      _row('المدفوع',
+                          '${_totalPaid.toStringAsFixed(2)} ج.م',
+                          onGradient: true),
+                      const SizedBox(height: 8),
+                      _row('المتبقي',
+                          '${_remaining.toStringAsFixed(2)} ج.م',
+                          onGradient: true,
+                          valueColor: AppColors.payRemaining),
                     ],
                   ),
                 ),
@@ -476,6 +505,13 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                   selected: {_isCredit},
                   onSelectionChanged: (s) =>
                       setState(() => _isCredit = s.first),
+                  style: SegmentedButton.styleFrom(
+                    backgroundColor: AppColors.payFieldFill,
+                    foregroundColor: AppColors.textSecondary,
+                    selectedBackgroundColor: AppColors.surface,
+                    selectedForegroundColor: AppColors.text,
+                    side: const BorderSide(color: AppColors.payFieldBorder),
+                  ),
                 ),
                 const SizedBox(height: 16),
 
@@ -495,10 +531,20 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                     const SizedBox(height: 8),
                   ],
                   // Add payment method
-                  TextButton.icon(
-                    onPressed: _addPayment,
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('إضافة طريقة دفع'),
+                  CustomPaint(
+                    painter: _DashedBorderPainter(
+                      color: AppColors.payFieldBorder,
+                      radius: 12,
+                    ),
+                    child: TextButton.icon(
+                      onPressed: _addPayment,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.textSecondary,
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('إضافة طريقة دفع'),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   // Status banner (green if settled, red if remaining)
@@ -549,7 +595,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                           fontSize: AppFontSize.s16, fontWeight: FontWeight.w800),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: AppColors.payAction,
                       foregroundColor: Colors.white,
                       disabledBackgroundColor: AppColors.border,
                       disabledForegroundColor: AppColors.textSecondary,
@@ -568,8 +614,15 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   }
 
   Widget _row(String label, String value,
-      {bool emphasized = false, Color? color}) {
+      {bool emphasized = false,
+      Color? color,
+      bool onGradient = false,
+      Color? valueColor}) {
     final fontSize = emphasized ? 20.0 : 14.0;
+    final Color labelColor =
+        color ?? (onGradient ? AppColors.payOnGradientLabel : AppColors.text);
+    final Color numberColor =
+        valueColor ?? color ?? (onGradient ? Colors.white : AppColors.text);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -578,12 +631,12 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 fontSize: fontSize - 2,
                 fontWeight:
                     emphasized ? FontWeight.w800 : FontWeight.w600,
-                color: color ?? AppColors.text)),
+                color: labelColor)),
         Text(value,
             style: TextStyle(
                 fontSize: fontSize,
                 fontWeight: emphasized ? FontWeight.w900 : FontWeight.w700,
-                color: color ?? AppColors.text)),
+                color: numberColor)),
       ],
     );
   }
@@ -596,17 +649,20 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
           decoration: BoxDecoration(
-            color: AppColors.primaryLight,
+            color: AppColors.payFieldFill,
             borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.payFieldBorder),
           ),
           child: DropdownButton<String>(
             value: p.method,
             underline: const SizedBox.shrink(),
-            icon: const Icon(Icons.arrow_drop_down, color: AppColors.primaryDark),
-            style: const TextStyle(
-                fontSize: AppFontSize.s13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primaryDark),
+            icon: const Icon(Icons.arrow_drop_down,
+                color: AppColors.textSecondary),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: AppFontSize.s13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
+                ),
             items: PaymentEntry.methods.map((m) {
               return DropdownMenuItem(
                 value: m,
@@ -642,9 +698,18 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
               isDense: true,
               suffixText: 'ج.م',
               filled: true,
-              fillColor: AppColors.surfaceGray,
+              fillColor: AppColors.surface,
               border: const OutlineInputBorder(
                 borderRadius: BorderRadius.all(Radius.circular(10)),
+                borderSide: BorderSide(color: AppColors.payFieldBorder),
+              ),
+              enabledBorder: const OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(10)),
+                borderSide: BorderSide(color: AppColors.payFieldBorder),
+              ),
+              focusedBorder: const OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(10)),
+                borderSide: BorderSide(color: AppColors.payFieldBorder),
               ),
               contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12, vertical: 14),
@@ -672,6 +737,12 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   }
 
   Widget _remainingBanner() {
+    // «المتبقي» بقى مكتوب في المربع (الصف الذهبي)، فالبانر الأحمر تكرار
+    // بيلخبط. الباقي (زيادة/باقي للعميل/مطابق) بيفضل زي ما هو.
+    if (_remaining > 0.001 && _settlementTotal > 0) {
+      return const SizedBox.shrink();
+    }
+
     final Color color;
     final IconData icon;
     final String label;
@@ -732,3 +803,40 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   }
 }
 
+/// إطار منقّط حوالين «إضافة طريقة دفع» — الشكل المعتمد في شيت الدفع.
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    final Path path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Offset.zero & size,
+        Radius.circular(radius),
+      ));
+    const double dash = 6;
+    const double gap = 4;
+    for (final PathMetric metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final double next = distance + dash;
+        canvas.drawPath(
+          metric.extractPath(distance, next.clamp(0, metric.length)),
+          paint,
+        );
+        distance = next + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
+}

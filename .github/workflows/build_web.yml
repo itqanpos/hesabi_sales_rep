@@ -81,6 +81,38 @@ jobs:
             --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
             --dart-define=use_arabic=true
 
+      # GitHub Pages بيخدم 404.html لأي مسار مش موجود. التطبيق بيستخدم hash
+      # routes (#/sales)، فلينك مباشر زي /sales بيرجع 404 من غير الملف ده.
+      # الـ404 بيحوّل المسار لـhash ويحافظ على الـquery، فالمستخدم بيوصل لنفس
+      # الشاشة اللي اللينك كان بيقصدها.
+      - name: Add a 404 fallback for deep links
+        run: |
+          cat > build/web/404.html <<'HTML'
+          <!DOCTYPE html>
+          <html lang="ar" dir="rtl">
+          <head>
+            <meta charset="UTF-8">
+            <title>حسابي - المندوب</title>
+            <script>
+              (function () {
+                var base = '/hesabi_sales_rep/';
+                var path = location.pathname.indexOf(base) === 0
+                  ? location.pathname.slice(base.length)
+                  : location.pathname.replace(/^\/+/, '');
+                var target = base;
+                if (path !== '' && path !== 'index.html' && path !== '404.html') {
+                  target += '#/' + path;
+                }
+                target += location.search + location.hash;
+                location.replace(target);
+              })();
+            </script>
+          </head>
+          <body></body>
+          </html>
+          HTML
+          ls -l build/web/404.html
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

@@ -4,7 +4,7 @@
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FAFAFA",
-    "theme_color": "#20C38A",
+    "theme_color": "#00897B",
     "description": "تطبيق المندوب - حسابي",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,

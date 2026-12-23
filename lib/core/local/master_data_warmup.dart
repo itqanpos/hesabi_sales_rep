@@ -19,6 +19,7 @@ class WarmupReport {
     this.catalogueCount = 0,
     this.customersCount = 0,
     this.error,
+    this.unauthorized = false,
   });
 
   /// الأصناف محفوظة على الجهاز (مش بس اتقرأت).
@@ -29,6 +30,11 @@ class WarmupReport {
 
   /// أول فشل، لو حصل. السجل فيه التفاصيل.
   final String? error;
+
+  /// السيرفر رفض النداء بصلاحية (42501): النداء اتبعت بدور anon قبل ما
+  /// الجلسة تتأسس. مش معناه إن المندوب مش مسموح له، فبنعيد مرة واحدة بعد
+  /// ما الجلسة تبقى جاهزة بدل ما نسيب الجهاز من غير كتالوج.
+  final bool unauthorized;
 
   bool get ok => catalogueStored && customersStored;
 
@@ -156,6 +162,63 @@ abstract final class MasterDataWarmup {
     }
   }
 
+  /// رفض صلاحية من السيرفر (42501): معناها النداء اتبعت بدور anon قبل ما
+  /// الجلسة تتأسس — مش إن المستخدم مش مسموح له.
+  static bool isUnauthorized(Object error) {
+    if (error is PostgrestException) {
+      return error.code == '42501' ||
+          error.message.contains('permission denied');
+    }
+    final String text = error.toString();
+    return text.contains('42501') || text.contains('permission denied');
+  }
+
+  /// هل فيه جلسة مسجّلة فعلاً؟
+  ///
+  /// `get_rep_pos_catalogue` و`get_pos_customers` مسحوب منهم EXECUTE من
+  /// `anon` بالتصميم (ميجريشن 075)، فأي نداء قبل الجلسة بيرجع 42501.
+  static bool hasSignedInSession() {
+    try {
+      return Supabase.instance.client.auth.currentSession != null;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// بيستنى جلسة تبقى جاهزة، بسقف زمني. بيرجع false لو ما جاتش.
+  static Future<bool> waitForSession({
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    try {
+      final GoTrueClient auth = Supabase.instance.client.auth;
+      if (auth.currentSession != null) return true;
+      await auth.onAuthStateChange
+          .firstWhere((AuthState state) => state.session != null)
+          .timeout(timeout);
+      return auth.currentSession != null;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// تحضير لآخر فرع، بشرطين:
+  ///   1. ما يشتغلش غير لما يكون فيه جلسة مسجّلة (مش anon).
+  ///   2. لو السيرفر رفض بـ42501 رغم وجود جلسة، يستنى الجلسة تتأسس ويعيد
+  ///      **مرة واحدة** — مش يعيد في حلقة ولا يبلع الرفض.
+  static Future<WarmupReport?> runForLastSessionWhenSignedIn({
+    PosRepository? repository,
+  }) async {
+    if (!hasSignedInSession()) return null;
+    final WarmupReport? first =
+        await runForLastSession(repository: repository);
+    if (first == null || !first.unauthorized) return first;
+    if (!await waitForSession()) return first;
+    return runForLastSession(
+      repository: repository,
+      onlyIfStale: false,
+    );
+  }
+
   /// بيقرا الأصناف والعملاء من السيرفر (وبيكتب نسخة الجهاز)، وبيتأكد بعدها
   /// إن النسخة موجودة فعلًا. أي فشل بيتسجل، والجزء التاني بيكمل.
   static Future<WarmupReport> run({
@@ -170,6 +233,7 @@ abstract final class MasterDataWarmup {
     bool catalogueStored = false;
     int catalogueCount = 0;
     String? error;
+    bool unauthorized = false;
 
     try {
       final CachedResult<List<PosProduct>> products =
@@ -193,6 +257,7 @@ abstract final class MasterDataWarmup {
       );
     } on Object catch (e, st) {
       error = 'الأصناف: $e';
+      unauthorized = isUnauthorized(e);
       AppLogger.error('MasterDataWarmup: catalogue failed.', e, st);
     }
 
@@ -216,6 +281,7 @@ abstract final class MasterDataWarmup {
       );
     } on Object catch (e, st) {
       error ??= 'العملاء: $e';
+      unauthorized = unauthorized || isUnauthorized(e);
       AppLogger.error('MasterDataWarmup: customers failed.', e, st);
     }
 
@@ -225,6 +291,7 @@ abstract final class MasterDataWarmup {
       catalogueCount: catalogueCount,
       customersCount: customersCount,
       error: error,
+      unauthorized: unauthorized,
     );
   }
 }

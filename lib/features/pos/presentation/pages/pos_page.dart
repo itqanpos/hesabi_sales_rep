@@ -1406,14 +1406,18 @@ class _PosPageState extends State<PosPage> {
               dataSavedAt: _dataSavedAt,
               onTap: () => context.push('/pending-operations'),
             ),
-            ValueListenableBuilder<PosCartState>(
-              valueListenable: _cart,
-              builder: (_, cart, __) => PosCustomerBar(
-                customer: cart.customer,
-                onTap: _openCustomerPicker,
-                onClear: () => _cart.setCustomer(null),
+            // وانت بتكتب في البحث، شريط العميل بيتشال مؤقتاً عشان يفضّي مساحة
+            // للسلة وقايمة النتايج (بيرجع أول ما البحث يتفضّى). العميل محفوظ
+            // في السلة وبيبان في البلوك السفلي وفي الفاتورة.
+            if (!isSearching)
+              ValueListenableBuilder<PosCartState>(
+                valueListenable: _cart,
+                builder: (_, cart, __) => PosCustomerBar(
+                  customer: cart.customer,
+                  onTap: _openCustomerPicker,
+                  onClear: () => _cart.setCustomer(null),
+                ),
               ),
-            ),
             PosShiftBar(companyId: widget.companyId),
             PosSearchField(
               controller: _searchCtrl,
@@ -1438,76 +1442,63 @@ class _PosPageState extends State<PosPage> {
                 // الجسم بقى بيتصغّر مع الكيبورد، فالحشو هنا مش محتاج
                 // يعدّ الكيبورد تاني (كان بيعدّه مرتين فيقصّ السلة).
                 padding: EdgeInsets.zero,
-                child: Stack(
-                children: [
-                  ValueListenableBuilder<PosCartState>(
-                valueListenable: _cart,
-                builder: (_, cart, __) {
-                  final String? notice = _catalogueNoticeText;
-                  return Column(
-                    children: [
-                      if (notice != null) _catalogueNotice(notice),
-                      // نتائج البحث بقت قايمة منسدلة تحت الخانة (بره الـColumn
-                      // ده، في Stack فوق السلة) فالسلة بتاخد المساحة كلها.
-                      if (!isSearching && _hasSearchableCatalogue)
-                        _searchHint(),
-                      _sectionLabel(
-                          text: 'السلة',
-                          icon: Icons.shopping_cart_outlined),
-                      Flexible(
-                        flex: 3,
-                        child: PosCartList(
-                          lines: cart.lines,
-                          onBarcodeScanned: _onFieldBarcode,
-                          scannerMode: _scannerMode,
-                          focusLineKey: _focusLineKey,
-                          onFocusConsumed: () {
-                            if (_focusLineKey != null) {
-                              setState(() => _focusLineKey = null);
-                            }
-                          },
-                          onQuantityChanged: _onQuantityChanged,
-                          onPriceChanged: _onPriceChanged,
-                          onRemove: _onRemoveLine,
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-                  // القايمة المنسدلة: بتقعد تحت خانة البحث بالظبط، وبتغطي
-                  // أعلى السلة بدل ما تاخد ارتفاع ثابت منها.
-                  if (isSearching)
-                    Positioned(
-                      top: 0,
-                      left: 8,
-                      right: 8,
-                      child: Material(
-                        elevation: 8,
-                        borderRadius: BorderRadius.circular(14),
-                        clipBehavior: Clip.antiAlias,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 320),
-                          child: PosResultsList(
-                            products: _filteredProducts,
-                            // سلوك حسابي: اختيار صنف بيقفل النتايج ويفضّي
-                            // البحث، فالسلة هي اللي بتبان (طلب محمد 21/12).
-                            onProductTap: (PosProduct p) => _addProduct(
-                              p,
-                              afterAdd: SearchAfterAdd.clearFocusQuantity,
+                child: LayoutBuilder(
+                  builder: (BuildContext ctx, BoxConstraints c) {
+                    // ارتفاع قايمة النتايج محسوب من المساحة الفعلية: بنسيب
+                    // للسلة سطر كامل (٨٠) + عنوان القسم (٢٨) قبل ما القايمة
+                    // تاخد أي ارتفاع، والباقي كله للسلة.
+                    // ٣٩٠×٨٤٤: القايمة ١٩٠ (٣ نتايج) والسلة ~٢٣٠ (٣ صفوف).
+                    // ٣٩٠×٥٢٠ (كيبورد مفتوح): القايمة ٥٦ والسلة الباقي.
+                    final double resultsH =
+                        (c.maxHeight - 108).clamp(56.0, 190.0).toDouble();
+                    return ValueListenableBuilder<PosCartState>(
+                      valueListenable: _cart,
+                      builder: (_, cart, __) {
+                        final String? notice = _catalogueNoticeText;
+                        return Column(
+                          children: [
+                            if (notice != null) _catalogueNotice(notice),
+                            // النتايج فوق السلة مش طبقة فوقها: قبل كده كانت
+                            // طبقة ٣٢٠px بتغطي أول السلة كلها على ٣٩٠
+                            // والكيبورد مفتوح، فالسلة ما كانتش باينة وانت
+                            // بتكتب — وده اللي محمد اشتكى منه.
+                            if (isSearching)
+                              SizedBox(
+                                height: resultsH,
+                                child: _searchResultsPanel(),
+                              )
+                            else if (_hasSearchableCatalogue)
+                              _searchHint(),
+                            _sectionLabel(
+                                text: 'السلة',
+                                icon: Icons.shopping_cart_outlined),
+                            Expanded(
+                              child: PosCartList(
+                                lines: cart.lines,
+                                onBarcodeScanned: _onFieldBarcode,
+                                scannerMode: _scannerMode,
+                                focusLineKey: _focusLineKey,
+                                onFocusConsumed: () {
+                                  if (_focusLineKey != null) {
+                                    setState(() => _focusLineKey = null);
+                                  }
+                                },
+                                onQuantityChanged: _onQuantityChanged,
+                                onPriceChanged: _onPriceChanged,
+                                onRemove: _onRemoveLine,
+                              ),
                             ),
-                            isCustody: _isCustodyCatalogue,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+                          ],
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
             ),
-            // البلوك السفلي ثابت في آخر الشاشة الحقيقية. الشاشة
-            // (`resizeToAvoidBottomInset: false`) مش بتتصغّر، فالكيبورد
-            // بيطلع فوقه ويغطيه — زي حسابي، مش بيتزنق فوق الكيبورد.
+            // البلوك السفلي ثابت في آخر الشاشة، والجسم بيتصغّر مع الكيبورد
+            // (`resizeToAvoidBottomInset: true`) فالسلة والصافي وزرار الدفع
+            // بيفضلوا فوق الكيبورد مش تحته.
             ValueListenableBuilder<PosCartState>(
                   valueListenable: _cart,
                   builder: (_, cart, __) => Consumer(
@@ -1543,6 +1534,32 @@ class _PosPageState extends State<PosPage> {
   /// - العهدة موجودة وفاضية: المندوب محتاج يكلّم الإدارة.
   /// - مخزن الفرع فاضي (مندوب بلا عهدة): نفس الكلام، بتسمية المخزن.
   /// - مفيش كتالوج ولا مصدر معروف: مشكلة تحميل، إعادة المحاولة بتحلها.
+  /// نتايج البحث: لوحة فوق السلة بحد أقصى ٣ نتايج (الباقي سكرول)، وارتفاعها
+  /// بيتقاس مع السلة بدل ما تغطيها.
+  Widget _searchResultsPanel() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+      child: Material(
+        elevation: 6,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 190),
+          child: PosResultsList(
+            products: _filteredProducts,
+            // سلوك حسابي: اختيار صنف بيقفل النتايج ويفضّي البحث، فالسلة هي
+            // اللي بتبان (طلب محمد 21/12).
+            onProductTap: (PosProduct p) => _addProduct(
+              p,
+              afterAdd: SearchAfterAdd.clearFocusQuantity,
+            ),
+            isCustody: _isCustodyCatalogue,
+          ),
+        ),
+      ),
+    );
+  }
+
   String? get _catalogueNoticeText {
     if (_allProducts.isNotEmpty) return null;
     if (_searchQuery.trim().isNotEmpty) return null;

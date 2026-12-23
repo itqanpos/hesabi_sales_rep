@@ -63,6 +63,11 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
     _priceCtrl = TextEditingController(text: priceText);
     _priceCtrl.selection = TextSelection.collapsed(offset: priceText.length);
 
+    // الخانة بترجع لكمية السلة لما تسيب التركيز ونصّها مش رقم. اتشافت مرة
+    // خانة كمية فاضية في أول سطر بعد ما السطر يتضاف من البحث، والإجمالي
+    // مظبوط (٣٢٫٠٠) — يعني كمية السلة ١ والنص هو اللي كان ضايع.
+    _qtyFocusNode.addListener(_repairQtyTextOnBlur);
+
     // ⬇️ إذا ظهر السطر لأول مرة وshouldFocus=true → ركّز
     if (widget.shouldFocus) {
       _requestFocus();
@@ -73,12 +78,15 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
   void didUpdateWidget(covariant PosCartLineTile oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    // مزامنة الكمية عند التغيير الخارجي (بدون تركيز)
-    if (widget.line.quantity != oldWidget.line.quantity &&
-        !_qtyFocusNode.hasFocus) {
-      final text = _fmtQty(widget.line.quantity);
-      _qtyCtrl.text = text;
-      _qtyCtrl.selection = TextSelection.collapsed(offset: text.length);
+    // مزامنة الكمية مع السلة طول ما الخانة مش في التركيز — مش بس لما الكمية
+    // تتغيّر. النص هو اللي بيتزامن مع كمية السلة، فمستحيل يفضل فاضي والسطر
+    // كميته ١.
+    if (!_qtyFocusNode.hasFocus) {
+      final String text = _fmtQty(widget.line.quantity);
+      if (_qtyCtrl.text != text) {
+        _qtyCtrl.text = text;
+        _qtyCtrl.selection = TextSelection.collapsed(offset: text.length);
+      }
     }
 
     // مزامنة السعر
@@ -131,8 +139,19 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
     });
   }
 
+  /// الخانة سابت التركيز: لو النص مش رقم (فاضي مثلاً)، بيرجع لكمية السلة.
+  void _repairQtyTextOnBlur() {
+    if (_qtyFocusNode.hasFocus) return;
+    final String text = _fmtQty(widget.line.quantity);
+    if (_qtyCtrl.text == text) return;
+    if (double.tryParse(_qtyCtrl.text) != null) return;
+    _qtyCtrl.text = text;
+    _qtyCtrl.selection = TextSelection.collapsed(offset: text.length);
+  }
+
   @override
   void dispose() {
+    _qtyFocusNode.removeListener(_repairQtyTextOnBlur);
     _qtyFocusNode.dispose();
     _qtyCtrl.dispose();
     _priceCtrl.dispose();

@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
-import 'core/config/app_config.dart';
+import 'core/boot/supabase_boot.dart';
 import 'core/push/notification_routes.dart';
 import 'core/routing/app_router.dart';
 import 'core/telemetry/telemetry.dart';
@@ -30,38 +30,39 @@ Future<void> main() async {
     return true;
   };
 
-  await Supabase.initialize(
-    url: AppConfig.supabaseUrl,
-    anonKey: AppConfig.supabaseAnonKey,
-  );
+  // إقلاع مشروط بالشبكة: بدون نت بنفتح التطبيق برضه ونوري «مفيش نت»
+  // بدل ما نعلّق على شاشة اللوجو للأبد.
+  final bool supabaseReady = await initSupabaseOfflineSafe();
 
-  // دفعات زيادة وبيوع اتحفظت على الجهاز من مرة فاتت ومستنية الخادم يقبلها.
-  unawaited(BalancePaymentQueue.instance.flush());
-  unawaited(OfflineQueue.flush());
+  if (supabaseReady) {
+    // دفعات زيادة وبيوع اتحفظت على الجهاز من مرة فاتت ومستنية الخادم يقبلها.
+    unawaited(BalancePaymentQueue.instance.flush());
+    unawaited(OfflineQueue.flush());
 
-  // نسخة التطبيق وتسجيل الجهاز لو فيه جلسة محفوظة (الدخول الجديد بيسجّل من
-  // شاشة الدخول).
-  unawaited(Telemetry.warmUp().then((_) {
-    if (Supabase.instance.client.auth.currentUser != null) {
-      return Telemetry.registerDevice();
-    }
-  }));
+    // نسخة التطبيق وتسجيل الجهاز لو فيه جلسة محفوظة (الدخول الجديد بيسجّل من
+    // شاشة الدخول).
+    unawaited(Telemetry.warmUp().then((_) {
+      if (Supabase.instance.client.auth.currentUser != null) {
+        return Telemetry.registerDevice();
+      }
+    }));
 
-  // توكن الإشعارات: تسجيل تلقائي بعد الدخول (أو فتح التطبيق بجلسة محفوظة)،
-  // ومسح عند الخروج. المستمع بيعيش مع التطبيق كله.
-  PushRegistrar(
-    PushService(Supabase.instance.client),
-    Supabase.instance.client.auth.onAuthStateChange,
-  ).start();
+    // توكن الإشعارات: تسجيل تلقائي بعد الدخول (أو فتح التطبيق بجلسة محفوظة)،
+    // ومسح عند الخروج. المستمع بيعيش مع التطبيق كله.
+    PushRegistrar(
+      PushService(Supabase.instance.client),
+      Supabase.instance.client.auth.onAuthStateChange,
+    ).start();
 
-  // ضغطة الإشعار بتفتح الشاشة اللي الإشعار بيخصها، بنفس خريطة
-  // NotificationRoutes اللي صفحة الإشعارات بتستخدمها.
-  unawaited(_wireNotificationTaps());
+    // ضغطة الإشعار بتفتح الشاشة اللي الإشعار بيخصها، بنفس خريطة
+    // NotificationRoutes اللي صفحة الإشعارات بتستخدمها.
+    unawaited(_wireNotificationTaps());
+  }
 
   // الربط بعد الإنشاء: المراقب بيقرا المسار الحالي من الراوتر وقت التنقّل.
   telemetryRouteObserver.attachRouter(appRouter);
 
-  runApp(const ProviderScope(child: HesabiSalesRepApp()));
+  runApp(ProviderScope(child: HesabiSalesRepApp(supabaseReady: supabaseReady)));
 }
 
 /// توجيه ضغطة الإشعار جوه التطبيق.

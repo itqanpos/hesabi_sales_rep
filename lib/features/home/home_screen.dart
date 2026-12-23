@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
+import '../../core/local/snapshot_cache.dart';
 import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../../../core/push/push_service.dart';
 
@@ -373,20 +374,22 @@ class _HomeScreenState extends State<HomeScreen> {
       _userName =
           user.userMetadata?['full_name'] as String? ?? user.email ?? '';
 
-      final memberships = await _fetchMemberships(client, user.id);
+      // العضوية بتتقرا من نسخة محفوظة الأول: بدون نت الشاشة تفتح بآخر
+      // شركة معروفة بدل ما تعلّق أو تطرد المندوب برّه الحساب.
+      final SnapshotCache cache = await LocalSnapshots.instance();
+      final CachedResult<Object?> cached = await loadJsonCached(
+        cache: cache,
+        key: 'home.memberships.${user.id}',
+        what: 'الشركات',
+        fetch: () => _fetchMemberships(client, user.id),
+      );
+      List<dynamic> memberships = (cached.data as List<dynamic>);
 
-      if (memberships.isEmpty) {
-        // جلسة محفوظة وتوكنها بايت: الطلب بيرجع صفر صفوف من غير أي خطأ
-        // (RLS بتمنع الكل)، فالشاشة كانت بتقول «لا توجد شركة نشطة» غلط.
-        // بنجدد التوكن ونحاول تاني مرة واحدة قبل ما نعلن المشكلة.
+      if (memberships.isEmpty && !cached.fromCache) {
+        // جلسة محفوظة وتوكنها بايت: طلب بيرجع صفر صفوف من غير خطأ.
         await _refreshSessionQuietly(client);
         final List<dynamic> retry = await _fetchMemberships(client, user.id);
         if (retry.isEmpty) {
-          if (client.auth.currentSession == null) {
-            await client.auth.signOut();
-            if (mounted) context.go('/login');
-            return;
-          }
           setState(() {
             _error = 'مش لاقيين شركة مرتبطة بالحساب. جرّب «إعادة المحاولة»، '
                 'ولو فضلت المشكلة سجّل خروج وادخل تاني.';
@@ -394,10 +397,16 @@ class _HomeScreenState extends State<HomeScreen> {
           });
           return;
         }
-        _memberships = retry.cast<Map<String, dynamic>>();
-      } else {
-        _memberships = memberships.cast<Map<String, dynamic>>();
+        memberships = retry;
+      } else if (memberships.isEmpty) {
+        setState(() {
+          _error = 'مفيش نت ومفيش نسخة محفوظة من بيانات الشركة. '
+              'جرّب «إعادة المحاولة» لما الشبكة ترجع.';
+          _loading = false;
+        });
+        return;
       }
+      _memberships = memberships.cast<Map<String, dynamic>>();
       final first = _memberships.first;
       _selectedCompanyId = first['company_id'] as String;
       _selectedRole = first['role'] as String?;

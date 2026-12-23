@@ -1449,8 +1449,10 @@ class _PosPageState extends State<PosPage> {
                     // تاخد أي ارتفاع، والباقي كله للسلة.
                     // ٣٩٠×٨٤٤: القايمة ١٩٠ (٣ نتايج) والسلة ~٢٣٠ (٣ صفوف).
                     // ٣٩٠×٥٢٠ (كيبورد مفتوح): القايمة ٥٦ والسلة الباقي.
+                    // بنسيب للسلة ~٩٠ (عنوان القسم + سطرين مضغوطين) قبل ما
+                    // النتايج تاخد أي ارتفاع، والحد الأدنى ٦٠ (نتيجة واحدة).
                     final double resultsH =
-                        (c.maxHeight - 108).clamp(56.0, 190.0).toDouble();
+                        (c.maxHeight - 105).clamp(60.0, 190.0).toDouble();
                     return ValueListenableBuilder<PosCartState>(
                       valueListenable: _cart,
                       builder: (_, cart, __) {
@@ -1470,11 +1472,18 @@ class _PosPageState extends State<PosPage> {
                             else if (_hasSearchableCatalogue)
                               _searchHint(),
                             _sectionLabel(
-                                text: 'السلة',
+                                // وانت بتكتب صف الخصم بيتشال، فعدد الأصناف
+                                // بيتكتب هنا عشان ما يغيبش عن الكاشير.
+                                text: isSearching
+                                    ? 'السلة · ${cart.lines.length}'
+                                    : 'السلة',
                                 icon: Icons.shopping_cart_outlined),
                             Expanded(
                               child: PosCartList(
                                 lines: cart.lines,
+                                // الكيبورد مفتوح = سطور مضغوطة بسطر واحد،
+                                // عشان السلة تعرض أصناف مش سطر واحد بيتقصّ.
+                                compact: isSearching,
                                 onBarcodeScanned: _onFieldBarcode,
                                 scannerMode: _scannerMode,
                                 focusLineKey: _focusLineKey,
@@ -1513,6 +1522,9 @@ class _PosPageState extends State<PosPage> {
                           );
                       return PosBottomPanel(
                         cart: cart,
+                        // وانت بتكتب: صف الخصم بيتشال، الصافي وزرار الدفع
+                        // بيفضلوا زي ما هم والسلة بتاخد المساحة.
+                        compact: isSearching,
                         onDiscountChanged: _onDiscountChanged,
                         onClearTap: _onClearCart,
                         onPayTap: _openPayment,

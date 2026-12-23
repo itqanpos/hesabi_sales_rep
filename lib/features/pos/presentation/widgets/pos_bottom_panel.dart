@@ -6,6 +6,10 @@ import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../state/pos_cart_state.dart';
 
 class PosBottomPanel extends StatefulWidget {
+  /// وانت بتكتب في البحث: صف الخصم بيتشال عشان يفضّي مساحة للسلة، والصافي
+  /// وزرار الدفع بيفضلوا زي ما هم.
+  final bool compact;
+
   final PosCartState cart;
   final ValueChanged<double> onDiscountChanged;
   final VoidCallback onClearTap;
@@ -18,6 +22,7 @@ class PosBottomPanel extends StatefulWidget {
 
   const PosBottomPanel({
     super.key,
+    this.compact = false,
     required this.cart,
     required this.onDiscountChanged,
     required this.onClearTap,
@@ -99,7 +104,8 @@ class _PosBottomPanelState extends State<PosBottomPanel> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // ─── صف 1: الأصناف (يمين) + الخصم (يسار) ───
-              Row(
+              if (!widget.compact)
+                Row(
                 children: [
                   const Icon(Icons.shopping_bag_outlined,
                       size: 16, color: AppColors.textSecondary),

@@ -126,6 +126,12 @@ class PosCartLine {
   final double? minPrice;
   final double? maxPrice;
 
+  /// تكلفة الوحدة المختارة (متوسط تكلفة الفرع) — أرضية «ممنوع أقل من التكلفة».
+  final double? unitCost;
+
+  /// سعر الكتالوج للوحدة المختارة — الأرضية = min(الكتالوج, التكلفة).
+  final double? cataloguePrice;
+
   /// المتاح في عهدة المندوب **بالوحدة الأساسية** (قطعة)، أو `null` لو مش معروف.
   final double? availableStock;
 
@@ -137,6 +143,7 @@ class PosCartLine {
     required this.unitId, required this.unitName,
     required this.quantity, required this.unitPrice,
     this.minPrice, this.maxPrice,
+    this.unitCost, this.cataloguePrice,
     this.availableStock, this.conversionFactor = 1,
   });
 
@@ -163,8 +170,54 @@ class PosCartLine {
     quantity: quantity ?? this.quantity,
     unitPrice: unitPrice ?? this.unitPrice,
     minPrice: minPrice, maxPrice: maxPrice,
+    unitCost: unitCost, cataloguePrice: cataloguePrice,
     availableStock: availableStock, conversionFactor: conversionFactor,
   );
+
+  /// أرضية «ممنوع أقل من التكلفة» = min(سعر الكتالوج, التكلفة).
+  double get _costFloor {
+    final double? catalogue = cataloguePrice;
+    if (catalogue == null) return 0;
+    final double cost = unitCost ?? 0;
+    return cost < catalogue ? cost : catalogue;
+  }
+
+  /// الأرضية الفعلية = max(حد الصنف الأدنى, أرضية التكلفة) — نفس حسابي بالحرف.
+  double get priceFloor {
+    final double minBound = minPrice ?? 0;
+    final double costFloor = _costFloor;
+    return minBound > costFloor ? minBound : costFloor;
+  }
+
+  bool get floorIsCost {
+    final double costFloor = _costFloor;
+    return costFloor > 0 && costFloor > (minPrice ?? 0);
+  }
+
+  /// التعديل مسموح بس لو الصنف له حد مسجّل (min أو max).
+  bool get hasPriceRange => minPrice != null || maxPrice != null;
+
+  String get priceRangeMessage {
+    String fmt(double v) => v == v.roundToDouble()
+        ? v.toInt().toString()
+        : v.toStringAsFixed(2);
+    final double floor = priceFloor;
+    final String floorText = floor <= 0
+        ? ''
+        : floorIsCost
+            ? 'ممنوع البيع بأقل من التكلفة ${fmt(floor)}'
+            : 'أقل سعر ${fmt(floor)}';
+    final double? max = maxPrice;
+    if (floorText.isEmpty) return max == null ? '' : 'أعلى سعر ${fmt(max)}';
+    if (max == null) return floorText;
+    return '$floorText وأعلى سعر ${fmt(max)}';
+  }
+
+  bool get isPriceValid {
+    if (priceFloor > 0 && unitPrice < priceFloor) return false;
+    if (maxPrice != null && unitPrice > maxPrice!) return false;
+    return true;
+  }
 
   Map<String, dynamic> toSaleItem() => {
     'product_id': productId, 'unit_id': unitId,

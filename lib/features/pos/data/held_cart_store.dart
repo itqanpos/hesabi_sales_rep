@@ -54,6 +54,10 @@ class HeldCartStore {
               'unit_price': line.unitPrice,
               'min_price': line.minPrice,
               'max_price': line.maxPrice,
+              // الأرضية بتتحفظ مع السلة المعلّقة، وإلا استعادتها ترجّع
+              // سطور بلا تكلفة والمنع يسقط.
+              'unit_cost': line.unitCost,
+              'catalogue_price': line.cataloguePrice,
               'available_stock': line.availableStock,
               'conversion_factor': line.conversionFactor,
             },
@@ -82,6 +86,8 @@ class HeldCartStore {
             unitPrice: (raw['unit_price'] as num).toDouble(),
             minPrice: (raw['min_price'] as num?)?.toDouble(),
             maxPrice: (raw['max_price'] as num?)?.toDouble(),
+            unitCost: (raw['unit_cost'] as num?)?.toDouble(),
+            cataloguePrice: (raw['catalogue_price'] as num?)?.toDouble(),
             availableStock: (raw['available_stock'] as num?)?.toDouble(),
             conversionFactor:
                 (raw['conversion_factor'] as num?)?.toDouble() ?? 1,

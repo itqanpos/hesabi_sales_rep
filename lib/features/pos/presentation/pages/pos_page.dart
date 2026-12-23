@@ -41,7 +41,6 @@ import '../widgets/pos_customer_bar.dart';
 import '../widgets/pos_keyboard_dismiss.dart';
 import '../widgets/pos_payment_sheet.dart';
 import '../widgets/pos_results_list.dart';
-import '../widgets/pos_shift_bar.dart';
 import '../../../sales/domain/sales_revision.dart';
 import '../../../shifts/presentation/shift_providers.dart';
 import '../../../shifts/presentation/shift_sheets.dart';
@@ -183,6 +182,9 @@ class _PosPageState extends State<PosPage> {
     _repo = PosRepository(Supabase.instance.client);
     _salesRepo = SalesHistoryRepository(Supabase.instance.client);
     _loadData();
+    // تكلفة الفرع لكل صنف — أرضية «ممنوع البيع بأقل من التكلفة»، ومحفوظة
+    // على الجهاز فبتشتغل أوفلاين.
+    _loadCostMap();
     _subscribeToBalances();
     _loadHeldCart();
     _scannerCapture.attach();
@@ -447,6 +449,23 @@ class _PosPageState extends State<PosPage> {
     final lineKey = '${product.id}::${unit.unitId}';
     final price = selection.price;
 
+    // نفس حاجز حسابي عند الإضافة: الأرضية = max(حد الصنف الأدنى,
+    // min(سعر الكتالوج, التكلفة)). السعر اللي تحت الأرضية مايدخلش السلة أصلاً.
+    final double cataloguePrice = unit.effectivePrice(product.defaultPrice);
+    final double? cost = _costByProduct[product.id];
+    final double costFloor = (cost != null && cost < cataloguePrice)
+        ? cost
+        : cataloguePrice;
+    final double minBound = unit.effectiveMin(product.minPrice) ?? 0;
+    final double floor = minBound > costFloor ? minBound : costFloor;
+    if (price < floor) {
+      final String floorText = cost != null && cost < cataloguePrice
+          ? 'ممنوع البيع بأقل من التكلفة ${cost == cost.roundToDouble() ? cost.toInt() : cost.toStringAsFixed(2)}'
+          : 'أقل سعر ${floor == floor.roundToDouble() ? floor.toInt() : floor.toStringAsFixed(2)}';
+      _snack(floorText);
+      return;
+    }
+
     final bool merged = _cart.addLine(
       productId: product.id,
       productName: product.name,
@@ -456,6 +475,8 @@ class _PosPageState extends State<PosPage> {
       unitPrice: price,
       minPrice: unit.effectiveMin(product.minPrice),
       maxPrice: unit.effectiveMax(product.maxPrice),
+      unitCost: _costByProduct[product.id],
+      cataloguePrice: unit.effectivePrice(product.defaultPrice),
       // المتاح في العهدة بالوحدة الأساسية، ومعامل الوحدة المختارة — بيهم
       // تتحدد الحماية على كمية السطر.
       availableStock: product.stockQty,
@@ -636,6 +657,57 @@ class _PosPageState extends State<PosPage> {
   }
 
   /// فتح وردية من شاشة البيع (لما الشريط يقول مفيش وردية).
+  /// متوسط تكلفة الفرع لكل صنف — أرضية «ممنوع البيع بأقل من التكلفة».
+  /// بتتقري من `stock_valuation_detail` (SECURITY DEFINER، عضوية الشركة كافية)
+  /// فمش محتاجة ميجريشن ولا صلاحية جدول جديدة.
+  Map<String, double> _costByProduct = const {};
+
+  Future<void> _loadCostMap() async {
+    try {
+      final SnapshotCache cache = await LocalSnapshots.instance();
+      // نفس نمط الكتالوج: بنجيب من السيرفر وبنحفظ نسخة على الجهاز، ولو
+      // الشبكة وقعت بنقرا آخر نسخة — فالأرضية بتفضل شغالة أوفلاين.
+      final CachedResult<Object?> result = await loadJsonCached(
+        cache: cache,
+        key: 'pos.costmap.${widget.companyId}.${widget.branchId}',
+        what: 'تكلفة الأصناف',
+        fetch: () => Supabase.instance.client.rpc(
+          'stock_valuation_detail',
+          params: <String, dynamic>{
+            'p_company_id': widget.companyId,
+            'p_branch_id': widget.branchId,
+          },
+        ),
+      );
+      final Map<String, double> costs = <String, double>{};
+      for (final dynamic row in (result.data as List<dynamic>)) {
+        final Map<String, dynamic> m = row as Map<String, dynamic>;
+        final double? cost = (m['average_cost'] as num?)?.toDouble();
+        final String? id = m['product_id'] as String?;
+        if (id != null && cost != null && cost > 0) costs[id] = cost;
+      }
+      if (!mounted) return;
+      setState(() => _costByProduct = costs);
+    } catch (_) {
+      // مفيش تكلفة متاحة (دالة مش موجودة أو أول تشغيل بدون نت): السلة تكمل
+      // بحدود الصنف بس بدل ما شاشة البيع تقف.
+    }
+  }
+
+  /// ارتفاع البلوك السفلي المقاس — المحتوى بيقف فوقه لما الكيبورد مقفول.
+  final GlobalKey _panelKey = GlobalKey();
+  double _panelHeight = 0;
+
+  void _measurePanel() {
+    final BuildContext? ctx = _panelKey.currentContext;
+    if (ctx == null || !mounted) return;
+    final RenderBox? box = ctx.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final double h = box.size.height;
+    if ((h - _panelHeight).abs() < 0.5) return;
+    setState(() => _panelHeight = h);
+  }
+
   Future<void> _openShift(WidgetRef ref) async {
     await ensureShiftOpen(context, companyId: widget.companyId);
     ref.invalidate(currentShiftProvider(widget.companyId));
@@ -1086,7 +1158,7 @@ class _PosPageState extends State<PosPage> {
     }
   }
 
-  void _openActions() {
+  void _openActions(WidgetRef ref) {
     PosActionsSheet.show(
       context,
       hasCart: _cart.state.isNotEmpty,
@@ -1094,6 +1166,7 @@ class _PosPageState extends State<PosPage> {
       onHold: _holdCart,
       onRestore: _restoreCart,
       onReturns: _openReturns,
+      onShift: () => _openShift(ref),
     );
   }
 
@@ -1356,11 +1429,15 @@ class _PosPageState extends State<PosPage> {
 
     final isSearching = _searchQuery.trim().isNotEmpty;
 
+    // بنقيس ارتفاع البلوك السفلي بعد الرسم: المحتوى بيقف فوقه لما الكيبورد
+    // مقفول، والكيبورد بيغطيه لما يفتح.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measurePanel());
+
     return Scaffold(
       backgroundColor: AppColors.bg,
-      // الكيبورد بيصغّر الجسم بدل ما يغطيه: البلوك السفلي (الصافي وزرار
-      // الدفع) والكمية والسلة لازم يفضلوا ظاهرين والمندوب بيكتب.
-      resizeToAvoidBottomInset: true,
+      // زي حسابي: الكيبورد بيغطي البلوك السفلي (قسم الإجمالي وزر الدفع)
+      // بدل ما يزنقهم فوقه، والمحتوى (السلة) بيقف فوق الكيبورد.
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -1387,10 +1464,12 @@ class _PosPageState extends State<PosPage> {
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.more_vert),
-            onPressed: _openActions,
-            tooltip: 'خيارات',
+          Consumer(
+            builder: (BuildContext ctx, WidgetRef ref, _) => IconButton(
+              icon: const Icon(Icons.more_vert),
+              onPressed: () => _openActions(ref),
+              tooltip: 'خيارات',
+            ),
           ),
         ],
         bottom: PreferredSize(
@@ -1399,147 +1478,152 @@ class _PosPageState extends State<PosPage> {
         ),
       ),
       body: PosKeyboardDismissArea(
-        child: Column(
-          children: [
-            if (_banner != null) _bannerView(_banner!),
-            OfflineBanner(
-              dataSavedAt: _dataSavedAt,
-              onTap: () => context.push('/pending-operations'),
-            ),
-            // وانت بتكتب في البحث، شريط العميل بيتشال مؤقتاً عشان يفضّي مساحة
-            // للسلة وقايمة النتايج (بيرجع أول ما البحث يتفضّى). العميل محفوظ
-            // في السلة وبيبان في البلوك السفلي وفي الفاتورة.
-            if (!isSearching)
-              ValueListenableBuilder<PosCartState>(
-                valueListenable: _cart,
-                builder: (_, cart, __) => PosCustomerBar(
-                  customer: cart.customer,
-                  onTap: _openCustomerPicker,
-                  onClear: () => _cart.setCustomer(null),
-                ),
-              ),
-            PosShiftBar(companyId: widget.companyId),
-            PosSearchField(
-              controller: _searchCtrl,
-              focusNode: _searchFocus,
-              onTap: _onSearchTap,
-              onChanged: (v) {
-                setState(() => _searchQuery = v);
-                _scheduleBarcodeAdd(v);
-              },
-              onSubmitted: _submitSearch,
-              onScannerTap: _openScanner,
-              onClear: () {
-                _searchCtrl.clear();
-                setState(() => _searchQuery = '');
-              },
-            ),
-            Expanded(
-              // المحتوى بيقف فوق الكيبورد لما يفتح؛ البلوك السفلي تحته في
-              // آخر الشاشة والكيبورد بيغطيه (نفس سلوك حسابي) — بدل ما البلوك
-              // يتزنق فوق الكيبورد ويتزاحم مع السلة.
-              child: Padding(
-                // الجسم بقى بيتصغّر مع الكيبورد، فالحشو هنا مش محتاج
-                // يعدّ الكيبورد تاني (كان بيعدّه مرتين فيقصّ السلة).
-                padding: EdgeInsets.zero,
-                child: LayoutBuilder(
-                  builder: (BuildContext ctx, BoxConstraints c) {
-                    // ارتفاع قايمة النتايج محسوب من المساحة الفعلية: بنسيب
-                    // للسلة سطر كامل (٨٠) + عنوان القسم (٢٨) قبل ما القايمة
-                    // تاخد أي ارتفاع، والباقي كله للسلة.
-                    // ٣٩٠×٨٤٤: القايمة ١٩٠ (٣ نتايج) والسلة ~٢٣٠ (٣ صفوف).
-                    // ٣٩٠×٥٢٠ (كيبورد مفتوح): القايمة ٥٦ والسلة الباقي.
-                    // بنسيب للسلة ~٩٠ (عنوان القسم + سطرين مضغوطين) قبل ما
-                    // النتايج تاخد أي ارتفاع، والحد الأدنى ٦٠ (نتيجة واحدة).
-                    final double resultsH =
-                        (c.maxHeight - 105).clamp(60.0, 190.0).toDouble();
-                    return ValueListenableBuilder<PosCartState>(
-                      valueListenable: _cart,
-                      builder: (_, cart, __) {
-                        final String? notice = _catalogueNoticeText;
-                        return Column(
-                          children: [
-                            if (notice != null) _catalogueNotice(notice),
-                            // النتايج فوق السلة مش طبقة فوقها: قبل كده كانت
-                            // طبقة ٣٢٠px بتغطي أول السلة كلها على ٣٩٠
-                            // والكيبورد مفتوح، فالسلة ما كانتش باينة وانت
-                            // بتكتب — وده اللي محمد اشتكى منه.
-                            if (isSearching)
-                              SizedBox(
-                                height: resultsH,
-                                child: _searchResultsPanel(),
-                              )
-                            else if (_hasSearchableCatalogue)
-                              _searchHint(),
-                            _sectionLabel(
-                                // وانت بتكتب صف الخصم بيتشال، فعدد الأصناف
-                                // بيتكتب هنا عشان ما يغيبش عن الكاشير.
-                                text: isSearching
-                                    ? 'السلة · ${cart.lines.length}'
-                                    : 'السلة',
-                                icon: Icons.shopping_cart_outlined),
-                            Expanded(
-                              child: PosCartList(
-                                lines: cart.lines,
-                                // الكيبورد مفتوح = سطور مضغوطة بسطر واحد،
-                                // عشان السلة تعرض أصناف مش سطر واحد بيتقصّ.
-                                compact: isSearching,
-                                onBarcodeScanned: _onFieldBarcode,
-                                scannerMode: _scannerMode,
-                                focusLineKey: _focusLineKey,
-                                onFocusConsumed: () {
-                                  if (_focusLineKey != null) {
-                                    setState(() => _focusLineKey = null);
-                                  }
-                                },
-                                onQuantityChanged: _onQuantityChanged,
-                                onPriceChanged: _onPriceChanged,
-                                onRemove: _onRemoveLine,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-            ),
-            // البلوك السفلي ثابت في آخر الشاشة، والجسم بيتصغّر مع الكيبورد
-            // (`resizeToAvoidBottomInset: true`) فالسلة والصافي وزرار الدفع
-            // بيفضلوا فوق الكيبورد مش تحته.
-            ValueListenableBuilder<PosCartState>(
-                  valueListenable: _cart,
-                  builder: (_, cart, __) => Consumer(
-                    builder: (BuildContext ctx, WidgetRef ref, _) {
-                      // الوردية بتتقري هنا عشان زرار الدفع يبان مقفول من الأول
-                      // لو مفيش وردية مفتوحة، مش يرفض بعد الفاتورة.
-                      final bool shiftOpen = ref
-                          .watch(currentShiftProvider(widget.companyId))
-                          .maybeWhen(
-                            data: (dynamic r) => r?.data != null,
-                            orElse: () => true,
-                          );
-                      return PosBottomPanel(
-                        cart: cart,
-                        // وانت بتكتب: صف الخصم بيتشال، الصافي وزرار الدفع
-                        // بيفضلوا زي ما هم والسلة بتاخد المساحة.
-                        compact: isSearching,
-                        onDiscountChanged: _onDiscountChanged,
-                        onClearTap: _onClearCart,
-                        onPayTap: _openPayment,
-                        shiftOpen: shiftOpen,
-                        onOpenShift: () => _openShift(ref),
-                      );
-                    },
+        child: LayoutBuilder(
+          builder: (BuildContext ctx, BoxConstraints screen) {
+            // نفس بنية نقطة البيع في حسابي (pos_mobile_layout): المحتوى
+            // بيقف فوق الكيبورد، والبلوك السفلي ثابت في آخر الشاشة الحقيقية
+            // فالكيبورد بيغطيه. قبل كده كان الجسم بيصغّر والبلوك بيتزنق
+            // فوق الكيبورد فياكل مساحة السلة.
+            final double keyboard = MediaQuery.viewInsetsOf(ctx).bottom;
+            final double contentBottom =
+                keyboard > 0 ? keyboard : _panelHeight;
+            return Stack(
+              children: <Widget>[
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: contentBottom,
+                  child: Column(
+                    children: <Widget>[
+                      if (_banner != null) _bannerView(_banner!),
+                      OfflineBanner(
+                        dataSavedAt: _dataSavedAt,
+                        onTap: () => context.push('/pending-operations'),
+                      ),
+                      if (!isSearching)
+                        ValueListenableBuilder<PosCartState>(
+                          valueListenable: _cart,
+                          builder: (_, cart, __) => PosCustomerBar(
+                            customer: cart.customer,
+                            onTap: _openCustomerPicker,
+                            onClear: () => _cart.setCustomer(null),
+                          ),
+                        ),
+                      PosSearchField(
+                        controller: _searchCtrl,
+                        focusNode: _searchFocus,
+                        onTap: _onSearchTap,
+                        onChanged: (v) {
+                          setState(() => _searchQuery = v);
+                          _scheduleBarcodeAdd(v);
+                        },
+                        onSubmitted: _submitSearch,
+                        onScannerTap: _openScanner,
+                        onClear: () {
+                          _searchCtrl.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      ),
+                      Expanded(
+                        child: ValueListenableBuilder<PosCartState>(
+                          valueListenable: _cart,
+                          builder: (_, cart, __) {
+                            final String? notice = _catalogueNoticeText;
+                            return Stack(
+                              children: <Widget>[
+                                Column(
+                                  children: <Widget>[
+                                    if (notice != null)
+                                      _catalogueNotice(notice),
+                                    // زي حسابي: عنوان «السلة» وقت البحث بس،
+                                    // ومعاه عدد الأصناف عشان الخصم بيتشال.
+                                    if (isSearching)
+                                      _sectionLabel(
+                                          text: 'السلة · ${cart.lines.length}',
+                                          icon: Icons.shopping_cart_outlined)
+                                    else if (_hasSearchableCatalogue)
+                                      _searchHint(),
+                                    Expanded(
+                                      child: PosCartList(
+                                        lines: cart.lines,
+                                        compact: isSearching,
+                                        onBarcodeScanned: _onFieldBarcode,
+                                        scannerMode: _scannerMode,
+                                        focusLineKey: _focusLineKey,
+                                        onFocusConsumed: () {
+                                          if (_focusLineKey != null) {
+                                            setState(() => _focusLineKey = null);
+                                          }
+                                        },
+                                        onQuantityChanged: _onQuantityChanged,
+                                        onPriceChanged: _onPriceChanged,
+                                        onRemove: _onRemoveLine,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                // نتايج البحث طبقة عائمة فوق السلة (بحد
+                                // أقصى ٤٠٪ من الشاشة) مش بتزقّها لتحت.
+                                if (isSearching)
+                                  Positioned(
+                                    top: 0,
+                                    left: 0,
+                                    right: 0,
+                                    child: ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxHeight: screen.maxHeight * 0.4,
+                                      ),
+                                      child: _searchResultsPanel(),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-          ],
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: KeyedSubtree(
+                    key: _panelKey,
+                    child: ValueListenableBuilder<PosCartState>(
+                      valueListenable: _cart,
+                      builder: (_, cart, __) => Consumer(
+                        builder: (BuildContext ctx, WidgetRef ref, _) {
+                          // الوردية بتتقري هنا عشان زرار الدفع يبان مقفول
+                          // من الأول لو مفيش وردية مفتوحة.
+                          final bool shiftOpen = ref
+                              .watch(currentShiftProvider(widget.companyId))
+                              .maybeWhen(
+                                data: (dynamic r) => r?.data != null,
+                                orElse: () => true,
+                              );
+                          return PosBottomPanel(
+                            cart: cart,
+                            compact: isSearching,
+                            onDiscountChanged: _onDiscountChanged,
+                            onClearTap: _onClearCart,
+                            onPayTap: _openPayment,
+                            shiftOpen: shiftOpen,
+                            onOpenShift: () => _openShift(ref),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
-
   /// رسالة فوق قسم الأصناف، أو null لو مفيش حاجة تتقال.
   ///
   /// حالات مختلفة وكل واحدة ليها تصرّف:

@@ -66,6 +66,8 @@ class PosCartController extends ValueNotifier<PosCartState> {
     required double unitPrice,
     double? minPrice,
     double? maxPrice,
+    double? unitCost,
+    double? cataloguePrice,
     double? availableStock,
     double conversionFactor = 1,
   }) {
@@ -105,6 +107,8 @@ class PosCartController extends ValueNotifier<PosCartState> {
         unitPrice: unitPrice,
         minPrice: minPrice,
         maxPrice: maxPrice,
+        unitCost: unitCost,
+        cataloguePrice: cataloguePrice,
         availableStock: availableStock,
         conversionFactor: conversionFactor,
       ));

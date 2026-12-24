@@ -23,6 +23,7 @@ import '../../../sales/domain/sales_models.dart';
 import '../../../sales/data/sales_history_repository.dart';
 import '../../../sales/presentation/widgets/invoice_printer.dart';
 import '../../data/balance_payment_queue.dart';
+import '../../data/draft_cart_store.dart';
 import '../../data/held_cart_store.dart';
 import '../../data/pos_repository.dart';
 import '../../domain/barcode_input.dart';
@@ -49,6 +50,7 @@ import '../widgets/scanner_burst_capture.dart';
 import '../widgets/pos_unit_selector_sheet.dart';
 import 'pos_barcode_scanner_page.dart';
 import '../../../../core/errors/user_message.dart';
+import '../../../../core/live/data_revision.dart';
 import '../widgets/catalogue_notice_card.dart';
 import '../widgets/pos_section_label.dart';
 
@@ -147,6 +149,12 @@ class _PosPageState extends State<PosPage> {
   Timer? _balanceRefreshTimer;
   bool _refreshingCustomers = false;
 
+  /// حفظ تلقائي للسلة اللي المندوب لسه شغال عليها. السلة كانت في ذاكرة
+  /// الشاشة بس، فأي خروج من نقطة البيع كان بيمسحها.
+  Timer? _draftSaveTimer;
+  bool _draftRestored = false;
+  bool _refreshingCatalogue = false;
+
   /// مسحة شغالة على الشاشة دلوقتي: كل خانة بترفض الإدخال لحد ما تخلص.
   final ValueNotifier<bool> _scannerMode = ValueNotifier<bool>(false);
 
@@ -187,6 +195,11 @@ class _PosPageState extends State<PosPage> {
     _loadCostMap();
     _subscribeToBalances();
     _loadHeldCart();
+    _restoreDraftCart();
+    // السلة بتتحفظ مع كل تعديل، والشاشة بتقرا الكتالوج تاني لما حد يغيّر
+    // المخزون أو رصيد عميل من برّه.
+    _cart.addListener(_onCartChanged);
+    dataRevision.addListener(_onExternalDataChanged);
     _scannerCapture.attach();
   }
 
@@ -248,6 +261,12 @@ class _PosPageState extends State<PosPage> {
     _bannerTimer?.cancel();
     _balanceRefreshTimer?.cancel();
     _customersChannel?.unsubscribe();
+    dataRevision.removeListener(_onExternalDataChanged);
+    _cart.removeListener(_onCartChanged);
+    // آخر حفظ قبل ما الشاشة تقفل: التعديل اللي لسه في نافذة الـdebounce
+    // ما يضيعش لو المندوب خرج بسرعة.
+    _draftSaveTimer?.cancel();
+    unawaited(_persistDraft(_cart.state));
     _cart.dispose();
     _barcodeDebounce?.cancel();
     _fieldScanSettle?.cancel();
@@ -634,6 +653,9 @@ class _PosPageState extends State<PosPage> {
   void _preselectVisitCustomer() {
     final String? id = widget.initialCustomerId;
     if (id == null) return;
+    // سلة رجعت من آخر مرة بتاعة عميل تاني: الزيارة ما تخطفوش. العميل يتغيّر
+    // بقرار المندوب، مش عشانه فتح الشاشة من زيارة.
+    if (_cart.state.isNotEmpty) return;
     if (_cart.state.customer?.id == id) return;
     for (final PosCustomer c in _customers) {
       if (c.id == id) {
@@ -1129,6 +1151,112 @@ class _PosPageState extends State<PosPage> {
       setState(() => _heldCart = held);
     } on Object {
       // مفيش نسخة محفوظة أو اتلفت: الشاشة تفتح عادي من غير سلة معلقة.
+    }
+  }
+
+  /// بيتنادى مع كل تعديل في السلة: إضافة، كمية، سعر، عميل، خصم.
+  void _onCartChanged() {
+    _draftSaveTimer?.cancel();
+    _draftSaveTimer = Timer(const Duration(milliseconds: 400), () {
+      unawaited(_persistDraft(_cart.state));
+    });
+  }
+
+  Future<DraftCartStore> _draftStore() async => DraftCartStore(
+        await LocalSnapshots.instance(),
+        companyId: widget.companyId,
+        branchId: widget.branchId,
+      );
+
+  /// السلة بتتحفظ على الجهاز، فالمندوب اللي خرج من نقطة البيع (تاب تانية،
+  /// رجوع، قفل التطبيق) يلاقيها زي ما هي لما يرجع. السلة الفاضية بتتمسح
+  /// بدل ما تتخزن: مفيش فايدة من سلة فاضية محفوظة.
+  Future<void> _persistDraft(PosCartState cart) async {
+    try {
+      final DraftCartStore store = await _draftStore();
+      if (cart.isEmpty) {
+        await store.clear();
+      } else {
+        await store.save(cart);
+      }
+    } on Object {
+      // الحفظ على الجهاز فشل: السلة لسه في الشاشة، وده مش سبب يوقف البيع.
+    }
+  }
+
+  /// استعادة السلة اللي كانت مفتوحة آخر مرة على نفس الفرع.
+  Future<void> _restoreDraftCart() async {
+    if (_draftRestored) return;
+    _draftRestored = true;
+    try {
+      final PosCartState? draft = await (await _draftStore()).load();
+      if (!mounted || draft == null || draft.isEmpty) return;
+      // المستخدم بدا سلة بإيده قبل ما القراءة تخلص: اللي في إيده هو الأحدث.
+      if (_cart.state.isNotEmpty) return;
+      _cart.restore(draft);
+      _snack('رجّعنا السلة اللي كانت مفتوحة');
+    } on Object {
+      // مفيش نسخة محفوظة أو اتلفت: الشاشة تفتح فاضية.
+    }
+  }
+
+  /// حركة مخزون أو رصيد عميل حصلت من برّه الشاشة: نقرا الكتالوج تاني بهدوء،
+  /// من غير سبينر ومن غير ما نلمس السلة أو العميل المختار.
+  void _onExternalDataChanged() {
+    if (!mounted) return;
+    unawaited(_reloadCatalogue());
+  }
+
+  Future<void> _reloadCatalogue() async {
+    if (_refreshingCatalogue || !mounted) return;
+    _refreshingCatalogue = true;
+    try {
+      final List<Object?> loaded = await Future.wait<Object?>(<Future<Object?>>[
+        _repo.loadProducts(widget.companyId, widget.branchId),
+        _repo.loadCustomers(widget.companyId),
+      ]);
+      final CachedResult<List<PosProduct>> products =
+          loaded[0] as CachedResult<List<PosProduct>>;
+      final CachedResult<List<PosCustomer>> customers =
+          loaded[1] as CachedResult<List<PosCustomer>>;
+      if (!mounted) return;
+      _cachedProducts = products.data;
+      _cachedCustomers = customers.data;
+      _cachedFromDevice = products.fromCache;
+      _lastLoad = DateTime.now();
+      setState(() {
+        _allProducts = products.data;
+        _customers = customers.data;
+        _catalogueFromDevice = products.fromCache;
+        _dataSavedAt = products.fromCache ? products.savedAt : null;
+      });
+      // «المتاح» على سطور السلة بيتحرك مع الكتالوج، وإلا المندوب يفضل شايف
+      // رقم قديم ويقدر يبيع أكتر من اللي في عهدته فعلاً. نسخة الجهاز ما
+      // تنفعش هنا: وقت الشبكة بتقطع الأرقام اللي فيها هي أرقام آخر مرة شوفنا
+      // فيها السيرفر، فتصفير المتاح بيها يمنع بيع حقيقي.
+      if (!products.fromCache) {
+        _cart.refreshAvailability(<String, double>{
+          for (final PosProduct p in products.data) p.id: p.stockQty,
+        });
+      }
+      _syncAttachedCustomer(customers.data);
+    } on Object {
+      // القناة قالت إن في تغيير والقراءة فشلت (شبكة): اللي على الشاشة أحسن
+      // من شاشة خطأ، والحدث الجاي أو السحب للتحديث بيعيد المحاولة.
+    } finally {
+      _refreshingCatalogue = false;
+    }
+  }
+
+  /// الرصيد اللي على الشاشة بيتحرك مع السيرفر من غير ما العميل يتغيّر.
+  void _syncAttachedCustomer(List<PosCustomer> customers) {
+    final PosCustomer? attached = _cart.state.customer;
+    if (attached == null) return;
+    for (final PosCustomer c in customers) {
+      if (c.id == attached.id && c.balance != attached.balance) {
+        _cart.setCustomer(c);
+        return;
+      }
     }
   }
 

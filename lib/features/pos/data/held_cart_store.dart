@@ -42,6 +42,9 @@ class HeldCartStore {
 
   /// شكل الحفظ: نفس أسماء الحقول اللي الشاشة بتستخدمها، عشان اللي يتقرا
   /// يرجع زي ما كان بالحرف (سعر البند، الوحدة، المتاح، العميل، الخصم).
+  ///
+  /// DraftCartStore بيستخدم نفس encode/decode للسلة اللي لسه شغال
+  /// عليها، فأي حقل بيتحفظ في التعليق بيتحفظ في الاستعادة التلقائية كمان.
   static Map<String, dynamic> encode(PosCartState cart) => <String, dynamic>{
         'lines': <Map<String, dynamic>>[
           for (final PosCartLine line in cart.lines)

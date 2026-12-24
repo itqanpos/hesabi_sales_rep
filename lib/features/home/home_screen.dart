@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,9 +11,12 @@ import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../../../core/push/push_service.dart';
 
 import '../../core/local/connection_status.dart';
+import '../../core/live/data_revision.dart';
+import '../../core/live/live_updates.dart';
 import '../../core/local/master_data_warmup.dart';
 import '../../core/network/offline_queue.dart';
 import '../sales/domain/sales_revision.dart';
+import '../custody/presentation/providers/custody_providers.dart';
 import 'domain/activity_time_label.dart';
 import '../notifications/presentation/widgets/notifications_bell.dart';
 import 'widgets/quick_actions_grid.dart';
@@ -36,7 +40,7 @@ class HomeScreen extends StatefulWidget {
 /// فلوس الرئيسية بفاصل آلاف زي التصميم: «12,450» مش «12450».
 final NumberFormat _homeMoney = NumberFormat('#,##0', 'en');
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   SupabaseClient get _sb => widget.client ?? Supabase.instance.client;
   User? get _user => widget.currentUser ?? _sb.auth.currentUser;
 
@@ -346,6 +350,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _kpisLoading = false;
   String? _error;
 
+  /// اشتراك لحظي على حركة المخزون والعملاء — شغال طول ما الشاشة موجودة.
+  LiveUpdates? _liveUpdates;
+  String? _liveCompanyId;
+
   @override
   void initState() {
     super.initState();
@@ -353,16 +361,75 @@ class _HomeScreenState extends State<HomeScreen> {
     // أي بيعة أو مرتجع بيزيد العدّاد ده، فالرئيسية بتعيد قراءة أرقامها
     // بدل ما تفضل على أرقام ما قبل البيع.
     salesRevision.addListener(_onSalesChanged);
+    // والعدّاد ده بيزيد لما التغيير يجي من برّه التطبيق (فاتورة من جهاز
+    // تاني، تسليم عهدة، تحصيل) أو لما التطبيق يرجع من الخلفية.
+    dataRevision.addListener(_onDataChanged);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   void _onSalesChanged() {
+    if (!mounted) return;
+    _refresh();
+    // البيعة حرّكت المخزون، فالعهدة والبضاعة كمان محتاجين قراءة جديدة.
+    _invalidateRepData();
+  }
+
+  void _onDataChanged() {
     if (mounted) _refresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // التطبيق كان في الخلفية: اللي على الشاشة من وقتها. القناة اللحظية
+    // بتقطع مع الخلفية على أندرويد، فالرجوع بيعيد القراءة ويبطّل الشاشات
+    // (والرئيسية بتسمع العدّاد فبتعيد القراءة كمان).
+    _invalidateRepData();
+    bumpDataRevision();
   }
 
   @override
   void dispose() {
     salesRevision.removeListener(_onSalesChanged);
+    dataRevision.removeListener(_onDataChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    _liveUpdates?.dispose();
     super.dispose();
+  }
+
+  /// الاشتراك اللحظي على حركة المخزون والعملاء للشركة المفتوحة.
+  ///
+  /// من غيره، كل أرقام المندوب (عهدة، بضاعة، أرصدة عملاء) كانت تتحدّث بس
+  /// بالسحب للتحديث أو بإعادة فتح الشاشة.
+  void _startLiveUpdates() {
+    final String? companyId = _selectedCompanyId;
+    if (companyId == null || companyId == _liveCompanyId) return;
+    _liveUpdates?.dispose();
+    _liveCompanyId = companyId;
+    _liveUpdates = LiveUpdates(
+      client: _sb,
+      companyId: companyId,
+      onFlush: _onLiveFlush,
+    )..start();
+  }
+
+  void _onLiveFlush() {
+    if (!mounted) return;
+    _refresh();
+    _invalidateRepData();
+    bumpDataRevision();
+  }
+
+  /// مزوّدات العهدة والبضاعة بتقرا مرة واحدة وقت الفتح، فالإبطال ده هو اللي
+  /// بيخليها تقرا تاني بدل ما تفضل بأرقام ما قبل الحركة.
+  void _invalidateRepData() {
+    final String? companyId = _selectedCompanyId;
+    if (companyId == null || !mounted) return;
+    invalidateCustodyData(
+      ProviderScope.containerOf(context, listen: false).invalidate,
+      companyId: companyId,
+      branchId: _repBranchId ?? '',
+    );
   }
 
   Future<void> _bootstrap() async {
@@ -470,6 +537,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _loadKpis();
         _loadPendingOps();
         _warmOfflineData();
+        _startLiveUpdates();
       } else {
         _isRep = false;
         // أي حساب مش مربوط بمندوب يشوف الشرح — مدير أو غيره. قبل كده كان

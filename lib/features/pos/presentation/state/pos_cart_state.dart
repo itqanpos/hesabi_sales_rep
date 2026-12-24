@@ -155,6 +155,29 @@ class PosCartController extends ValueNotifier<PosCartState> {
         : value.copyWith(customer: customer);
   }
 
+  /// بيحدّث «المتاح» على سطور السلة من كتالوج جديد من غير ما يلمس الكميات
+  /// والأسعار.
+  ///
+  /// الكتالوج بيتقرا تاني لما حركة مخزون تحصل (فاتورة من جهاز تاني، تسليم
+  /// عهدة، مرتجع)، والسطور اللي في السلة لازم تاخد الرقم الجديد — وإلا المندوب
+  /// يفضل شايف المتاح القديم ويقدر يبيع أكتر من اللي في عهدته فعلاً.
+  ///
+  /// السطر اللي صنفه مابقاش في الكتالوج بياخد صفر، مش يسيب الرقم القديم.
+  void refreshAvailability(Map<String, double> stockByProductId) {
+    bool changed = false;
+    final List<PosCartLine> next = <PosCartLine>[];
+    for (final PosCartLine line in value.lines) {
+      final double nextStock = stockByProductId[line.productId] ?? 0;
+      if (nextStock == line.availableStock) {
+        next.add(line);
+        continue;
+      }
+      changed = true;
+      next.add(line.copyWith(availableStock: nextStock));
+    }
+    if (changed) value = value.copyWith(lines: next);
+  }
+
   /// أقصى نسبة خصم مسموحة — بتيجي من `company_settings.max_discount_percent`.
   double get maxDiscountPercent => _maxDiscountPercent;
 

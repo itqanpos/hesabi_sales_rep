@@ -66,3 +66,24 @@ final ownProductsProvider = FutureProvider.autoDispose.family<
     return PosRepository(client).loadProducts(key.companyId, key.branchId);
   },
 );
+
+/// بيبطّل كل مزوّد أرقامه بتتغيّر لما مخزون المندوب أو رصيد عميل يتحرك من أي
+/// مكان: فاتورة في المحل، تسليم عهدة، مرتجع، تسوية جرد، أو تحصيل.
+///
+/// الشاشات دي بتقرا مرة واحدة وقت الفتح (`autoDispose` بس مش بتعيد القراءة
+/// وهي مفتوحة)، فمن غير الإبطال ده الصفحة تفضل بأرقام ما قبل الحركة لحد ما
+/// المندوب يعمل سحب للتحديث بإيده.
+void invalidateCustodyData(
+  void Function(ProviderOrFamily) invalidate, {
+  required String companyId,
+  required String branchId,
+}) {
+  invalidate(ownCustodyDashboardProvider(companyId));
+  invalidate(ownCustodyLedgerProvider(companyId));
+  invalidate(ownStockProvider(companyId));
+  invalidate(mainWarehouseStockForRepProvider(companyId));
+  invalidate(myStockRequestsProvider(companyId));
+  invalidate(
+    ownProductsProvider((companyId: companyId, branchId: branchId)),
+  );
+}

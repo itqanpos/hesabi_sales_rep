@@ -164,14 +164,15 @@ class PosCartLine {
     return qty * factor;
   }
 
-  PosCartLine copyWith({double? quantity, double? unitPrice}) => PosCartLine(
+  PosCartLine copyWith({double? quantity, double? unitPrice, double? availableStock}) => PosCartLine(
     productId: productId, productName: productName,
     unitId: unitId, unitName: unitName,
     quantity: quantity ?? this.quantity,
     unitPrice: unitPrice ?? this.unitPrice,
     minPrice: minPrice, maxPrice: maxPrice,
     unitCost: unitCost, cataloguePrice: cataloguePrice,
-    availableStock: availableStock, conversionFactor: conversionFactor,
+    availableStock: availableStock ?? this.availableStock,
+    conversionFactor: conversionFactor,
   );
 
   /// أرضية «ممنوع أقل من التكلفة» = min(سعر الكتالوج, التكلفة).

@@ -188,12 +188,10 @@ void main() {
     await tester.tap(find.byKey(const Key('result')));
     await tester.pumpAndSettle();
 
-    expect(find.text('الوحدة والكمية'), findsOneWidget);
-    // «كرتونة» = 12 كيس والمتاح 10، فالحد بيرفضها — بنختار الوحدة الأساسية.
+    expect(find.text('اختر وحدة البيع'), findsOneWidget);
+    // الشيت وحدات بس: الدوسة على الوحدة بترجّعها لنقطة البيع على طول، مفيش
+    // كمية ولا سعر ولا زرار «أضف للسلة» هنا (قرار محمد 24/12/2026).
     await tester.tap(find.text('كيس'));
-    await tester.pumpAndSettle();
-    // الشيت بقى فيه كمية وسعر، فالإضافة بتتأكد بزرار «أضف للسلة».
-    await tester.tap(find.text('أضف للسلة'));
     await tester.pumpAndSettle();
 
     final _HarnessState state = _state(tester);

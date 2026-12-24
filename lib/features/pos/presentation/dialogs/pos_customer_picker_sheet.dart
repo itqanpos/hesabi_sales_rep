@@ -10,12 +10,23 @@ class PosCustomerPickerSheet extends StatefulWidget {
 class _PosCustomerPickerSheetState extends State<PosCustomerPickerSheet> {
   String _q = '';
   @override Widget build(BuildContext context) {
-    final f = widget.customers.where((c) => (c['name'] ?? '').toString().contains(_q)).toList();
+    // نفس بحث حسابي: بالاسم أو التليفون أو الكود، ومش حساس لحالة الحروف.
+    final String q = _q.trim().toLowerCase();
+    final f = q.isEmpty
+        ? widget.customers
+        : widget.customers.where((c) {
+            final String name = (c['name'] ?? '').toString().toLowerCase();
+            final String phone = (c['phone'] ?? '').toString().toLowerCase();
+            final String code = (c['code'] ?? c['customer_code'] ?? '')
+                .toString()
+                .toLowerCase();
+            return name.contains(q) || phone.contains(q) || code.contains(q);
+          }).toList();
     return Container(padding: const EdgeInsets.all(16), height: MediaQuery.of(context).size.height * 0.7,
       child: Column(children: [
         const Text('اختيار العميل', style: TextStyle(fontSize: AppFontSize.s18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
-        TextField(decoration: const InputDecoration(hintText: 'بحث...', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: (v) => setState(() => _q = v)),
+        TextField(decoration: const InputDecoration(hintText: 'ابحث بالاسم أو التليفون أو الكود', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: (v) => setState(() => _q = v)),
         const SizedBox(height: 8),
         Expanded(child: ListView.builder(itemCount: f.length, itemBuilder: (_, i) => ListTile(
           leading: const CircleAvatar(child: Icon(Icons.person)),

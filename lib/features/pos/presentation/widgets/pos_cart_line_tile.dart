@@ -14,6 +14,9 @@ class PosCartLineTile extends StatefulWidget {
   final ValueChanged<double> onPriceChanged;
   final VoidCallback onRemove;
 
+  /// رسالة قصيرة للمستخدم (سعر مرفوض، صنف مقفول). الشاشة هي اللي بتعرضها.
+  final ValueChanged<String>? onMessage;
+
   /// نسخة مضغوطة بسطر واحد لكل صنف. بتستعمل وانت بتكتب في البحث (الكيبورد
   /// مفتوح والمساحة ضيقة)، وترجع للسطرين أول ما البحث يتفضّى.
   final bool compact;
@@ -38,6 +41,7 @@ class PosCartLineTile extends StatefulWidget {
     required this.onQuantityChanged,
     required this.onPriceChanged,
     required this.onRemove,
+    this.onMessage,
     this.compact = false,
     this.onBarcodeScanned,
     this.scannerMode,
@@ -53,7 +57,12 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
   late final FocusNode _qtyFocusNode;
   late final TextEditingController _qtyCtrl;
   late final TextEditingController _priceCtrl;
+  late final FocusNode _priceFocusNode;
   String? _priceError;
+
+  /// آخر سعر اتطبّق من الخانة. «تم» بيسيب التركيز، فالـcommit بيتنادى مرتين
+  /// لنفس الرقم — الحاجز ده بيمنع تطبيقه مرتين.
+  late double _lastCommittedPrice;
 
   @override
   void initState() {
@@ -67,6 +76,12 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
     final priceText = widget.line.unitPrice.toStringAsFixed(2);
     _priceCtrl = TextEditingController(text: priceText);
     _priceCtrl.selection = TextSelection.collapsed(offset: priceText.length);
+
+    // التركيز على خانة السعر = تحديد الرقم كله، والقرار بيتاخد عند الخروج
+    // منها (أو زر «تم») مش مع كل حرف. الفحص حرف بحرف كان بيرجّع الخانة لأول
+    // رقم تحت الحد الأدنى، فالمندوب ما كانش يقدر يكتب سعر جديد خالص.
+    _priceFocusNode = FocusNode()..addListener(_onPriceFocusChanged);
+    _lastCommittedPrice = widget.line.unitPrice;
 
     // الخانة بترجع لكمية السلة لما تسيب التركيز ونصّها مش رقم. اتشافت مرة
     // خانة كمية فاضية في أول سطر بعد ما السطر يتضاف من البحث، والإجمالي
@@ -94,10 +109,13 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
       }
     }
 
-    // مزامنة السعر
-    if (widget.line.unitPrice != oldWidget.line.unitPrice) {
+    // مزامنة السعر — ما نلمسش الخانة وهي في إيد المندوب بيكتب فيها.
+    if (widget.line.unitPrice != oldWidget.line.unitPrice &&
+        !_priceFocusNode.hasFocus) {
       final text = widget.line.unitPrice.toStringAsFixed(2);
       _priceCtrl.text = text;
+      _priceCtrl.selection = TextSelection.collapsed(offset: text.length);
+      _lastCommittedPrice = widget.line.unitPrice;
     }
 
     // ⬇️ عند تغيّر shouldFocus من false → true → ركّز
@@ -156,6 +174,8 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
 
   @override
   void dispose() {
+    _priceFocusNode.removeListener(_onPriceFocusChanged);
+    _priceFocusNode.dispose();
     _qtyFocusNode.removeListener(_repairQtyTextOnBlur);
     _qtyFocusNode.dispose();
     _qtyCtrl.dispose();
@@ -169,11 +189,7 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
   /// سعر أو فوق أعلى سعر. نفس قاعدة الكاشير في حسابي.
   String? _priceIssue(double price) {
     final PosCartLine line = widget.line;
-    if (price <= 0) {
-      return line.priceRangeMessage.isNotEmpty
-          ? line.priceRangeMessage
-          : 'السعر لازم يكون أكبر من صفر';
-    }
+    if (price <= 0) return 'السعر لازم يكون أكبر من صفر';
     // نفس قاعدة حسابي: الأرضية = max(حد الصنف الأدنى, min(الكتالوج, التكلفة)).
     if (line.priceFloor > 0 && price < line.priceFloor) {
       return line.priceRangeMessage.isNotEmpty
@@ -216,55 +232,134 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
     );
   }
 
-  /// حقل سعر صغير للنسخة المضغوطة (نفس الكنترولر ونفس الفحص).
+  /// حقل سعر صغير للنسخة المضغوطة.
+  ///
+  /// القرار بيتاخد لما المندوب يخلص الكتابة (زر «تم» أو ما يسيب الخانة)،
+  /// زي حسابي بالحرف. الفحص مع كل حرف كان بيرجّع الخانة لأول رقم تحت الحد
+  /// الأدنى، فالسعر ما كانش بيتعدل أصلاً في حدود الأدنى والأعلى.
+  ///
+  /// الصنف اللي مله حدود سعر: الخانة مقفولة (`readOnly`) زي حسابي — السعر
+  /// بيتعدل من شاشة الصنف، واللمسة بتقول له كده.
   Widget _compactPriceField() {
-    return SizedBox(
+    final PosCartLine line = widget.line;
+    final bool locked = !line.hasPriceRange;
+    final Widget field = SizedBox(
       width: 56,
       height: 26,
       child: TextField(
         controller: _priceCtrl,
-        // الصنف اللي مله حدود سعر: الخانة بتستقبل التركيز (عشان مسحة
-        // الباركود اللي بتقع عليها تتنقل للبحث) لكن **السعر مستحيل يتغير** —
-        // كل إدخال بيرجع للقيمة الحالية في `onChanged`.
+        focusNode: _priceFocusNode,
+        readOnly: locked,
         textAlign: TextAlign.center,
+        textInputAction: TextInputAction.done,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [
           FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
         ],
         style: const TextStyle(
             fontSize: AppFontSize.s125, fontWeight: FontWeight.w700),
+        onSubmitted: (_) => _commitPrice(),
         onChanged: (v) {
           if (_guardBarcode(
             v,
             _priceCtrl,
-            widget.line.unitPrice.toStringAsFixed(2),
+            line.unitPrice.toStringAsFixed(2),
           )) {
             return;
           }
-          // مفيش حدود سعر للصنف = السعر مقفول: بنرجّع القيمة زي ما كانت
-          // ومناديش onPriceChanged، فالسعر ما بيتغيرش أبدًا.
-          if (!widget.line.hasPriceRange) {
-            final String keep = widget.line.unitPrice.toStringAsFixed(2);
-            _priceCtrl.text = keep;
-            _priceCtrl.selection = TextSelection.collapsed(offset: keep.length);
-            return;
-          }
-          final n = double.tryParse(v) ?? 0;
-          final String? issue = _priceIssue(n);
-          if (issue != null) {
-            setState(() => _priceError = issue);
-            _priceCtrl.text = widget.line.unitPrice.toStringAsFixed(2);
-            _priceCtrl.selection =
-                TextSelection.collapsed(offset: _priceCtrl.text.length);
-            return;
-          }
+          // بنشيل رسالة الخطأ القديمة بس، من غير ما نطبّق أو نرفض: القيمة
+          // اللي على الشاشة لسه تحت التعديل.
           if (_priceError != null) setState(() => _priceError = null);
-          if (n > 0) widget.onPriceChanged(n);
         },
         decoration: _inputDec(),
       ),
     );
+    if (!locked) return field;
+    // خانة مقفولة: مفيش كيبورد، واللمسة بتقول السعر بيتعدل منين.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        FocusManager.instance.primaryFocus?.unfocus();
+        _say('السعر مقفول — بيتعدل من شاشة الصنف');
+      },
+      child: AbsorbPointer(child: field),
+    );
   }
+
+  void _say(String message) {
+    if (widget.onMessage != null) {
+      widget.onMessage!(message);
+      return;
+    }
+    setState(() => _priceError = message);
+  }
+
+  void _onPriceFocusChanged() {
+    if (!mounted) return;
+    if (_priceFocusNode.hasFocus) {
+      // تحديد الرقم كله: أول رقم جديد بيمسح القديم، بدل ما يتضاف عليه.
+      _priceCtrl.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _priceCtrl.text.length,
+      );
+      setState(() {});
+      return;
+    }
+    setState(() {});
+    _commitPrice();
+  }
+
+  /// بيطبّق السعر اللي في الخانة لو داخل حدود الصنف، أو بيرفضه برسالة
+  /// فيها الحدود وبيرجّع السعر القديم.
+  void _commitPrice() {
+    final PosCartLine line = widget.line;
+    final String raw = _priceCtrl.text.trim();
+
+    if (raw.isEmpty) {
+      _resetPrice();
+      return;
+    }
+    // الصنف اللي مله حدود سعر مقفول: بنرجّع القيمة زي ما هي.
+    if (!line.hasPriceRange) {
+      _resetPrice();
+      return;
+    }
+    final double? n = double.tryParse(raw);
+    if (n == null) {
+      _refusePrice('اكتب سعر صحيح');
+      return;
+    }
+    final String? issue = _priceIssue(n);
+    if (issue != null) {
+      _refusePrice(issue);
+      return;
+    }
+    if (_priceError != null) setState(() => _priceError = null);
+    if (n != _lastCommittedPrice) {
+      _lastCommittedPrice = n;
+      widget.onPriceChanged(n);
+    }
+    final String text = n.toStringAsFixed(2);
+    _priceCtrl.text = text;
+    _priceCtrl.selection = TextSelection.collapsed(offset: text.length);
+  }
+
+  void _refusePrice(String message) {
+    _resetPrice();
+    _say(message);
+  }
+
+  void _resetPrice() {
+    final String keep = widget.line.unitPrice.toStringAsFixed(2);
+    _priceCtrl.text = keep;
+    _priceCtrl.selection = TextSelection.collapsed(offset: keep.length);
+    if (_priceError != null && mounted) setState(() => _priceError = null);
+  }
+
+  /// سطر حدود السعر بيتعرض وقت التعديل أو لما السعر يترفض.
+  bool get _showPriceHint =>
+      widget.line.hasPriceRange &&
+      (_priceFocusNode.hasFocus || _priceError != null);
 
   /// سطر واحد زي حسابي: الاسم (باقي العرض + ellipsis) · الكمية · السعر ·
   /// الإجمالي · الحذف. مفيش labels جنب الخانات على 390.
@@ -299,6 +394,23 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
                     style: const TextStyle(
                         fontSize: AppFontSize.s10,
                         color: AppColors.textSecondary),
+                  ),
+                // حدود السعر بتظهر وانت بتعدّل السعر (أو لما السعر يترفض):
+                // «أقل سعر 28 وأعلى سعر 36» — نفس سطر حسابي.
+                if (_showPriceHint)
+                  Text(
+                    _priceError ?? widget.line.priceRangeMessage,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppFontSize.s10,
+                      fontWeight: _priceError != null
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                      color: _priceError != null
+                          ? AppColors.danger
+                          : AppColors.textSecondary,
+                    ),
                   ),
               ],
             ),

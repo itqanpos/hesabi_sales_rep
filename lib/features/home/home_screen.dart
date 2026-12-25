@@ -13,6 +13,7 @@ import '../../../../core/push/push_service.dart';
 import '../../core/local/connection_status.dart';
 import '../../core/live/data_revision.dart';
 import '../../core/live/live_updates.dart';
+import '../../core/session/startup_retry.dart';
 import '../../core/local/master_data_warmup.dart';
 import '../../core/network/offline_queue.dart';
 import '../sales/domain/sales_revision.dart';
@@ -357,7 +358,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _bootstrap();
+    // أول تحميل بيمشي على شبكة لسه بتفتح، فبنجرّب كام مرة بتجديد توكن
+    // حقيقي قبل ما نعرض شاشة الخطأ.
+    _bootstrapWithRetry();
     // أي بيعة أو مرتجع بيزيد العدّاد ده، فالرئيسية بتعيد قراءة أرقامها
     // بدل ما تفضل على أرقام ما قبل البيع.
     salesRevision.addListener(_onSalesChanged);
@@ -429,6 +432,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ProviderScope.containerOf(context, listen: false).invalidate,
       companyId: companyId,
       branchId: _repBranchId ?? '',
+    );
+  }
+
+  /// «إعادة المحاولة» الحقيقية: تجديد توكن الجلسة من جديد وبعدها التحميل،
+  /// مع محاولات صامتة (٣ إجمالًا) قبل ما شاشة الخطأ تظهر تاني.
+  Future<void> _bootstrapWithRetry() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    await runStartupWithRetry(
+      refreshSession: () => _refreshSessionQuietly(_sb),
+      attempt: () async {
+        await _bootstrap();
+        return _error == null;
+      },
     );
   }
 
@@ -821,7 +842,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Text(_error!, textAlign: TextAlign.center),
                 const SizedBox(height: 16),
                 ElevatedButton(
-                    onPressed: _bootstrap,
+                    onPressed: _bootstrapWithRetry,
                     child: const Text('إعادة المحاولة')),
                 TextButton(
                     onPressed: _logout,

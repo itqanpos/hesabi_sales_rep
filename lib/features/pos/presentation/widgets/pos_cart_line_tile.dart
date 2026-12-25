@@ -286,12 +286,11 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
     );
   }
 
+  /// رسالة للمستخدم: سطر أحمر تحت اسم الصنف + نفس الكلام على الشاشة
+  /// (SnackBar) — الاتنين عشان الرسالة ما تتوهش في زحمة السلة.
   void _say(String message) {
-    if (widget.onMessage != null) {
-      widget.onMessage!(message);
-      return;
-    }
     setState(() => _priceError = message);
+    widget.onMessage?.call(message);
   }
 
   void _onPriceFocusChanged() {
@@ -334,9 +333,10 @@ class _PosCartLineTileState extends State<PosCartLineTile> {
       _refusePrice(issue);
       return;
     }
-    if (_priceError != null) setState(() => _priceError = null);
     if (n != _lastCommittedPrice) {
       _lastCommittedPrice = n;
+      // سعر سليم اتطبق: رسالة الرفض القديمة مبقى لها معنى.
+      if (_priceError != null) setState(() => _priceError = null);
       widget.onPriceChanged(n);
     }
     final String text = n.toStringAsFixed(2);

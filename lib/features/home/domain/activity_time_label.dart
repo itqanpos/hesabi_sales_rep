@@ -14,8 +14,7 @@ import '../../../core/time/company_time.dart';
 /// محسوبين بتوقيت **الشركة** مش بتوقيت الجهاز ولا UTC.
 String activityWhenLabel(DateTime value, {DateTime? now}) {
   final DateTime local = CompanyTime.of(value);
-  final DateTime today = _dayOf(now == null ? CompanyTime.of(DateTime.now()) : CompanyTime.of(now));
-  final int days = today.difference(_dayOf(local)).inDays;
+  final int days = CompanyTime.daysAgo(value, now: now);
   final String time = DateFormat('HH:mm', 'en').format(local);
 
   if (days <= 0) return time; // النهاردة: الساعة لوحدها كفاية
@@ -23,5 +22,3 @@ String activityWhenLabel(DateTime value, {DateTime? now}) {
   if (days == 2) return 'قبل يومين $time';
   return '${DateFormat('dd/MM/yyyy', 'en').format(local)} · $time';
 }
-
-DateTime _dayOf(DateTime value) => DateTime(value.year, value.month, value.day);

@@ -17,8 +17,13 @@ class ConnectionStatus {
   /// succeeds again.
   final ValueNotifier<bool> offline = ValueNotifier<bool>(false);
 
+  /// وقت آخر قراءة نجحت من السيرفر. الشارة في الهيدر بتعرضه للمندوب عشان
+  /// يعرف بياناته قد إيه وقت ما يكون من غير نت.
+  final ValueNotifier<DateTime?> lastSyncedAt = ValueNotifier<DateTime?>(null);
+
   void markReachable() {
     if (offline.value) offline.value = false;
+    lastSyncedAt.value = DateTime.now();
   }
 
   void markUnreachable() {
@@ -26,5 +31,8 @@ class ConnectionStatus {
   }
 
   /// For tests.
-  void reset() => offline.value = false;
+  void reset() {
+    offline.value = false;
+    lastSyncedAt.value = null;
+  }
 }

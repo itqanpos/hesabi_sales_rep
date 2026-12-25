@@ -153,7 +153,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 value: percent / 100,
                 minHeight: 5,
                 backgroundColor: AppColors.border,
-                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.success),
+                valueColor:
+                    const AlwaysStoppedAnimation<Color>(AppColors.success),
               ),
             ),
             const SizedBox(height: 4),
@@ -174,6 +175,43 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// تفاصيل الاتصال: المندوب بيدوس على شارة الهيدر فيعرف بياناته من إمتى.
+  void _showConnectionDetails() {
+    final bool offline = ConnectionStatus.instance.offline.value;
+    final DateTime? syncedAt = ConnectionStatus.instance.lastSyncedAt.value;
+    final String synced = syncedAt == null
+        ? 'لسه مفيش قراءة ناجحة من السيرفر على الجهاز ده.'
+        : 'آخر تحديث للبيانات: ${DateFormat('dd/MM HH:mm').format(syncedAt.toLocal())}';
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(offline ? 'بدون اتصال' : 'متصل'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(offline
+                ? 'التطبيق شغال على نسخة محفوظة على الجهاز. البيع والتحصيل '
+                    'بيتحفظوا هنا وهيتنفذوا أول ما الشبكة ترجع.'
+                : 'البيانات بتتحدث من السيرفر كل ما تفتح التطبيق وفيه نت.'),
+            const SizedBox(height: 8),
+            Text(synced),
+            if (_pendingOps > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              Text('$_pendingOps عملية مستنية الإرسال.'),
+            ],
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('تمام'),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// حالة النظام: سطر واحد رفيع — أونلاين/أوفلاين + عدد العمليات المستنية.
   Widget _buildSystemStrip() {
     return ValueListenableBuilder<bool>(
@@ -181,40 +219,44 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       builder: (BuildContext context, bool offline, Widget? _) {
         final Color color = offline ? AppColors.warning : AppColors.success;
         final String label = offline ? 'غير متصل' : 'متصل';
-        final String pending = _pendingOps > 0
-            ? ' · $_pendingOps في الانتظار'
-            : '';
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    '$label$pending',
-                    style: TextStyle(
-                      fontSize: AppFontSize.s11,
-                      fontWeight: FontWeight.w600,
-                      color: color,
+        final String pending =
+            _pendingOps > 0 ? ' · $_pendingOps في الانتظار' : '';
+        return InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: _showConnectionDetails,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration:
+                      BoxDecoration(color: color, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      '$label$pending',
+                      style: TextStyle(
+                        fontSize: AppFontSize.s11,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
+                      maxLines: 1,
                     ),
-                    maxLines: 1,
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -498,8 +540,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final first = _memberships.first;
       _selectedCompanyId = first['company_id'] as String;
       _selectedRole = first['role'] as String?;
-      _selectedCompanyName =
-          (first['companies'] as Map?)?['name'] as String?;
+      _selectedCompanyName = (first['companies'] as Map?)?['name'] as String?;
 
       await _loadCompanyContext();
     } catch (e) {
@@ -540,19 +581,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       _isManager = ['owner', 'manager', 'admin'].contains(_selectedRole);
 
-      final reps = await client
-          .from('sales_reps')
-          .select('id, branch_id, rep_type')
-          .eq('company_id', _selectedCompanyId!)
-          .eq('user_id', user.id)
-          .eq('is_active', true)
-          .limit(1);
+      // سجل المندوب بيتقرأ من نسخة الجهاز لو الشبكة قطعت: من غيره التطبيق
+      // كان بيفضل على شاشة خطأ ومحدش يوصل لشاشة البيع أصلًا.
+      final SnapshotCache cache = await LocalSnapshots.instance();
+      final CachedResult<Object?> reps = await loadJsonCached(
+        cache: cache,
+        key: 'home.rep.${user.id}.$_selectedCompanyId',
+        what: 'سجل المندوب',
+        fetch: () => client
+            .from('sales_reps')
+            .select('id, branch_id, rep_type')
+            .eq('company_id', _selectedCompanyId!)
+            .eq('user_id', user.id)
+            .eq('is_active', true)
+            .limit(1),
+      );
 
-      if ((reps as List).isNotEmpty) {
+      if ((reps.data as List<dynamic>).isNotEmpty) {
         _isRep = true;
         _notLinkedToRep = false;
-        _repId = reps.first['id'] as String;
-        _repBranchId = reps.first['branch_id'] as String?;
+        final Map<String, dynamic> repRow = Map<String, dynamic>.from(
+            (reps.data as List<dynamic>).first as Map);
+        _repId = repRow['id'] as String;
+        _repBranchId = repRow['branch_id'] as String?;
 
         if (mounted) setState(() => _loading = false);
         _loadKpis();
@@ -602,11 +653,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       double _n(dynamic v) => (v as num?)?.toDouble() ?? 0;
       int _i(dynamic v) => ((v as num?)?.toInt()) ?? 0;
 
-      _todaySales       = _n(data['today_sales']);
-      _todayInvoices    = _i(data['today_invoices']);
+      _todaySales = _n(data['today_sales']);
+      _todayInvoices = _i(data['today_invoices']);
       _todayCollections = _n(data['today_collections']);
-      _monthlyTarget     = _n(data['monthly_target']);
-      _monthlySales      = _n(data['month_sales']);
+      _monthlyTarget = _n(data['monthly_target']);
+      _monthlySales = _n(data['month_sales']);
 
       final sales = (data['recent_sales'] as List?) ?? const [];
       final payments = (data['recent_payments'] as List?) ?? const [];
@@ -650,14 +701,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _onCompanyChanged(String? companyId) async {
     if (companyId == null || companyId == _selectedCompanyId) return;
-    final m = _memberships.firstWhere(
-        (e) => e['company_id'] == companyId,
+    final m = _memberships.firstWhere((e) => e['company_id'] == companyId,
         orElse: () => {});
     setState(() {
       _selectedCompanyId = companyId;
       _selectedRole = m['role'] as String?;
-      _selectedCompanyName =
-          (m['companies'] as Map?)?['name'] as String?;
+      _selectedCompanyName = (m['companies'] as Map?)?['name'] as String?;
     });
     await _loadCompanyContext();
   }
@@ -673,8 +722,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) context.go('/login');
   }
 
-  void _showMessage(String msg) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(msg)));
+  void _showMessage(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
   // ═════════════════════════════════════════════════════════════
   //    Greeting + helpers
@@ -824,8 +873,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(
-        body: Center(
-            child: CircularProgressIndicator(color: AppColors.primary)),
+        body:
+            Center(child: CircularProgressIndicator(color: AppColors.primary)),
       );
     }
 
@@ -845,8 +894,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     onPressed: _bootstrapWithRetry,
                     child: const Text('إعادة المحاولة')),
                 TextButton(
-                    onPressed: _logout,
-                    child: const Text('تسجيل الخروج')),
+                    onPressed: _logout, child: const Text('تسجيل الخروج')),
               ],
             ),
           ),
@@ -863,11 +911,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.person_off_outlined, size: 56, color: AppColors.warning),
+                const Icon(Icons.person_off_outlined,
+                    size: 56, color: AppColors.warning),
                 const SizedBox(height: 16),
                 const Text(
                   'الحساب ده مش مربوط بمندوب',
-                  style: TextStyle(fontSize: AppFontSize.s18, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                      fontSize: AppFontSize.s18, fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
@@ -1061,7 +1111,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 2),
                 Text(timeStr,
                     style: const TextStyle(
-                        fontSize: AppFontSize.s11, color: AppColors.textSecondary)),
+                        fontSize: AppFontSize.s11,
+                        color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -1092,8 +1143,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       actions: [
         if (_selectedCompanyId != null)
           NotificationsBell(companyId: _selectedCompanyId!),
-        IconButton(
-            icon: const Icon(Icons.logout), onPressed: _logout),
+        IconButton(icon: const Icon(Icons.logout), onPressed: _logout),
       ],
       flexibleSpace: FlexibleSpaceBar(
         background: Container(
@@ -1127,8 +1177,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   Row(
                     children: [
                       Icon(Icons.business,
-                          color: Colors.white.withOpacity(0.85),
-                          size: 14),
+                          color: Colors.white.withOpacity(0.85), size: 14),
                       const SizedBox(width: 5),
                       Expanded(
                         child: Text(
@@ -1171,8 +1220,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             return DropdownMenuItem<String>(
               value: m['company_id'] as String,
               child: Text(name,
-                  style:
-                      const TextStyle(fontWeight: FontWeight.w600)),
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
             );
           }).toList(),
           onChanged: _onCompanyChanged,
@@ -1223,7 +1271,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               color: AppColors.text)),
     );
   }
-
 }
 
 // ============================================================
@@ -1268,18 +1315,26 @@ class HomeQuickActions {
 @visibleForTesting
 List<QuickActionSpec> homeQuickActionSpecs(HomeQuickActions a) {
   return <QuickActionSpec>[
-    QuickActionSpec('بيع جديد', Icons.point_of_sale, AppColors.success, a.onSell),
+    QuickActionSpec(
+        'بيع جديد', Icons.point_of_sale, AppColors.success, a.onSell),
     QuickActionSpec('فواتير', Icons.receipt_long, AppColors.info, a.onInvoices),
     QuickActionSpec('عملاء', Icons.people_alt, AppColors.purple, a.onCustomers),
-    QuickActionSpec('تحصيل', Icons.payments, AppColors.warning, a.onCollections),
-    QuickActionSpec('العهدة', Icons.inventory_2, AppColors.primary, a.onCustody),
-    QuickActionSpec('مرتجعات', Icons.assignment_return, AppColors.danger, a.onReturns),
-    QuickActionSpec('الوردية', Icons.lock_clock, AppColors.warningStrong, a.onShifts),
+    QuickActionSpec(
+        'تحصيل', Icons.payments, AppColors.warning, a.onCollections),
+    QuickActionSpec(
+        'العهدة', Icons.inventory_2, AppColors.primary, a.onCustody),
+    QuickActionSpec(
+        'مرتجعات', Icons.assignment_return, AppColors.danger, a.onReturns),
+    QuickActionSpec(
+        'الوردية', Icons.lock_clock, AppColors.warningStrong, a.onShifts),
     QuickActionSpec('الزيارات', Icons.place, AppColors.purpleDark, a.onVisits),
-    QuickActionSpec('التقارير', Icons.bar_chart, AppColors.infoStrong, a.onReports),
+    QuickActionSpec(
+        'التقارير', Icons.bar_chart, AppColors.infoStrong, a.onReports),
     QuickActionSpec('الأهداف', Icons.flag, AppColors.successDark, a.onTargets),
-    QuickActionSpec('الإعدادات', Icons.tune, AppColors.textSecondary, a.onSettings),
+    QuickActionSpec(
+        'الإعدادات', Icons.tune, AppColors.textSecondary, a.onSettings),
     if (a.onAdminReps != null)
-      QuickActionSpec('المندوبين', Icons.admin_panel_settings, AppColors.grey, a.onAdminReps!),
+      QuickActionSpec('المندوبين', Icons.admin_panel_settings, AppColors.grey,
+          a.onAdminReps!),
   ];
 }

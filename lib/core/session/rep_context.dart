@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../local/snapshot_cache.dart';
 import '../telemetry/telemetry.dart';
 
 /// الشركة والفرع اللي التطبيق شغال عليهم للمستخدم الحالي.
@@ -58,31 +59,46 @@ final repContextProvider = FutureProvider.autoDispose<RepContext?>((ref) async {
 
   if (user == null) return null;
 
-  final memberships = await client
-      .from('company_members')
-      .select('company_id, role')
-      .eq('user_id', user.id)
-      .eq('is_active', true)
-      .limit(1);
+  // العضوية وسجل المندوب بيتقرأوا من نسخة الجهاز لو الشبكة قطعت، عشان
+  // الشاشات تفتح من غير نت بدل ما الوصول للسيرفر يبقى شرط للفتح.
+  final SnapshotCache cache = await LocalSnapshots.instance();
 
-  if ((memberships as List).isEmpty) return null;
+  final CachedResult<Object?> memberships = await loadJsonCached(
+    cache: cache,
+    key: 'session.memberships.${user.id}',
+    what: 'الشركات',
+    fetch: () => client
+        .from('company_members')
+        .select('company_id, role')
+        .eq('user_id', user.id)
+        .eq('is_active', true)
+        .limit(1),
+  );
+
+  final List<dynamic> memberRows = memberships.data as List<dynamic>;
+  if (memberRows.isEmpty) return null;
   final Map<String, dynamic> first =
-      Map<String, dynamic>.from(memberships.first as Map);
+      Map<String, dynamic>.from(memberRows.first as Map);
   final String companyId = first['company_id'] as String;
 
-  final reps = await client
-      .from('sales_reps')
-      .select('id, branch_id')
-      .eq('company_id', companyId)
-      .eq('user_id', user.id)
-      .eq('is_active', true)
-      .limit(1);
+  final CachedResult<Object?> reps = await loadJsonCached(
+    cache: cache,
+    key: 'session.rep.${user.id}.$companyId',
+    what: 'سجل المندوب',
+    fetch: () => client
+        .from('sales_reps')
+        .select('id, branch_id')
+        .eq('company_id', companyId)
+        .eq('user_id', user.id)
+        .eq('is_active', true)
+        .limit(1),
+  );
 
-  final String? branchId = (reps as List).isEmpty
-      ? null
-      : reps.first['branch_id'] as String?;
+  final List<dynamic> repRows = reps.data as List<dynamic>;
+  final String? branchId =
+      repRows.isEmpty ? null : repRows.first['branch_id'] as String?;
   final String? salesRepId =
-      (reps as List).isEmpty ? null : reps.first['id'] as String?;
+      repRows.isEmpty ? null : repRows.first['id'] as String?;
 
   return RepContext(
     companyId: companyId,
@@ -106,12 +122,14 @@ class RepContextPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(repContextProvider);
     return async.when(
-      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (e, _) => Scaffold(
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('تعذّر تحميل بيانات الحساب. جرّب تسجيل الخروج والدخول تاني.\n$e',
+            child: Text(
+                'تعذّر تحميل بيانات الحساب. جرّب تسجيل الخروج والدخول تاني.\n$e',
                 textAlign: TextAlign.center),
           ),
         ),
@@ -124,7 +142,8 @@ class RepContextPage extends ConsumerWidget {
             body: Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('الحساب مش مربوط بشركة نشطة.', textAlign: TextAlign.center),
+                child: Text('الحساب مش مربوط بشركة نشطة.',
+                    textAlign: TextAlign.center),
               ),
             ),
           );

@@ -160,6 +160,48 @@ void main() {
     );
     expect(ConnectionStatus.instance.offline.value, isFalse);
   });
+
+  test('القراءة الناجحة بتسجّل وقت آخر تحديث عشان شارة الهيدر', () async {
+    final SnapshotCache cache = await newCache();
+    expect(ConnectionStatus.instance.lastSyncedAt.value, isNull);
+
+    final DateTime before = DateTime.now();
+    await loadJsonCached(
+      cache: cache,
+      key: 'session.rep.u1.c1',
+      what: 'سجل المندوب',
+      fetch: () async => <Map<String, Object?>>[
+        <String, Object?>{'id': 'r1'},
+      ],
+    );
+
+    final DateTime? synced = ConnectionStatus.instance.lastSyncedAt.value;
+    expect(synced, isNotNull);
+    expect(synced!.isBefore(before), isFalse);
+  });
+
+  test('القراءة من النسخة المحفوظة مش بتغيّر وقت آخر تحديث', () async {
+    final SnapshotCache cache = await newCache();
+    await loadJsonCached(
+      cache: cache,
+      key: 'session.rep.u1.c1',
+      what: 'سجل المندوب',
+      fetch: () async => <Map<String, Object?>>[
+        <String, Object?>{'id': 'r1'},
+      ],
+    );
+    final DateTime? firstSync = ConnectionStatus.instance.lastSyncedAt.value;
+
+    await loadJsonCached(
+      cache: cache,
+      key: 'session.rep.u1.c1',
+      what: 'سجل المندوب',
+      fetch: () async => throw const SocketExceptionStub(),
+    );
+
+    expect(ConnectionStatus.instance.offline.value, isTrue);
+    expect(ConnectionStatus.instance.lastSyncedAt.value, firstSync);
+  });
 }
 
 /// A transport failure the way it reaches the app: an exception whose type the

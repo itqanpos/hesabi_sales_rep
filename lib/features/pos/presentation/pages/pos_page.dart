@@ -26,6 +26,7 @@ import '../../data/balance_payment_queue.dart';
 import '../../data/draft_cart_store.dart';
 import '../../data/held_cart_store.dart';
 import '../../data/pos_repository.dart';
+import '../../domain/catalogue_freshness.dart';
 import '../../domain/barcode_input.dart';
 import '../../domain/cart_catalogue_guard.dart';
 import '../../domain/pos_product_filter.dart';
@@ -738,6 +739,39 @@ class _PosPageState extends State<PosPage> {
   // ⬇️ حفظ حالة السلة قبل التفريغ لاستخدامها في الطباعة
   Future<void> _openPayment() async {
     final cartBeforeClear = _cart.state;
+
+    // حارس السعر: الكتالوج المحفوظ على الجهاز لو عدّى ١٢ ساعة، السعر ممكن
+    // يكون اتغير على السيرفر — بنوقف البيعة ونطلب نت بدل ما نبيع بسعر قديم.
+    if (isCatalogueStale(
+      fromDevice: _catalogueFromDevice,
+      savedAt: _dataSavedAt,
+      now: DateTime.now(),
+    )) {
+      await showDialog<void>(
+        context: context,
+        builder: (BuildContext ctx) => AlertDialog(
+          title: const Text('الأسعار محتاجة تحديث'),
+          content: const Text(
+            'الأصناف والأسعار اللي على الجهاز قديمة. وصّل النت وحدّث '
+            'الأصناف قبل ما تبيع، عشان ما تبيعش بسعر قديم.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('تمام'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _reloadCatalogue();
+              },
+              child: const Text('حدّث الأصناف'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
 
     // الكتالوج بقى عهدة المندوب. صنف مش في عهدته أو كمية أكبر من المتاح
     // بتتمنع هنا قبل ما الفلوس تتقبض، مش وقت المزامنة: الفاتورة كانت بتترفض

@@ -3,6 +3,7 @@ import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 import '../../data/customers_repository.dart';
 import '../../../../core/errors/user_message.dart';
+import '../../../../core/local/connection_status.dart';
 
 class AddCustomerSheet extends StatefulWidget {
   final String companyId;
@@ -32,6 +33,17 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
   }
 
   Future<void> _save() async {
+    // إضافة عميل جديد بتحصل على السيرفر، فمش متاحة من غير نت. بنقولها
+    // صريح بدل ما الحفظ يفشل برسالة خطأ عامة.
+    if (ConnectionStatus.instance.offline.value) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('إضافة عميل جديد محتاجة نت — جرّب لما الشبكة ترجع.'),
+          backgroundColor: AppColors.warning,
+        ),
+      );
+      return;
+    }
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(

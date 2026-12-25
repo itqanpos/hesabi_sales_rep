@@ -12,6 +12,7 @@ import '../../sales/domain/sales_models.dart';
 import '../../sales/data/local_invoices_repository.dart';
 import '../../sales/domain/local_invoice.dart';
 import '../domain/pos_models.dart';
+import '../domain/catalogue_freshness.dart';
 import '../domain/sale_payload.dart';
 import 'balance_payment_queue.dart';
 
@@ -130,6 +131,8 @@ class PosRepository {
         'p_branch_id': branchId,
       }),
     );
+    CatalogueClock.record(
+        savedAt: result.savedAt, fromDevice: result.fromCache);
     final List<PosProduct> products = (result.data as List)
         .cast<Map<String, dynamic>>()
         .map(PosProduct.fromJson)
@@ -154,9 +157,8 @@ class PosRepository {
     try {
       final dynamic row = await _client
           .rpc('get_rep_custody_dashboard', params: <String, dynamic>{
-            'p_company_id': companyId,
-          })
-          .timeout(const Duration(seconds: 5));
+        'p_company_id': companyId,
+      }).timeout(const Duration(seconds: 5));
       if (row is! Map) return false;
       final Object? warehouse = row['warehouse_id'];
       final Object? repType = row['rep_type'];
@@ -180,9 +182,8 @@ class PosRepository {
     try {
       final dynamic result = await _client
           .rpc('rep_pos_catalogue_source', params: <String, dynamic>{
-            'p_company_id': companyId,
-          })
-          .timeout(const Duration(seconds: 5));
+        'p_company_id': companyId,
+      }).timeout(const Duration(seconds: 5));
       return result is String ? result : null;
     } on Object {
       return null;
@@ -304,6 +305,15 @@ class PosRepository {
         paidAmount: appliedToSale, // لا يتجاوز saleTotal
         discount: discount,
         notes: notes,
+        // علامة السعر: البيعة بتتم بالسعر المحفوظ على الجهاز زي ما هي، بس
+        // بتتحفظ معاها حقيقة إن الكتالوج كان قديم ووقت الكتالوج نفسه — عشان
+        // المزامنة تحوّلها لقايمة «محتاج مراجعة» لو السعر اتغير بعد كده.
+        priceStale: isCatalogueStale(
+          fromDevice: CatalogueClock.fromDevice,
+          savedAt: CatalogueClock.savedAt,
+          now: DateTime.now(),
+        ),
+        catalogueAt: CatalogueClock.savedAt?.toUtc().toIso8601String(),
       ),
     };
 
@@ -342,7 +352,8 @@ class PosRepository {
     // الفاتورة على الجهاز بتتسجل قبل ما نكلّم السيرفر — لو التطبيق مات
     // والإرسال في الطريق، الفاتورة موجودة والجهاز يقدر يطبعها. ولو السيرفر
     // رفض البيعة نفسها، بنشيلها تاني تحت.
-    final SaleDetail? localDetail = buildLocalDetail?.call(clientUuid, localRef);
+    final SaleDetail? localDetail =
+        buildLocalDetail?.call(clientUuid, localRef);
     if (localDetail != null) {
       await invoices.save(
         LocalInvoice.fromDetail(

@@ -740,38 +740,6 @@ class _PosPageState extends State<PosPage> {
   Future<void> _openPayment() async {
     final cartBeforeClear = _cart.state;
 
-    // حارس السعر: الكتالوج المحفوظ على الجهاز لو عدّى ١٢ ساعة، السعر ممكن
-    // يكون اتغير على السيرفر — بنوقف البيعة ونطلب نت بدل ما نبيع بسعر قديم.
-    if (isCatalogueStale(
-      fromDevice: _catalogueFromDevice,
-      savedAt: _dataSavedAt,
-      now: DateTime.now(),
-    )) {
-      await showDialog<void>(
-        context: context,
-        builder: (BuildContext ctx) => AlertDialog(
-          title: const Text('الأسعار محتاجة تحديث'),
-          content: const Text(
-            'الأصناف والأسعار اللي على الجهاز قديمة. وصّل النت وحدّث '
-            'الأصناف قبل ما تبيع، عشان ما تبيعش بسعر قديم.',
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('تمام'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                _reloadCatalogue();
-              },
-              child: const Text('حدّث الأصناف'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
 
     // الكتالوج بقى عهدة المندوب. صنف مش في عهدته أو كمية أكبر من المتاح
     // بتتمنع هنا قبل ما الفلوس تتقبض، مش وقت المزامنة: الفاتورة كانت بتترفض
@@ -1663,6 +1631,7 @@ class _PosPageState extends State<PosPage> {
                         dataSavedAt: _dataSavedAt,
                         onTap: () => context.push('/pending-operations'),
                       ),
+                      if (_priceAgeNotice() case final Widget notice) notice,
                       if (!isSearching)
                         ValueListenableBuilder<PosCartState>(
                           valueListenable: _cart,
@@ -1817,6 +1786,58 @@ class _PosPageState extends State<PosPage> {
         ),
       ),
     );
+  }
+
+  /// تنبيه الأسعار: مش بيمنع البيع، بيقول للمندوب الأسعار من إمتى وبيديه زر
+  /// تحديث. البيع بيفضل شغال بالسعر المحفوظ (قاعدة hesaby-offline-sync:
+  /// البيع الأوفلاين بيتقبل دايمًا عند المزامنة).
+  Widget? _priceAgeNotice() {
+    if (!isCatalogueStale(
+      fromDevice: _catalogueFromDevice,
+      savedAt: _dataSavedAt,
+      now: DateTime.now(),
+    )) {
+      return null;
+    }
+    final DateTime? savedAt = _dataSavedAt;
+    final String age = savedAt == null
+        ? 'الأسعار على الجهاز من غير وقت تحديث معروف.'
+        : 'الأسعار آخر تحديث ${_hoursAgo(savedAt)}';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.warningTint,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.warning),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.price_change_outlined,
+              size: 16, color: AppColors.warningDeep),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              age,
+              style: const TextStyle(
+                  fontSize: AppFontSize.s12, color: AppColors.warningDeep),
+            ),
+          ),
+          TextButton(
+            onPressed: _reloadCatalogue,
+            child: const Text('حدّث الأصناف'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _hoursAgo(DateTime at) {
+    final Duration diff = DateTime.now().difference(at.toLocal());
+    if (diff.inHours < 1) return 'من ${diff.inMinutes} دقيقة';
+    if (diff.inHours == 1) return 'من ساعة';
+    if (diff.inHours < 24) return 'من ${diff.inHours} ساعة';
+    return 'من ${diff.inDays} يوم';
   }
 
   String? get _catalogueNoticeText {

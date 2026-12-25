@@ -23,6 +23,8 @@ Map<String, Object?> buildRepSalePayload({
   required double paidAmount,
   required double discount,
   String? notes,
+  bool priceStale = false,
+  String? catalogueAt,
 }) {
   // الأرجل بتتسقف عند إجمالي الفاتورة ([paidAmount]): أي زيادة عليه هي سداد
   // رصيد قديم، والتطبيق بيسجلها كدفعة رصيد لوحدها (customer_payments بنفس
@@ -42,6 +44,10 @@ Map<String, Object?> buildRepSalePayload({
   return <String, Object?>{
     'customer_id': customerId,
     'items': items,
+    // وقت الكتالوج اللي البيعة اتباعت بيه + هل كان قديم. السيرفر بيتجاهل
+    // المفاتيح اللي مش عارفها، والمراجعة بتقراها من الـpayload.
+    if (priceStale) 'price_stale': true,
+    if (catalogueAt != null) 'catalogue_at': catalogueAt,
     // الطريقة الواحدة بتفضل موجودة كـfallback للقاعدة القديمة.
     'payment_method': legs.isEmpty ? null : legs.first['payment_method'],
     'paid_amount': paidAmount,

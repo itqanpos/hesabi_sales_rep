@@ -60,7 +60,8 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
         companyId: widget.companyId,
         name: name,
         phone: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
-        address: _addressCtrl.text.trim().isEmpty ? null : _addressCtrl.text.trim(),
+        address:
+            _addressCtrl.text.trim().isEmpty ? null : _addressCtrl.text.trim(),
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -68,7 +69,9 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('فشل الحفظ: ${userMessage(e)}'), backgroundColor: AppColors.danger),
+        SnackBar(
+            content: Text('فشل الحفظ: ${userMessage(e)}'),
+            backgroundColor: AppColors.danger),
       );
     }
   }
@@ -102,11 +105,13 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
                   children: [
                     const Text('إضافة عميل جديد',
                         style: TextStyle(
-                            fontSize: AppFontSize.s18, fontWeight: FontWeight.w800)),
+                            fontSize: AppFontSize.s18,
+                            fontWeight: FontWeight.w800)),
                     const Spacer(),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                      icon: const Icon(Icons.close,
+                          color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -153,7 +158,8 @@ class _AddCustomerSheetState extends State<AddCustomerSheet> {
                                     strokeWidth: 2, color: Colors.white))
                             : const Text('حفظ العميل',
                                 style: TextStyle(
-                                    fontSize: AppFontSize.s16, fontWeight: FontWeight.w800)),
+                                    fontSize: AppFontSize.s16,
+                                    fontWeight: FontWeight.w800)),
                       ),
                     ),
                   ],

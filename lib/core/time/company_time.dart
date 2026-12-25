@@ -59,6 +59,21 @@ abstract final class CompanyTime {
     return tz.TZDateTime.from(utc, _location);
   }
 
+  /// عدد الأيام **التقويمية** بين [value] و[now] بتوقيت الشركة.
+  ///
+  /// الفرق محسوب على تاريخ اليوم نفسه (سنة/شهر/يوم) مش على عدد الساعات:
+  /// زيارة ٢٣/١٢ الساعة ٢:٠٢ م، و«دلوقتي» ٢٥/١٢ الساعة ٨:٥٦ ص — الفرق
+  /// ٤٢ ساعة و٥٤ دقيقة، و`difference().inDays` بيقصّ الكسر فيرجّع ١
+  /// («امبارح») والزيارة كانت قبل يومين. المقارنة جوه بـUTC عشان يوم
+  /// التغيير الصيفي (٢٣ أو ٢٥ ساعة) ما يقلبش اليوم.
+  static int daysAgo(DateTime value, {DateTime? now}) {
+    final DateTime at = of(value);
+    final DateTime today = of(now ?? DateTime.now());
+    return DateTime.utc(today.year, today.month, today.day)
+        .difference(DateTime.utc(at.year, at.month, at.day))
+        .inDays;
+  }
+
   /// تاريخ/وقت بأرقام لاتينية وترتيب محمي من الـbidi.
   ///
   /// «2026/12/14» جوه سياق RTL بيتقلب لـ«٢٦/١٢/١٤»: الأرقام والشرطة

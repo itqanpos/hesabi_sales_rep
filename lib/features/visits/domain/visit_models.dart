@@ -1,3 +1,22 @@
+import '../../../core/time/company_time.dart';
+
+/// «آخر زيارة …» — النهاردة / امبارح / قبل يومين / من X يوم.
+///
+/// الأيام بتتحسب **تقويميًا بتوقيت الشركة** ([CompanyTime.daysAgo])، مش
+/// بساعات مقسومة على ٢٤: قبل كده `DateTime.now().difference(last).inDays`
+/// كان بيقصّ الكسر، فزيارة ٢٣/١٢ ٢:٠٢ م اتكتب عليها «امبارح» يوم ٢٥/١٢
+/// ٨:٥٦ ص — الفرق ٤٢ ساعة، يعني قبل يومين. و`toLocal()` كان بياخد توقيت
+/// الجهاز مش توقيت الشركة.
+String lastVisitLabelOf(DateTime? lastVisitAt, {DateTime? now}) {
+  if (lastVisitAt == null) return 'ما اتزارش قبل كده';
+  final int days = CompanyTime.daysAgo(lastVisitAt, now: now);
+  if (days <= 0) return 'اتزار النهاردة';
+  if (days == 1) return 'آخر زيارة امبارح';
+  if (days == 2) return 'آخر زيارة من يومين';
+  if (days <= 10) return 'آخر زيارة من $days أيام';
+  return 'آخر زيارة من $days يوم';
+}
+
 class VisitEntry {
   final String id;
   final String? customerId;
@@ -98,16 +117,7 @@ class VisitPlanEntry {
   bool get fromManager => source == 'manager';
 
   /// «آخر زيارة من 12 يوم» / «ما اتزارش قبل كده».
-  String get lastVisitLabel {
-    final DateTime? last = lastVisitAt;
-    if (last == null) return 'ما اتزارش قبل كده';
-    final int days = DateTime.now().difference(last).inDays;
-    if (days <= 0) return 'اتزار النهاردة';
-    if (days == 1) return 'آخر زيارة امبارح';
-    if (days == 2) return 'آخر زيارة من يومين';
-    if (days <= 10) return 'آخر زيارة من $days أيام';
-    return 'آخر زيارة من $days يوم';
-  }
+  String get lastVisitLabel => lastVisitLabelOf(lastVisitAt);
 }
 
 /// صف في شاشة المتابعة.
@@ -153,14 +163,7 @@ class VisitFollowup {
 
   bool get isMissed => kind == 'missed';
 
-  String get lastVisitLabel {
-    final DateTime? last = lastVisitAt;
-    if (last == null) return 'ما اتزارش قبل كده';
-    final int days = DateTime.now().difference(last).inDays;
-    if (days <= 0) return 'اتزار النهاردة';
-    if (days == 1) return 'آخر زيارة امبارح';
-    return 'آخر زيارة من $days يوم';
-  }
+  String get lastVisitLabel => lastVisitLabelOf(lastVisitAt);
 }
 
 class VisitCustomer {

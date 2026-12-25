@@ -13,6 +13,9 @@ class PosCartList extends StatefulWidget {
   final void Function(int index, double newPrice) onPriceChanged;
   final void Function(int index) onRemove;
 
+  /// رسالة قصيرة للمستخدم من سطر في السلة (سعر مرفوض، صنف مقفول).
+  final ValueChanged<String>? onMessage;
+
   /// مسحة باركود وقعت في خانة كمية/سعر سطر.
   final ValueChanged<String>? onBarcodeScanned;
 
@@ -32,6 +35,7 @@ class PosCartList extends StatefulWidget {
     required this.onQuantityChanged,
     required this.onPriceChanged,
     required this.onRemove,
+    this.onMessage,
     this.onBarcodeScanned,
     this.scannerMode,
     this.compact = false,
@@ -109,6 +113,7 @@ class _PosCartListState extends State<PosCartList> {
           onQuantityChanged: (q) => widget.onQuantityChanged(i, q),
           onPriceChanged: (p) => widget.onPriceChanged(i, p),
           onRemove: () => widget.onRemove(i),
+          onMessage: widget.onMessage,
           onBarcodeScanned: widget.onBarcodeScanned,
           scannerMode: widget.scannerMode,
         );

@@ -1687,6 +1687,7 @@ class _PosPageState extends State<PosPage> {
                                         onQuantityChanged: _onQuantityChanged,
                                         onPriceChanged: _onPriceChanged,
                                         onRemove: _onRemoveLine,
+                                        onMessage: _snack,
                                       ),
                                     ),
                                   ],

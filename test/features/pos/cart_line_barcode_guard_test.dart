@@ -16,6 +16,8 @@ import 'package:hesabi_sales_rep/features/pos/presentation/widgets/pos_cart_line
 
 const String _barcode = '6221031040115';
 
+// حدود سعر مسجّلة: الصنف اللي مله حدود سعره خانته مقفولة (زي حسابي)،
+// والمسحة بتقع على خانة سعر مفتوحة بس — فالسطر هنا لازم يكون له حدود.
 PosCartLine _line({double quantity = 2, double price = 32}) => PosCartLine(
       productId: 'p1',
       productName: 'أرز',
@@ -23,6 +25,9 @@ PosCartLine _line({double quantity = 2, double price = 32}) => PosCartLine(
       unitName: 'كيس',
       quantity: quantity,
       unitPrice: price,
+      minPrice: 30,
+      maxPrice: 40,
+      cataloguePrice: price,
     );
 
 class _Harness extends StatefulWidget {

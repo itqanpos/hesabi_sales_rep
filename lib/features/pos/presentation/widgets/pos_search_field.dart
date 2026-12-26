@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hesabi_sales_rep/core/theme/app_colors.dart';
 import 'package:hesabi_sales_rep/core/theme/app_font_size.dart';
 
-class PosSearchField extends StatelessWidget {
+class PosSearchField extends StatefulWidget {
   final TextEditingController controller;
 
   /// كيبورد الشاشة. الشاشة بتمسكه عشان ترجّع التركيز على الخانة بعد اختيار
@@ -32,24 +32,103 @@ class PosSearchField extends StatelessWidget {
     this.onTap,
   });
 
+  @override
+  State<PosSearchField> createState() => _PosSearchFieldState();
+}
+
+class _PosSearchFieldState extends State<PosSearchField> {
+  /// الخانة بتاخد التركيز تاني (فتح البحث، رجوع للشاشة، F2 على الديسكتوب):
+  /// النص القديم بيتحدد كله، فأول حرف جديد بيمسحه ويكتب مكانه بدل ما
+  /// الكاشير يمسحه حرف حرف.
+  ///
+  /// التحديد بيحصل **متزامن** مع التركيز مش بعد الفريم: دوسة الإصبع اللي
+  /// بتحط المؤشر جوه النص بتيجي بعد طلب التركيز، فبتلغي التحديد — يعني
+  /// تعديل جزء من البحث لسه شغال عادي.
+  FocusNode? _node;
+
+  /// لما الشاشة مابتبعتش focusNode بنعمل واحد بنملكه ونمسحه مع الويدجت.
+  bool _ownsNode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _attach();
+  }
+
+  @override
+  void didUpdateWidget(covariant PosSearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      _detach();
+      _attach();
+    }
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    super.dispose();
+  }
+
+  void _attach() {
+    final FocusNode? given = widget.focusNode;
+    if (given != null) {
+      _node = given;
+      _ownsNode = false;
+    } else {
+      _node = FocusNode(debugLabel: 'pos-search-field');
+      _ownsNode = true;
+    }
+    _node!.addListener(_handleFocusChange);
+    if (_node!.hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _selectAllIfAny();
+      });
+    }
+  }
+
+  void _detach() {
+    _node?.removeListener(_handleFocusChange);
+    if (_ownsNode) _node?.dispose();
+    _node = null;
+    _ownsNode = false;
+  }
+
+  void _handleFocusChange() {
+    if (_node?.hasFocus != true) return;
+    _selectAllIfAny();
+  }
+
+  void _selectAllIfAny() {
+    final String text = widget.controller.text;
+    if (text.isEmpty) return;
+    final TextSelection selection = widget.controller.selection;
+    if (selection.baseOffset == 0 && selection.extentOffset == text.length) {
+      return;
+    }
+    widget.controller.selection =
+        TextSelection(baseOffset: 0, extentOffset: text.length);
+  }
+
   /// بدل السلوك الافتراضي اللي بيشيل التركيز بعد Enter: بنسيب التركيز على
   /// الخانة، وبنشيل أي نص IME معلّق.
   void _keepFocusOnSubmit() {
-    controller.clearComposing();
+    widget.controller.clearComposing();
   }
 
   @override
   Widget build(BuildContext context) {
+    final TextEditingController controller = widget.controller;
     final hasText = controller.text.isNotEmpty;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       child: TextField(
         controller: controller,
-        focusNode: focusNode,
-        onChanged: onChanged,
-        onSubmitted: onSubmitted,
-        onTap: onTap,
+        focusNode: _node,
+        onChanged: widget.onChanged,
+        onSubmitted: widget.onSubmitted,
+        onTap: widget.onTap,
         // Enter على الخانة (قارئ باركود أو كيبورد) بيخلي Flutter نفسه يشيل
         // التركيز من الخانة **قبل** ما onSubmitted تشتغل، فالمسح اللي بعده
         // بيروح للفراغ وبيضيع من غير رسالة. وجود onEditingComplete بيلغي
@@ -79,14 +158,14 @@ class PosSearchField extends StatelessWidget {
               if (hasText)
                 IconButton(
                   icon: const Icon(Icons.clear, size: 20),
-                  onPressed: onClear,
+                  onPressed: widget.onClear,
                   color: AppColors.textSecondary,
                   tooltip: 'مسح',
                 ),
-              if (onScannerTap != null)
+              if (widget.onScannerTap != null)
                 IconButton(
                   icon: const Icon(Icons.qr_code_scanner, size: 22),
-                  onPressed: onScannerTap,
+                  onPressed: widget.onScannerTap,
                   color: AppColors.primary,
                   tooltip: 'مسح باركود',
                 ),
